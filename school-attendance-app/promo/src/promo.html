@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Cairo;src:url(fonts/Cairo.ttf);font-weight:200 1000}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#071E33;font-family:Cairo,sans-serif;color:#fff}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,#14507E 0%,#0D3B5E 45%,#061A2D 100%)}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.45}
+.el{position:absolute;opacity:0;will-change:transform,opacity}
+.center{left:0;right:0;text-align:center}
+.h1{font-size:96px;font-weight:900;line-height:1.25}
+.h2{font-size:64px;font-weight:800;line-height:1.3}
+.p{font-size:46px;font-weight:600;line-height:1.5;color:#CFE3F5}
+.gold{color:#F6C445}.green{color:#4CD38A}.red{color:#FF6B6B}
+.phone{width:560px;height:1204px;border-radius:64px;background:#0b0b0f;padding:18px;box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 3px #2a3b4d}
+.phone img{width:100%;height:100%;border-radius:48px;object-fit:cover;object-position:top;display:block}
+.chip{display:inline-block;padding:14px 40px;border-radius:999px;font-size:44px;font-weight:800;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.15);border-radius:36px;padding:28px 36px}
+.bar{height:10px;border-radius:5px;background:linear-gradient(90deg,#F6C445,#4CD38A)}
+</style></head><body>
+<div id="stage">
+  <div class="bg"></div>
+  <div class="blob" id="b1" style="width:700px;height:700px;background:#2E86C1;left:-200px;top:-150px"></div>
+  <div class="blob" id="b2" style="width:600px;height:600px;background:#1ABC9C;right:-200px;bottom:-100px"></div>
+
+  <!-- S1 hook -->
+  <div class="el" id="paper" style="left:340px;top:420px;width:400px;height:520px;background:#F7F3E8;border-radius:18px;box-shadow:0 30px 60px rgba(0,0,0,.4)">
+    <svg width="400" height="520" viewBox="0 0 400 520">
+      <g stroke="#9db4c8" stroke-width="4">
+        <line x1="40" y1="80" x2="360" y2="80"/><line x1="40" y1="140" x2="360" y2="140"/><line x1="40" y1="200" x2="360" y2="200"/>
+        <line x1="40" y1="260" x2="360" y2="260"/><line x1="40" y1="320" x2="360" y2="320"/><line x1="40" y1="380" x2="360" y2="380"/><line x1="40" y1="440" x2="360" y2="440"/>
+      </g>
+      <g stroke="#c0392b" stroke-width="7" stroke-linecap="round" fill="none">
+        <path d="M70 110 l20 20 m0 -20 l-20 20"/><path d="M70 230 l20 20 m0 -20 l-20 20"/><path d="M70 350 l20 20 m0 -20 l-20 20"/>
+        <path d="M130 170 q60 -30 120 0 t100 0" /><path d="M130 290 q40 20 90 -10 t120 10"/><path d="M130 410 q70 -20 140 5"/>
+      </g>
+    </svg>
+  </div>
+  <div class="el center h1" id="s1a" style="top:1060px">لسّه تسجّل الغياب<br><span class="gold">على الورق؟</span></div>
+  <div class="el center p" id="s1b" style="top:1360px">وتحسب الدرجات بالحاسبة… طالب طالب؟</div>
+
+  <!-- S2 brand -->
+  <div class="el" id="logo" style="left:390px;top:470px;width:300px;height:300px;border-radius:50%;background:#F6C445;box-shadow:0 0 0 24px rgba(246,196,69,.18),0 30px 60px rgba(0,0,0,.4)">
+    <svg width="300" height="300" viewBox="0 0 300 300"><g fill="#0D3B5E">
+      <polygon points="150,85 255,135 150,185 45,135"/>
+      <path d="M95 160 v45 q55 35 110 0 v-45 l-55 26 z"/>
+      <rect x="236" y="138" width="8" height="70" rx="4"/><circle cx="240" cy="214" r="12"/></g></svg>
+  </div>
+  <div class="el center h1" id="s2a" style="top:860px">حضور <span class="gold">حي النفط</span></div>
+  <div class="el center p" id="s2b" style="top:1010px">مساعدك الذكي للحضور والدرجات</div>
+  <div class="el" id="s2bar" style="left:340px;top:1110px;width:400px"><div class="bar"></div></div>
+
+  <!-- S3 roll call -->
+  <div class="el center h2" id="s3t" style="top:120px">التحضير <span class="gold">بلمسة وحدة</span></div>
+  <div class="el phone" id="ph3" style="left:260px;top:330px"><img src="img/08-attendance-one.png"></div>
+  <div class="el chip" id="c1" style="background:#27AE60;top:600px;left:30px">حاضر</div>
+  <div class="el chip" id="c2" style="background:#E74C3C;top:860px;right:30px">غائب</div>
+  <div class="el chip" id="c3" style="background:#F39C12;top:1120px;left:20px">متأخر</div>
+  <div class="el chip" id="c4" style="background:#2E86C1;top:1380px;right:20px">مُجاز</div>
+  <div class="el chip" id="c5" style="background:#8E44AD;top:1640px;left:40px">هارب</div>
+
+  <!-- S4 notify -->
+  <div class="el center h2" id="s4t" style="top:120px">بلّغ أولياء الأمور <span class="green">فوراً</span></div>
+  <div class="el center p" id="s4s" style="top:220px">واتساب أو رسالة نصية — بضغطة زر</div>
+  <div class="el phone" id="ph4" style="left:260px;top:360px"><img src="img/08f-rollcall-summary.png"></div>
+  <div class="el card" id="msg" style="left:80px;top:1320px;width:620px;background:#DCF8C6;color:#1f2d1f;border:none">
+    <div style="font-size:34px;font-weight:700;line-height:1.5">نود إعلامكم بغياب الطالب <b>علي حسين</b> اليوم عن الدوام</div>
+    <div style="font-size:26px;color:#5b7a5b;text-align:left;margin-top:6px">7:45 ✓✓</div>
+  </div>
+
+  <!-- S5 calculator -->
+  <div class="el center h2" id="s5t" style="top:110px"><span class="gold">حاسبة الشهر</span> تحسب عنك</div>
+  <div class="el phone" id="ph5" style="left:260px;top:300px"><img src="img/09c2-month-calc-75.png"></div>
+  <div class="el" id="eq" style="left:40px;right:40px;top:1530px">
+    <div style="display:flex;justify-content:center;gap:22px;align-items:center;direction:rtl">
+      <div class="card" style="text-align:center;min-width:250px"><div style="font-size:32px;color:#CFE3F5">الامتحان</div><div id="n1" style="font-size:76px;font-weight:900">0</div></div>
+      <div style="font-size:70px;font-weight:900" class="gold">+</div>
+      <div class="card" style="text-align:center;min-width:250px"><div style="font-size:32px;color:#CFE3F5">اليومي</div><div id="n2" style="font-size:76px;font-weight:900">0</div></div>
+      <div style="font-size:70px;font-weight:900" class="gold">=</div>
+      <div class="card" style="text-align:center;min-width:250px;background:#27AE60;border-color:#4CD38A"><div style="font-size:32px">النهائي</div><div id="n3" style="font-size:76px;font-weight:900">0</div></div>
+    </div>
+  </div>
+  <div class="el center p" id="s5s" style="top:1780px;font-size:38px">اليومي من الحضور والغياب والاختبارات — وتقدر تعدّله</div>
+
+  <!-- S6 reports -->
+  <div class="el center h2" id="s6t" style="top:120px">تقارير جاهزة <span class="gold">للطباعة</span></div>
+  <div class="el center p" id="s6s" style="top:220px">PDF • Word • Excel</div>
+  <div class="el phone" id="ph6a" style="left:260px;top:420px;width:470px;height:1011px"><img src="img/06-class-report.png"></div>
+  <div class="el phone" id="ph6b" style="left:260px;top:420px;width:470px;height:1011px"><img src="img/11-timetable.png"></div>
+  <div class="el phone" id="ph6c" style="left:260px;top:420px;width:470px;height:1011px"><img src="img/12-plan.png"></div>
+  <div class="el center p" id="s6u" style="top:1560px;color:#fff;font-weight:700">دفتر الدرجات • جدول الحصص • الخطة اليومية<br>وسجل كامل لكل طالب</div>
+
+  <!-- S7 offline -->
+  <div class="el" id="wifi" style="left:390px;top:520px;width:300px;height:300px">
+    <svg width="300" height="300" viewBox="0 0 300 300"><g fill="none" stroke="#CFE3F5" stroke-width="22" stroke-linecap="round">
+      <path d="M40 130 q110 -95 220 0"/><path d="M80 175 q70 -55 140 0"/><path d="M120 218 q30 -22 60 0"/></g>
+      <circle cx="150" cy="255" r="18" fill="#CFE3F5"/>
+      <line id="slash" x1="50" y1="50" x2="250" y2="270" stroke="#FF6B6B" stroke-width="24" stroke-linecap="round" stroke-dasharray="300" stroke-dashoffset="300"/></svg>
+  </div>
+  <div class="el center h1" id="s7a" style="top:900px">يشتغل <span class="green">بدون إنترنت</span></div>
+  <div class="el center p" id="s7b" style="top:1060px">بياناتك محفوظة على جهازك<br>ومحمية برمز قفل</div>
+
+  <!-- S8 CTA -->
+  <div class="el center h2" id="s8a" style="top:300px">وفّر وقتك…<br><span class="gold">وركّز على طلابك</span></div>
+  <div class="el phone" id="ph8" style="left:300px;top:620px;width:480px;height:1032px"><img src="img/01-home.png"></div>
+  <div class="el center" id="s8b" style="top:1700px"><span class="chip" style="background:#F6C445;color:#0D3B5E;font-size:54px;padding:20px 60px">حمّل التطبيق وابدأ اليوم</span></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-cl(x),3);              // ease out cubic
+const eb=x=>{x=cl(x);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)}; // ease out back
+const ei=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+function set(id,o,tf){const e=$(id);e.style.opacity=o;e.style.transform=tf||'none'}
+// in/out window: element visible between a and b (scene times), with in/out durations
+function win(t,a,b,din=.6,dout=.5){return Math.min(eo((t-a)/din),1-ei((t-(b-dout))/dout))}
+const S=[[0,5.5],[5.5,10.5],[10.5,17],[17,23],[23,30],[30,36.5],[36.5,41],[41,48]];
+const DUR=48;
+function render(t){
+  $('b1').style.transform=`translate(${Math.sin(t*.4)*120}px,${Math.cos(t*.3)*90}px)`;
+  $('b2').style.transform=`translate(${Math.cos(t*.35)*110}px,${Math.sin(t*.45)*100}px)`;
+  let a,b,w,l;
+  // S1
+  [a,b]=S[0];l=t-a;
+  w=win(t,a,b);set('paper',w,`translateY(${(1-eo(l/.8))*120}px) rotate(${-6+Math.sin(t*2)*2}deg) scale(${1-ei((t-(b-.5))/.5)*.3})`);
+  w=win(t,a+.6,b);set('s1a',w,`translateY(${(1-eo((l-.6)/.7))*60}px)`);
+  w=win(t,a+1.8,b);set('s1b',w,`translateY(${(1-eo((l-1.8)/.7))*40}px)`);
+  // S2
+  [a,b]=S[1];l=t-a;
+  w=win(t,a,b);set('logo',w,`scale(${eb(l/.8)*(1+Math.sin(l*3)*.02)}) rotate(${(1-eo(l/.8))*-90}deg)`);
+  w=win(t,a+.5,b);set('s2a',w,`scale(${.8+.2*eb((l-.5)/.6)})`);
+  w=win(t,a+1.1,b);set('s2b',w,`translateY(${(1-eo((l-1.1)/.6))*40}px)`);
+  w=win(t,a+1.4,b);set('s2bar',w,`scaleX(${eo((l-1.4)/.9)})`);
+  // S3
+  [a,b]=S[2];l=t-a;
+  set('s3t',win(t,a,b),`translateY(${(1-eo(l/.6))*-60}px)`);
+  set('ph3',win(t,a+.2,b),`translateY(${(1-eo((l-.2)/.9))*500}px) scale(${1-.04*Math.sin(l*.8)})`);
+  ['c1','c2','c3','c4','c5'].forEach((id,i)=>{const s=1.2+i*.55;set(id,win(t,a+s,b,.4),`scale(${eb((l-s)/.5)}) translateY(${Math.sin(l*2+i)*8}px)`)});
+  // S4
+  [a,b]=S[3];l=t-a;
+  set('s4t',win(t,a,b),`translateY(${(1-eo(l/.6))*-60}px)`);
+  set('s4s',win(t,a+.3,b),'');
+  set('ph4',win(t,a+.2,b),`translateX(${(1-eo((l-.2)/.9))*-800}px)`);
+  set('msg',win(t,a+1.8,b,.5),`scale(${eb((l-1.8)/.5)}) translateY(${(1-eo((l-1.8)/.5))*80}px)`);
+  // S5
+  [a,b]=S[4];l=t-a;
+  set('s5t',win(t,a,b),`translateY(${(1-eo(l/.6))*-60}px)`);
+  set('ph5',win(t,a+.2,b),`scale(${.6+.4*eb((l-.2)/.9)})`);
+  set('eq',win(t,a+1.3,b),`translateY(${(1-eo((l-1.3)/.6))*100}px)`);
+  const k=eo((l-1.8)/1.6);$('n1').textContent=Math.round(60*k);$('n2').textContent=Math.round(22*k);
+  $('n3').textContent=Math.round(82*eo((l-3.0)/1.0));
+  set('s5s',win(t,a+2.4,b),'');
+  // S6 fan of phones
+  [a,b]=S[5];l=t-a;
+  set('s6t',win(t,a,b),`translateY(${(1-eo(l/.6))*-60}px)`);
+  set('s6s',win(t,a+.4,b),`scale(${.7+.3*eb((l-.4)/.6)})`);
+  const f=ei((l-1.0)/1.0);
+  set('ph6b',win(t,a+.3,b),`translateY(${(1-eo((l-.3)/.8))*600}px) translateX(${f*-300}px) rotate(${f*-10}deg) scale(.9)`);
+  set('ph6c',win(t,a+.3,b),`translateY(${(1-eo((l-.3)/.8))*600}px) translateX(${f*300}px) rotate(${f*10}deg) scale(.9)`);
+  set('ph6a',win(t,a+.3,b),`translateY(${(1-eo((l-.3)/.8))*600}px) scale(${1+.03*Math.sin(l*2)})`);
+  $('ph6a').style.zIndex=3;
+  set('s6u',win(t,a+2.0,b),`translateY(${(1-eo((l-2)/.6))*50}px)`);
+  // S7
+  [a,b]=S[6];l=t-a;
+  set('wifi',win(t,a,b),`scale(${eb(l/.7)})`);
+  $('slash').setAttribute('stroke-dashoffset',300*(1-eo((l-.8)/.6)));
+  set('s7a',win(t,a+.5,b),`translateY(${(1-eo((l-.5)/.6))*60}px)`);
+  set('s7b',win(t,a+1.2,b),`translateY(${(1-eo((l-1.2)/.6))*40}px)`);
+  // S8
+  [a,b]=S[7];l=t-a;
+  set('s8a',win(t,a,b+1,.8),`translateY(${(1-eo(l/.8))*-60}px)`);
+  set('ph8',win(t,a+.4,b+1),`translateY(${(1-eo((l-.4)/1))*700}px)`);
+  set('s8b',win(t,a+1.6,b+1),`scale(${eb((l-1.6)/.6)*(1+.04*Math.sin(l*5)*cl(l-2.3))})`);
+}
+render(0);
+</script></body></html>

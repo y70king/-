@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -32,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,7 +118,7 @@ fun MonthCalcPanel(
                 Column(Modifier.weight(1f)) {
                     Text("${column.title} من ${fmt(column.maxMark)}", fontWeight = FontWeight.Bold)
                     Text(
-                        "${Dates.display(settings.from)} ← ${Dates.display(settings.to)}\n" +
+                        "من ${Dates.display(settings.from)} إلى ${Dates.display(settings.to)}\n" +
                             "${CalcMode.label(settings.mode)} • الامتحان من ${fmt(settings.examMax)} • اليومي من ${fmt(settings.dailyMax)}\n" +
                             "خصم: غياب ${fmt(settings.absentDeduction)} • تأخر ${fmt(settings.lateDeduction)} • هروب ${fmt(settings.escapedDeduction)}",
                         style = MaterialTheme.typography.labelSmall,
@@ -234,7 +233,7 @@ fun MonthCalcPanel(
 }
 
 @Composable
-private fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Unit, onSave: (MonthCalcSettings) -> Unit) {
+internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Unit, onSave: (MonthCalcSettings) -> Unit) {
     var from by remember { mutableStateOf(initial.from) }
     var to by remember { mutableStateOf(initial.to) }
     var mode by remember { mutableStateOf(initial.mode) }
@@ -251,18 +250,11 @@ private fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Unit
     val escapedV = escaped.toDoubleOrNull()
     val valid = examV != null && dailyV != null && absentV != null && lateV != null && escapedV != null && from <= to
 
-    @Composable
-    fun NumberField(value: String, label: String, modifier: Modifier, onChange: (String) -> Unit) = OutlinedTextField(
-        value = value, onValueChange = { t -> onChange(t.filter { it.isDigit() || it == '.' }.take(5)) },
-        singleLine = true, label = { Text(label, maxLines = 1) }, isError = value.toDoubleOrNull() == null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = modifier,
-    )
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("إعدادات حساب الشهر") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("أيام الشهر (للحضور والاختبارات اليومية)", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { picking = 0 }, modifier = Modifier.weight(1f)) {
@@ -278,23 +270,21 @@ private fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Unit
                 }
                 if (from > to) Text("تاريخ البداية بعد النهاية", color = AbsentRed, style = MaterialTheme.typography.labelSmall)
                 Text("طريقة الحساب", style = MaterialTheme.typography.labelLarge)
-                OptionChips(listOf(CalcMode.AVERAGE, CalcMode.SUM), mode, { CalcMode.label(it) }) { mode = it }
+                listOf(CalcMode.AVERAGE, CalcMode.SUM).forEach { m ->
+                    FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(CalcMode.label(m)) }, colors = chipColors())
+                }
                 Text(
                     if (mode == CalcMode.SUM) "الدرجة = الامتحان + اليومي (مثلاً امتحان من 80 ويومي من 20 لشهر من 100)"
                     else "الدرجة = (الامتحان + اليومي) ÷ 2، كل واحد يُحوَّل لدرجة الشهر العظمى",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField(examMax, "الامتحان من", Modifier.weight(1f)) { examMax = it }
-                    NumberField(dailyMax, "اليومي من", Modifier.weight(1f)) { dailyMax = it }
-                }
+                NumberField(examMax, "درجة الامتحان من") { examMax = it }
+                NumberField(dailyMax, "درجة اليومي من") { dailyMax = it }
                 Text("الخصم من اليومي عن كل يوم", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NumberField(absent, "غياب", Modifier.weight(1f)) { absent = it }
-                    NumberField(late, "تأخر", Modifier.weight(1f)) { late = it }
-                    NumberField(escaped, "هروب", Modifier.weight(1f)) { escaped = it }
-                }
+                NumberField(absent, "غياب") { absent = it }
+                NumberField(late, "تأخر") { late = it }
+                NumberField(escaped, "هروب") { escaped = it }
                 Text(
                     "اليومي = معدل الاختبارات اليومية بالشهر، وإذا ماكو اختبارات وبس حضور ياخذ الدرجة كاملة، وبعدها يُطرح خصم الغياب والتأخر والهروب. الإجازة بدون خصم.",
                     style = MaterialTheme.typography.bodySmall,
@@ -324,5 +314,17 @@ private fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Unit
             },
             dismissButton = { TextButton(onClick = { picking = null }) { Text("إلغاء") } },
         ) { DatePicker(state) }
+    }
+}
+
+@Composable
+private fun NumberField(value: String, label: String, onChange: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f))
+        OutlinedTextField(
+            value = value, onValueChange = { t -> onChange(t.filter { it.isDigit() || it == '.' }.take(5)) },
+            singleLine = true, isError = value.toDoubleOrNull() == null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(96.dp),
+        )
     }
 }

@@ -49,6 +49,21 @@ class MonthCalcTest {
     }
 
     @Test
+    fun dailyTypedOutOf100IsConvertedToTheChosenMark() {
+        // Daily typed out of 100, counting out of 20, in a month out of 100 with the exam out of 80 (sum).
+        val t = s.copy(mode = CalcMode.SUM, examMax = 80.0, dailyMax = 20.0, dailyInputMax = 100.0)
+        val typed = MonthCalc.result(t, 100.0, MonthCalcMark(60.0, 85.0), emptyList(), DayCounts.NONE)
+        assertEquals(85.0, typed.dailyInput, 0.0)
+        assertEquals(17, typed.daily)
+        assertEquals(77, typed.final)
+        // Calculated daily: 100 less 2 absences of 5 = 90 → 18.
+        val auto = MonthCalc.result(t, 100.0, MonthCalcMark(60.0, null), emptyList(), DayCounts(absent = 2))
+        assertEquals(90, auto.autoDaily)
+        assertEquals(18, auto.daily)
+        assertEquals(78, auto.final)
+    }
+
+    @Test
     fun sumModeAddsExamAndDaily() {
         val sum = s.copy(mode = CalcMode.SUM, examMax = 80.0, dailyMax = 20.0, absentDeduction = 1.0)
         val r = MonthCalc.result(sum, 100.0, MonthCalcMark(60.0, null), emptyList(), DayCounts(absent = 3))

@@ -124,6 +124,10 @@ class ScreenshotTest {
         rule.waitForIdle()
         org.junit.Assert.assertEquals(Status.NONE, app.db.attendance(cls.id, today, 0).first().status)
         rule.onNodeWithText("أحمد محمد علي").assertExists()
+        // A transferred student can be moved or removed straight from the roll call.
+        rule.onNodeWithText("طالب منقول؟").performClick()
+        rule.onNodeWithText("نقل إلى شعبة أخرى").assertExists()
+        rule.onNodeWithText("إلغاء").performClick()
         go(app, Screen.Import(null)); shot("08d-import-pick")
         rule.onNodeWithText(cls.name).performClick(); shot("08e-import-picked")
         go(app, Screen.Grades(cls.id)); shot("09-grades")

@@ -236,7 +236,7 @@ object Reports {
             val d = days[st.id] ?: com.hayalnaft.attendance.data.DayCounts.NONE
             CalcRow(
                 st, d, fractions.size,
-                if (fractions.isEmpty()) null else Grades.roundUp(fractions.average() * s.dailyMax),
+                if (fractions.isEmpty()) null else Grades.roundUp(fractions.average() * s.inputMax),
                 calc[st.id],
                 com.hayalnaft.attendance.data.MonthCalc.result(s, column.maxMark, calc[st.id], fractions, d),
             )
@@ -248,10 +248,10 @@ object Reports {
         val s = db.monthCalc(column, Dates.monthStart(), Dates.today())
         val rows = monthCalcRows(db, db.students(school.id, cls.id), cls, subject, column, s)
         val pass = column.maxMark / 2.0
-        val headers = listOf(
-            "ت", "اسم الطالب", "غياب", "تأخر", "هروب", "الاختبارات اليومية",
-            "الامتحان (${fmt(s.examMax)})", "اليومي (${fmt(s.dailyMax)})", "درجة ${column.title} (${fmt(column.maxMark)})",
-        )
+        val scaled = s.inputMax != s.dailyMax
+        val headers = listOf("ت", "اسم الطالب", "غياب", "تأخر", "هروب", "الاختبارات اليومية", "الامتحان (${fmt(s.examMax)})") +
+            (if (scaled) listOf("اليومي (${fmt(s.inputMax)})") else emptyList()) +
+            listOf("اليومي (${fmt(s.dailyMax)})", "درجة ${column.title} (${fmt(column.maxMark)})")
         return ReportDoc(
             fileName = "حاسبة ${column.title} ${subject.name} ${cls.title}",
             title = "درجات ${column.title} مع اليومي — ${subject.name}",
@@ -264,18 +264,19 @@ object Reports {
                         listOf(
                             "${i + 1}", r.student.name, "${r.days.absent}", "${r.days.late}", "${r.days.escaped}",
                             r.testAverage?.let { "$it (${r.tests})" } ?: "-",
-                            fmt(r.mark?.exam), fmt(r.result.daily), fmt(r.result.final),
-                        )
+                            fmt(r.mark?.exam),
+                        ) + (if (scaled) listOf(fmt(r.result.dailyInput)) else emptyList()) +
+                            listOf(fmt(r.result.daily), fmt(r.result.final))
                     },
-                    listOf(0.5f, 3f, 0.8f, 0.8f, 0.8f, 1.3f, 1.2f, 1.2f, 1.4f),
+                    listOf(0.5f, 3f, 0.8f, 0.8f, 0.8f, 1.3f, 1.2f) + (if (scaled) listOf(1.2f) else emptyList()) + listOf(1.2f, 1.4f),
                     tint = { r, c ->
                         if (c == headers.lastIndex) rows[r].result.final?.let { if (it >= pass) 0x332E7D32 else 0x33C62828 } else null
                     },
                 ),
                 Block.Para(
                     "طريقة الحساب: ${com.hayalnaft.attendance.data.CalcMode.label(s.mode)}. اليومي = معدل الاختبارات اليومية " +
-                        "(كاملة إذا لم توجد اختبارات) مطروحاً منه ${fmt(s.absentDeduction)} لكل يوم غياب و${fmt(s.lateDeduction)} لكل تأخر " +
-                        "و${fmt(s.escapedDeduction)} لكل هروب.",
+                        "(كاملة إذا لم توجد اختبارات) من ${fmt(s.inputMax)} مطروحاً منه ${fmt(s.absentDeduction)} لكل يوم غياب و${fmt(s.lateDeduction)} لكل تأخر " +
+                        "و${fmt(s.escapedDeduction)} لكل هروب" + (if (scaled) "، ثم يُحوَّل إلى ${fmt(s.dailyMax)}." else "."),
                 ),
             ),
             signatures = listOf("مدرس المادة", "مدير المدرسة"),

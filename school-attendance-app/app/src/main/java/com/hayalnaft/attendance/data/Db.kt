@@ -12,7 +12,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
 
     companion object {
         const val NAME = "attendance.db"
-        const val VERSION = 5
+        const val VERSION = 6
         private const val CLASS_TITLE = "(c.name || CASE WHEN c.section <> '' THEN ' - ' || c.section ELSE '' END)"
         private const val STUDENT_COLS = "st.id, st.school_id, st.class_id, $CLASS_TITLE, st.name, st.phone"
         private const val SCHOOL_COLS =
@@ -57,6 +57,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
         createV3Tables(db)
         createV4Tables(db)
         createV5Tables(db)
+        createV6Columns(db)
         insertSchool(db, School(0, DEFAULT_SCHOOL), withClasses = true)
     }
 
@@ -144,6 +145,12 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
             migrateFixedGrades(db)
         }
         if (oldVersion < 5) createV5Tables(db)
+        if (oldVersion < 6) createV6Columns(db)
+    }
+
+    /** The scale the calculator's daily grade is typed in (0: the same as its maximum). */
+    private fun createV6Columns(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE month_calc ADD COLUMN daily_input REAL NOT NULL DEFAULT 0")
     }
 
     /** The grade calculator of a monthly column: its settings, and each student's exam mark and typed daily grade. */
@@ -678,12 +685,12 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
      */
     fun monthCalc(column: GradeColumn, from: String, to: String): MonthCalcSettings {
         query(
-            "SELECT date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded FROM month_calc WHERE column_id = ?",
+            "SELECT date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded, daily_input FROM month_calc WHERE column_id = ?",
             column.id,
         ) {
             MonthCalcSettings(
                 column.id, it.getString(0), it.getString(1), it.getDouble(2), it.getDouble(3), it.getInt(4),
-                it.getDouble(5), it.getDouble(6), it.getDouble(7),
+                it.getDouble(5), it.getDouble(6), it.getDouble(7), it.getDouble(8),
             )
         }.firstOrNull()?.let { return it }
         val s = MonthCalcSettings.defaults(column.id, column.maxMark, from, to)
@@ -700,9 +707,9 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
 
     fun saveMonthCalc(s: MonthCalcSettings) {
         w.execSQL(
-            "INSERT OR REPLACE INTO month_calc(column_id, date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded) " +
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            arrayOf<Any>(s.columnId, s.from, s.to, s.examMax, s.dailyMax, s.mode, s.absentDeduction, s.lateDeduction, s.escapedDeduction),
+            "INSERT OR REPLACE INTO month_calc(column_id, date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded, daily_input) " +
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            arrayOf<Any>(s.columnId, s.from, s.to, s.examMax, s.dailyMax, s.mode, s.absentDeduction, s.lateDeduction, s.escapedDeduction, s.dailyInputMax),
         )
     }
 

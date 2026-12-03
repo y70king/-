@@ -103,6 +103,7 @@ fun MonthCalcPanel(
     val rows = remember(v, column.id, students) { Reports.monthCalcRows(app.db, students, cls, subject, column, settings) }
     val book = remember(v, column.id) { app.db.subjectGrades(cls.id, subject.id).marks[column.id] ?: emptyMap() }
     val ready = rows.count { it.result.final != null }
+    val scaled = settings.inputMax != settings.dailyMax
 
     Column {
         OptionChips(columns.map { it.id }, column.id, { id ->
@@ -119,7 +120,8 @@ fun MonthCalcPanel(
                     Text("${column.title} من ${fmt(column.maxMark)}", fontWeight = FontWeight.Bold)
                     Text(
                         "من ${Dates.display(settings.from)} إلى ${Dates.display(settings.to)}\n" +
-                            "${CalcMode.label(settings.mode)} • الامتحان من ${fmt(settings.examMax)} • اليومي من ${fmt(settings.dailyMax)}\n" +
+                            "${CalcMode.label(settings.mode)} • الامتحان من ${fmt(settings.examMax)} • اليومي من ${fmt(settings.dailyMax)}" +
+                            (if (scaled) " (يُكتب من ${fmt(settings.inputMax)})" else "") + "\n" +
                             "خصم: غياب ${fmt(settings.absentDeduction)} • تأخر ${fmt(settings.lateDeduction)} • هروب ${fmt(settings.escapedDeduction)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Muted,
@@ -161,6 +163,8 @@ fun MonthCalcPanel(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${i + 1}.", color = Muted, modifier = Modifier.width(28.dp))
                             Text(r.student.name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (scaled) Tag("اليومي ${r.result.daily}/${fmt(settings.dailyMax)}", ExcusedBlue)
+                            Spacer(Modifier.width(4.dp))
                             if (final != null) {
                                 Tag("الدرجة: $final", if (final >= column.maxMark / 2) PresentGreen else AbsentRed)
                             }
@@ -183,7 +187,7 @@ fun MonthCalcPanel(
                                 app.changed()
                             }
                             // Clearing the box does not save; the reset button brings back the calculated grade.
-                            GradeInput(r.result.daily, settings.dailyMax, Modifier.weight(1f), if (r.result.edited) "اليومي (معدّل)" else "اليومي /${fmt(settings.dailyMax)}") {
+                            GradeInput(r.result.dailyInput, settings.inputMax, Modifier.weight(1f), (if (r.result.edited) "اليومي (معدّل)" else "اليومي") + " /${fmt(settings.inputMax)}") {
                                 if (it != null) {
                                     app.db.setCalcDaily(column.id, r.student.id, if (it == r.result.autoDaily.toDouble()) null else it)
                                     app.changed()
@@ -239,16 +243,19 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Uni
     var mode by remember { mutableStateOf(initial.mode) }
     var examMax by remember { mutableStateOf(fmt(initial.examMax)) }
     var dailyMax by remember { mutableStateOf(fmt(initial.dailyMax)) }
+    var inputMax by remember { mutableStateOf(fmt(initial.inputMax)) }
+    var deductionsEdited by remember { mutableStateOf(false) }
     var absent by remember { mutableStateOf(fmt(initial.absentDeduction)) }
     var late by remember { mutableStateOf(fmt(initial.lateDeduction)) }
     var escaped by remember { mutableStateOf(fmt(initial.escapedDeduction)) }
     var picking by remember { mutableStateOf<Int?>(null) }
     val examV = examMax.toDoubleOrNull()?.takeIf { it > 0 }
     val dailyV = dailyMax.toDoubleOrNull()?.takeIf { it > 0 }
+    val inputV = inputMax.toDoubleOrNull()?.takeIf { it > 0 }
     val absentV = absent.toDoubleOrNull()
     val lateV = late.toDoubleOrNull()
     val escapedV = escaped.toDoubleOrNull()
-    val valid = examV != null && dailyV != null && absentV != null && lateV != null && escapedV != null && from <= to
+    val valid = examV != null && dailyV != null && inputV != null && absentV != null && lateV != null && escapedV != null && from <= to
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -280,11 +287,22 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Uni
                     color = Muted,
                 )
                 NumberField(examMax, "درجة الامتحان من") { examMax = it }
-                NumberField(dailyMax, "درجة اليومي من") { dailyMax = it }
-                Text("الخصم من اليومي عن كل يوم", style = MaterialTheme.typography.labelLarge)
-                NumberField(absent, "غياب") { absent = it }
-                NumberField(late, "تأخر") { late = it }
-                NumberField(escaped, "هروب") { escaped = it }
+                NumberField(inputMax, "أكتب اليومي من") { inputMax = it }
+                NumberField(dailyMax, "ويتحول اليومي إلى") { dailyMax = it }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("10", "20", "25", "50", "100").forEach { m ->
+                        FilterChip(selected = dailyMax == m, onClick = { dailyMax = m }, label = { Text("إلى $m") }, colors = chipColors())
+                    }
+                }
+                Text(
+                    "مثلاً تكتب اليومي من 100 ويتحول إلى 20: الطالب اللي ياخذ 85 يصير يوميه 17.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+                Text("الخصم من اليومي (من ${inputMax.ifBlank { "-" }}) عن كل يوم", style = MaterialTheme.typography.labelLarge)
+                NumberField(absent, "غياب") { absent = it; deductionsEdited = true }
+                NumberField(late, "تأخر") { late = it; deductionsEdited = true }
+                NumberField(escaped, "هروب") { escaped = it; deductionsEdited = true }
                 Text(
                     "اليومي = معدل الاختبارات اليومية بالشهر، وإذا ماكو اختبارات وبس حضور ياخذ الدرجة كاملة، وبعدها يُطرح خصم الغياب والتأخر والهروب. الإجازة بدون خصم.",
                     style = MaterialTheme.typography.bodySmall,
@@ -294,8 +312,12 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Uni
         },
         confirmButton = {
             Button(enabled = valid, onClick = {
+                // Deductions are marks of the input scale: when only the scale changed, keep them in proportion.
+                val k = if (!deductionsEdited && inputV!! != initial.inputMax) inputV / initial.inputMax else 1.0
+                fun keep(x: Double) = Math.round(x * k * 10) / 10.0
                 onSave(initial.copy(from = from, to = to, mode = mode, examMax = examV!!, dailyMax = dailyV!!,
-                    absentDeduction = absentV!!, lateDeduction = lateV!!, escapedDeduction = escapedV!!))
+                    dailyInputMax = if (inputV!! == dailyV) 0.0 else inputV,
+                    absentDeduction = keep(absentV!!), lateDeduction = keep(lateV!!), escapedDeduction = keep(escapedV!!)))
                 onDismiss()
             }) { Text("حفظ") }
         },

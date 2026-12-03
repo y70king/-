@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,6 +35,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.LinearProgressIndicator
 import com.hayalnaft.attendance.data.SchoolClass
@@ -117,6 +120,7 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
     var noteFor by remember { mutableStateOf<Student?>(null) }
     var listSearch by rememberSaveable { mutableStateOf("") }
     var askNotify by remember { mutableStateOf<Pair<AttendanceRow, Int>?>(null) }
+    var transferFor by remember { mutableStateOf<Student?>(null) }
 
     val notifyLate = app.prefs.notifyLate
     fun needsNotice(r: AttendanceRow) =
@@ -275,6 +279,7 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
                     onPoints = { r, p -> addPoints(r.student, p) },
                     onNote = { noteFor = it.student },
                     onOpen = { app.go(Screen.StudentDetail(it.student.id)) },
+                    onTransfer = { transferFor = it.student },
                     onSendPending = { if (app.whatsappChannel) whatsappList = true else confirmSend = true },
                     onShareAbsentees = ::shareAbsentees,
                     onShowList = { oneByOne = false },
@@ -325,6 +330,7 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
                         onMark = { mark(r, it) },
                         onPoints = { addPoints(r.student, it) },
                         onNote = { noteFor = r.student },
+                        onTransfer = { transferFor = r.student },
                     )
                 }
             }
@@ -412,6 +418,28 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
         )
     }
 
+    transferFor?.let { s ->
+        TransferDialog(
+            student = s,
+            classes = classes.filter { it.id != s.classId },
+            onDismiss = { transferFor = null },
+            onMove = { target ->
+                app.db.updateStudent(s.id, target.id, s.name, s.phone)
+                app.changed()
+                app.toast("تم نقل ${s.name} إلى ${target.title}")
+                transferFor = null
+            },
+            onDelete = {
+                transferFor = null
+                app.guard {
+                    app.db.deleteStudent(s.id)
+                    app.changed()
+                    app.toast("تم حذف ${s.name} من الصف")
+                }
+            },
+        )
+    }
+
     noteFor?.let { s ->
         QuickNoteDialog(
             student = s,
@@ -433,6 +461,7 @@ private fun AttendanceItem(
     onMark: (Int) -> Unit,
     onPoints: (Int) -> Unit,
     onNote: () -> Unit,
+    onTransfer: () -> Unit,
 ) {
     val color = StatusUi.color(r.status)
     Card(
@@ -460,6 +489,9 @@ private fun AttendanceItem(
                         if (activity.points > 0) Tag("\u200E+${activity.points}", LateOrange)
                         if (activity.good > 0) Icon(Icons.Filled.ThumbUp, null, tint = PresentGreen, modifier = Modifier.padding(start = 4.dp).size(16.dp))
                         if (activity.bad > 0) Icon(Icons.Filled.ThumbDown, null, tint = AbsentRed, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+                    }
+                    IconButton(onClick = onTransfer, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Filled.SwapHoriz, "طالب منقول", tint = Muted, modifier = Modifier.size(20.dp))
                     }
                     if (r.notified) {
                         Icon(Icons.Filled.MarkChatRead, "تم التبليغ", tint = PresentGreen, modifier = Modifier.padding(start = 6.dp).size(20.dp))
@@ -600,6 +632,7 @@ private fun OneByOne(
     onPoints: (AttendanceRow, Int) -> Unit,
     onNote: (AttendanceRow) -> Unit,
     onOpen: (AttendanceRow) -> Unit,
+    onTransfer: (AttendanceRow) -> Unit,
     onSendPending: () -> Unit,
     onShareAbsentees: () -> Unit,
     onShowList: () -> Unit,
@@ -742,6 +775,11 @@ private fun OneByOne(
                     color = if (r.student.phone.isBlank()) AbsentRed else Muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                TextButton(onClick = { onTransfer(r) }) {
+                    Icon(Icons.Filled.SwapHoriz, null, tint = Muted, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("طالب منقول؟", color = Muted)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                     if (r.status != Status.NONE) Tag(StatusUi.label(r.status), StatusUi.color(r.status))
                     if (r.notified) Tag("تم إبلاغ ولي الأمر", PresentGreen)
@@ -901,5 +939,78 @@ fun QuickNoteDialog(student: Student, onDismiss: () -> Unit, onSave: (type: Int,
             ) { Text("حفظ") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } },
+    )
+}
+
+/** A student who left the section: move them to another section (records kept) or remove them from the school. */
+@Composable
+private fun TransferDialog(
+    student: Student,
+    classes: List<SchoolClass>,
+    onDismiss: () -> Unit,
+    onMove: (SchoolClass) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var picking by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val sorted = classes.sortedBy { Stages.allGrades.indexOf(it.name).let { i -> if (i < 0) 1000 else i } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.SwapHoriz, null, tint = Ink) },
+        title = { Text("طالب منقول: ${student.name}") },
+        text = {
+            if (!picking) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { picking = true }, enabled = classes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.SwapHoriz, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("نقل إلى شعبة أخرى")
+                    }
+                    Text("يبقى سجل حضوره ودرجاته معه.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    if (!confirmDelete) {
+                        OutlinedButton(
+                            onClick = { confirmDelete = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            border = BorderStroke(1.dp, AbsentRed),
+                        ) {
+                            Icon(Icons.Filled.PersonRemove, null, tint = AbsentRed)
+                            Spacer(Modifier.width(6.dp))
+                            Text("حذف من الصف (منقول من المدرسة)", color = AbsentRed)
+                        }
+                    } else {
+                        Button(
+                            onClick = onDelete,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = AbsentRed),
+                        ) {
+                            Icon(Icons.Filled.PersonRemove, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("نعم، احذف ${student.name}")
+                        }
+                    }
+                    Text("يُحذف الطالب مع سجل حضوره ودرجاته.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+            } else {
+                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(sorted, key = { it.id }) { c ->
+                        Surface(
+                            onClick = { onMove(c) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = SoftBg,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(c.title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text("${c.count} طالب", color = Muted, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = { if (picking) picking = false else onDismiss() }) { Text(if (picking) "رجوع" else "إلغاء") }
+        },
     )
 }

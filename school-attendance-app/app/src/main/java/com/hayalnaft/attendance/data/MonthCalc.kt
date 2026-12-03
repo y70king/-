@@ -17,6 +17,8 @@ object CalcMode {
 /**
  * Settings of the grade calculator of one monthly column: the days the month covers, the maximum of its exam and of
  * its daily grade, how the two are combined, and the marks taken off the daily grade per absent, late or escaped day.
+ * The daily grade is worked out and typed out of [dailyInputMax] (e.g. 100), then converted to [dailyMax] (e.g. 20);
+ * deductions are in marks of [dailyInputMax].
  */
 data class MonthCalcSettings(
     val columnId: Long,
@@ -28,7 +30,14 @@ data class MonthCalcSettings(
     val absentDeduction: Double,
     val lateDeduction: Double,
     val escapedDeduction: Double,
+    /** Scale the daily grade is typed in; 0 means the same as [dailyMax]. */
+    val dailyInputMax: Double = 0.0,
 ) {
+    val inputMax: Double get() = if (dailyInputMax > 0) dailyInputMax else dailyMax
+
+    /** Converts a daily grade typed out of [inputMax] to [dailyMax]. */
+    fun toDaily(input: Double): Double = if (inputMax > 0) input / inputMax * dailyMax else 0.0
+
     companion object {
         /** Defaults for a month out of [columnMax]: each part out of the month's maximum, 5% off per absence. */
         fun defaults(columnId: Long, columnMax: Double, from: String, to: String) = MonthCalcSettings(
@@ -53,10 +62,12 @@ data class DayCounts(val absent: Int = 0, val late: Int = 0, val escaped: Int = 
 }
 
 data class MonthCalcResult(
-    /** Daily grade worked out from attendance and daily tests. */
+    /** Daily grade worked out from attendance and daily tests, out of the input scale. */
     val autoDaily: Int,
-    /** The daily grade used: the teacher's own if typed, otherwise [autoDaily]. */
-    val daily: Double,
+    /** The daily grade out of the input scale: the teacher's own if typed, otherwise [autoDaily]. */
+    val dailyInput: Double,
+    /** [dailyInput] converted to the daily maximum, rounded up. */
+    val daily: Int,
     val edited: Boolean,
     /** Final grade of the month out of the column maximum, or null while the exam mark is missing. */
     val final: Int?,
@@ -65,14 +76,15 @@ data class MonthCalcResult(
 object MonthCalc {
 
     /**
-     * Daily grade out of [MonthCalcSettings.dailyMax]: the average of the daily tests the student sat in the month
+     * Daily grade out of [MonthCalcSettings.inputMax]: the average of the daily tests the student sat in the month
      * (full marks when there were none), less the deductions for absent, late and escaped days, never below zero.
      * Fractions are rounded up in the student's favour.
      */
     fun autoDaily(s: MonthCalcSettings, testFractions: List<Double>, days: DayCounts): Int {
-        val base = if (testFractions.isEmpty()) s.dailyMax else testFractions.average() * s.dailyMax
+        val top = s.inputMax
+        val base = if (testFractions.isEmpty()) top else testFractions.average() * top
         val off = days.absent * s.absentDeduction + days.late * s.lateDeduction + days.escaped * s.escapedDeduction
-        return Grades.roundUp(min(s.dailyMax, max(0.0, base - off)))
+        return Grades.roundUp(min(top, max(0.0, base - off)))
     }
 
     fun final(s: MonthCalcSettings, columnMax: Double, exam: Double?, daily: Double): Int? {
@@ -90,7 +102,8 @@ object MonthCalc {
 
     fun result(s: MonthCalcSettings, columnMax: Double, mark: MonthCalcMark?, testFractions: List<Double>, days: DayCounts): MonthCalcResult {
         val auto = autoDaily(s, testFractions, days)
-        val daily = mark?.dailyOverride ?: auto.toDouble()
-        return MonthCalcResult(auto, daily, mark?.dailyOverride != null, final(s, columnMax, mark?.exam, daily))
+        val input = mark?.dailyOverride ?: auto.toDouble()
+        val daily = Grades.roundUp(min(s.dailyMax, s.toDaily(input)))
+        return MonthCalcResult(auto, input, daily, mark?.dailyOverride != null, final(s, columnMax, mark?.exam, daily.toDouble()))
     }
 }

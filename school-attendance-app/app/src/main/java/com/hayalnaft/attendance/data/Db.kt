@@ -12,7 +12,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
 
     companion object {
         const val NAME = "attendance.db"
-        const val VERSION = 6
+        const val VERSION = 7
         private const val CLASS_TITLE = "(c.name || CASE WHEN c.section <> '' THEN ' - ' || c.section ELSE '' END)"
         private const val STUDENT_COLS = "st.id, st.school_id, st.class_id, $CLASS_TITLE, st.name, st.phone"
         private const val SCHOOL_COLS =
@@ -58,6 +58,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
         createV4Tables(db)
         createV5Tables(db)
         createV6Columns(db)
+        createV7Tables(db)
         insertSchool(db, School(0, DEFAULT_SCHOOL), withClasses = true)
     }
 
@@ -146,6 +147,22 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
         }
         if (oldVersion < 5) createV5Tables(db)
         if (oldVersion < 6) createV6Columns(db)
+        if (oldVersion < 7) createV7Tables(db)
+    }
+
+    /** The scale the calculator's exam mark is typed in, and extra grades added to a month with a reason per mark. */
+    private fun createV7Tables(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE month_calc ADD COLUMN exam_input REAL NOT NULL DEFAULT 0")
+        db.execSQL(
+            "CREATE TABLE calc_extras(id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "column_id INTEGER NOT NULL REFERENCES grade_columns(id) ON DELETE CASCADE, " +
+                "title TEXT NOT NULL, max_mark REAL NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE calc_extra_marks(extra_id INTEGER NOT NULL REFERENCES calc_extras(id) ON DELETE CASCADE, " +
+                "student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, value REAL, " +
+                "note TEXT NOT NULL DEFAULT '', PRIMARY KEY(extra_id, student_id))"
+        )
     }
 
     /** The scale the calculator's daily grade is typed in (0: the same as its maximum). */
@@ -680,36 +697,91 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
     // ---------- Monthly grade calculator ----------
 
     /**
-     * Calculator settings of a monthly column. The first time, they are made with the defaults for the given days,
-     * and the marks already typed in the column are taken as the students' exam marks.
+     * Calculator settings of a monthly column, made with the defaults for the given days the first time. Marks typed
+     * in the monthly grades are taken as the exam marks of students who have none in the calculator yet.
      */
     fun monthCalc(column: GradeColumn, from: String, to: String): MonthCalcSettings {
-        query(
-            "SELECT date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded, daily_input FROM month_calc WHERE column_id = ?",
+        val saved = query(
+            "SELECT date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded, daily_input, exam_input " +
+                "FROM month_calc WHERE column_id = ?",
             column.id,
         ) {
             MonthCalcSettings(
                 column.id, it.getString(0), it.getString(1), it.getDouble(2), it.getDouble(3), it.getInt(4),
-                it.getDouble(5), it.getDouble(6), it.getDouble(7), it.getDouble(8),
+                it.getDouble(5), it.getDouble(6), it.getDouble(7), it.getDouble(8), it.getDouble(9),
             )
-        }.firstOrNull()?.let { return it }
-        val s = MonthCalcSettings.defaults(column.id, column.maxMark, from, to)
+        }.firstOrNull()
+        val s = saved ?: MonthCalcSettings.defaults(column.id, column.maxMark, from, to)
         tx {
-            saveMonthCalc(s)
+            if (saved == null) saveMonthCalc(s)
             w.execSQL(
                 "INSERT OR IGNORE INTO month_calc_marks(column_id, student_id, exam, daily) " +
                     "SELECT column_id, student_id, value, NULL FROM column_marks WHERE column_id = ?",
+                arrayOf<Any>(column.id),
+            )
+            w.execSQL(
+                "UPDATE month_calc_marks SET exam = (SELECT value FROM column_marks cm WHERE cm.column_id = month_calc_marks.column_id " +
+                    "AND cm.student_id = month_calc_marks.student_id) WHERE column_id = ? AND exam IS NULL",
                 arrayOf<Any>(column.id),
             )
         }
         return s
     }
 
+    fun calcExtras(columnId: Long): List<CalcExtra> = query(
+        "SELECT id, column_id, title, max_mark FROM calc_extras WHERE column_id = ? ORDER BY id", columnId,
+    ) { CalcExtra(it.getLong(0), it.getLong(1), it.getString(2), it.getDouble(3)) }
+
+    fun saveCalcExtra(e: CalcExtra): Long {
+        val v = ContentValues().apply {
+            put("column_id", e.columnId)
+            put("title", e.title)
+            put("max_mark", e.maxMark)
+        }
+        return if (e.id == 0L) w.insertOrThrow("calc_extras", null, v)
+        else {
+            w.update("calc_extras", v, "id = ?", arrayOf(e.id.toString()))
+            e.id
+        }
+    }
+
+    fun deleteCalcExtra(id: Long) {
+        w.delete("calc_extras", "id = ?", arrayOf(id.toString()))
+    }
+
+    /** Extra id → student id → mark and reason, for the extras of a month. */
+    fun calcExtraMarks(columnId: Long): Map<Long, Map<Long, CalcExtraMark>> {
+        val out = mutableMapOf<Long, MutableMap<Long, CalcExtraMark>>()
+        query(
+            "SELECT m.extra_id, m.student_id, m.value, m.note FROM calc_extra_marks m JOIN calc_extras e ON e.id = m.extra_id " +
+                "WHERE e.column_id = ?",
+            columnId,
+        ) {
+            out.getOrPut(it.getLong(0)) { mutableMapOf() }[it.getLong(1)] =
+                CalcExtraMark(if (it.isNull(2)) null else it.getDouble(2), it.getString(3))
+        }
+        return out
+    }
+
+    fun setCalcExtraMark(extraId: Long, studentId: Long, value: Double?, note: String) {
+        if (value == null && note.isBlank()) {
+            w.delete("calc_extra_marks", "extra_id = ? AND student_id = ?", arrayOf(extraId.toString(), studentId.toString()))
+        } else {
+            w.execSQL(
+                "INSERT OR REPLACE INTO calc_extra_marks(extra_id, student_id, value, note) VALUES(?, ?, ?, ?)",
+                arrayOf<Any?>(extraId, studentId, value, note),
+            )
+        }
+    }
+
     fun saveMonthCalc(s: MonthCalcSettings) {
         w.execSQL(
-            "INSERT OR REPLACE INTO month_calc(column_id, date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded, daily_input) " +
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            arrayOf<Any>(s.columnId, s.from, s.to, s.examMax, s.dailyMax, s.mode, s.absentDeduction, s.lateDeduction, s.escapedDeduction, s.dailyInputMax),
+            "INSERT OR REPLACE INTO month_calc(column_id, date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, " +
+                "escaped_ded, daily_input, exam_input) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            arrayOf<Any>(
+                s.columnId, s.from, s.to, s.examMax, s.dailyMax, s.mode, s.absentDeduction, s.lateDeduction,
+                s.escapedDeduction, s.dailyInputMax, s.examInputMax,
+            ),
         )
     }
 

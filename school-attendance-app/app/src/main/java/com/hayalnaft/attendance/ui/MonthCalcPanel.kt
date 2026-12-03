@@ -46,6 +46,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material3.AssistChip
+import com.hayalnaft.attendance.data.CalcExtra
+import com.hayalnaft.attendance.data.CalcExtraMark
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +99,8 @@ fun MonthCalcPanel(
     var search by rememberSaveable { mutableStateOf("") }
     var editSettings by remember { mutableStateOf(false) }
     var confirmApply by remember { mutableStateOf(false) }
+    var editingExtra by remember { mutableStateOf<CalcExtra?>(null) }
+    var noteFor by remember { mutableStateOf<Triple<Student, CalcExtra, CalcExtraMark?>?>(null) }
 
     if (column == null) {
         EmptyState(
@@ -104,6 +115,8 @@ fun MonthCalcPanel(
     val book = remember(v, column.id) { app.db.subjectGrades(cls.id, subject.id).marks[column.id] ?: emptyMap() }
     val ready = rows.count { it.result.final != null }
     val scaled = settings.inputMax != settings.dailyMax
+    val examScaled = settings.examIn != settings.examMax
+    val extras = remember(v, column.id) { app.db.calcExtras(column.id) }
 
     Column {
         OptionChips(columns.map { it.id }, column.id, { id ->
@@ -120,8 +133,9 @@ fun MonthCalcPanel(
                     Text("${column.title} من ${fmt(column.maxMark)}", fontWeight = FontWeight.Bold)
                     Text(
                         "من ${Dates.display(settings.from)} إلى ${Dates.display(settings.to)}\n" +
-                            "${CalcMode.label(settings.mode)} • الامتحان من ${fmt(settings.examMax)} • اليومي من ${fmt(settings.dailyMax)}" +
-                            (if (scaled) " (يُكتب من ${fmt(settings.inputMax)})" else "") + "\n" +
+                            "${CalcMode.label(settings.mode)}\n" +
+                            "الامتحان " + (if (examScaled) "يُكتب من ${fmt(settings.examIn)} ويتحول إلى " else "من ") + fmt(settings.examMax) +
+                            " • اليومي " + (if (scaled) "يُكتب من ${fmt(settings.inputMax)} ويتحول إلى " else "من ") + fmt(settings.dailyMax) + "\n" +
                             "خصم: غياب ${fmt(settings.absentDeduction)} • تأخر ${fmt(settings.lateDeduction)} • هروب ${fmt(settings.escapedDeduction)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Muted,
@@ -132,6 +146,19 @@ fun MonthCalcPanel(
                     onExport("${column.title} مع اليومي — ${subject.name}") { Reports.monthCalcDoc(app.db, school, cls, subject, column) }
                 }) { Icon(Icons.Filled.Share, "إرسال الكشف", tint = PresentGreen) }
             }
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp),
+        ) {
+            extras.forEach { e ->
+                AssistChip(onClick = { editingExtra = e }, label = { Text("${e.title} (${fmt(e.maxMark)})") },
+                    leadingIcon = { Icon(Icons.Filled.Edit, null, modifier = Modifier.size(16.dp)) })
+            }
+            AssistChip(onClick = { editingExtra = CalcExtra(0, column.id, "", 5.0) }, label = { Text("إضافة خانة درجات") },
+                leadingIcon = { Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp)) })
         }
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +190,6 @@ fun MonthCalcPanel(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${i + 1}.", color = Muted, modifier = Modifier.width(28.dp))
                             Text(r.student.name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (scaled) Tag("اليومي ${r.result.daily}/${fmt(settings.dailyMax)}", ExcusedBlue)
                             Spacer(Modifier.width(4.dp))
                             if (final != null) {
                                 Tag("الدرجة: $final", if (final >= column.maxMark / 2) PresentGreen else AbsentRed)
@@ -176,13 +202,16 @@ fun MonthCalcPanel(
                             if (r.days.excused > 0) Tag("مجاز ${r.days.excused}", ExcusedBlue)
                             if (r.testAverage != null) Tag("اختبارات يومية ${r.tests}: ${r.testAverage}", Ink)
                             if (inBook != null && final != null && inBook != final.toDouble()) Tag("في الدفتر ${fmt(inBook)}", Muted)
+                            if (examScaled) r.result.exam?.let { Tag("الامتحان ${fmt(Math.round(it * 10) / 10.0)}/${fmt(settings.examMax)}", ExcusedBlue) }
+                            if (scaled) Tag("اليومي ${r.result.daily}/${fmt(settings.dailyMax)}", ExcusedBlue)
+                            if (r.result.extras != 0.0) Tag("مضاف ${fmt(r.result.extras)}", Gold)
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(top = 6.dp),
                         ) {
-                            GradeInput(r.mark?.exam, settings.examMax, Modifier.weight(1f), "الامتحان /${fmt(settings.examMax)}") {
+                            GradeInput(r.mark?.exam, settings.examIn, Modifier.weight(1f), "الامتحان /${fmt(settings.examIn)}") {
                                 app.db.setCalcExam(column.id, r.student.id, it)
                                 app.changed()
                             }
@@ -200,14 +229,77 @@ fun MonthCalcPanel(
                                 }) { Icon(Icons.Filled.Replay, "رجوع لليومي المحسوب (${r.result.autoDaily})", tint = LateOrange) }
                             }
                         }
+                        extras.forEach { e ->
+                            val m = r.extras[e.id]
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 6.dp),
+                            ) {
+                                GradeInput(m?.value, e.maxMark, Modifier.weight(1f), "${e.title} /${fmt(e.maxMark)}") {
+                                    app.db.setCalcExtraMark(e.id, r.student.id, it, m?.note.orEmpty())
+                                    app.changed()
+                                }
+                                TextButton(onClick = { noteFor = Triple(r.student, e, m) }) {
+                                    Icon(Icons.Filled.EditNote, null, modifier = Modifier.size(18.dp), tint = if (m?.note.isNullOrBlank()) Muted else Ink)
+                                    Spacer(Modifier.width(2.dp))
+                                    Text(if (m?.note.isNullOrBlank()) "السبب" else "تعديل السبب", color = if (m?.note.isNullOrBlank()) Muted else Ink)
+                                }
+                            }
+                            if (!m?.note.isNullOrBlank()) {
+                                Text("السبب: ${m!!.note}", style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
+    editingExtra?.let { e ->
+        ExtraDialog(
+            e,
+            onDismiss = { editingExtra = null },
+            onSave = {
+                app.db.saveCalcExtra(it)
+                app.changed()
+            },
+            onDelete = {
+                editingExtra = null
+                app.guard {
+                    app.db.deleteCalcExtra(e.id)
+                    app.changed()
+                }
+            },
+        )
+    }
+    noteFor?.let { (st, e, m) ->
+        var note by remember { mutableStateOf(m?.note.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { noteFor = null },
+            title = { Text("سبب ${e.title}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(st.name, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = note, onValueChange = { note = it }, minLines = 2,
+                        placeholder = { Text("مثلاً: نشاط صفي، تقرير، مشاركة بمسابقة…") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    app.db.setCalcExtraMark(e.id, st.id, m?.value, note.trim())
+                    app.changed()
+                    noteFor = null
+                }) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { noteFor = null }) { Text("إلغاء") } },
+        )
+    }
     if (editSettings) {
-        CalcSettingsDialog(settings, onDismiss = { editSettings = false }) {
+        CalcSettingsDialog(settings, column.maxMark, onDismiss = { editSettings = false }) {
             app.db.saveMonthCalc(it)
             app.changed()
         }
@@ -219,8 +311,9 @@ fun MonthCalcPanel(
             title = { Text("اعتماد درجات ${column.title}") },
             text = {
                 Text(
-                    "ستُكتب الدرجة النهائية (الامتحان مع اليومي) لـ $ready طالب في عمود «${column.title}» بدفتر الدرجات، " +
-                        "وتدخل بحساب الفصل والسعي السنوي. الطلاب الذين لم تُكتب درجة امتحانهم لا تتغير درجتهم.",
+                    "ستُكتب الدرجة النهائية (الامتحان مع اليومي والدرجات المضافة) لـ $ready طالب في عمود «${column.title}» بدفتر الدرجات، " +
+                        "وتدخل بحساب الفصل والسعي السنوي. درجة الامتحان الأصلية تبقى محفوظة بالحاسبة. " +
+                        "الطلاب الذين لم تُكتب درجة امتحانهم لا تتغير درجتهم.",
                 )
             },
             confirmButton = {
@@ -237,11 +330,12 @@ fun MonthCalcPanel(
 }
 
 @Composable
-internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Unit, onSave: (MonthCalcSettings) -> Unit) {
+internal fun CalcSettingsDialog(initial: MonthCalcSettings, columnMax: Double, onDismiss: () -> Unit, onSave: (MonthCalcSettings) -> Unit) {
     var from by remember { mutableStateOf(initial.from) }
     var to by remember { mutableStateOf(initial.to) }
     var mode by remember { mutableStateOf(initial.mode) }
     var examMax by remember { mutableStateOf(fmt(initial.examMax)) }
+    var examIn by remember { mutableStateOf(fmt(initial.examIn)) }
     var dailyMax by remember { mutableStateOf(fmt(initial.dailyMax)) }
     var inputMax by remember { mutableStateOf(fmt(initial.inputMax)) }
     var deductionsEdited by remember { mutableStateOf(false) }
@@ -252,16 +346,17 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Uni
     val examV = examMax.toDoubleOrNull()?.takeIf { it > 0 }
     val dailyV = dailyMax.toDoubleOrNull()?.takeIf { it > 0 }
     val inputV = inputMax.toDoubleOrNull()?.takeIf { it > 0 }
+    val examInV = examIn.toDoubleOrNull()?.takeIf { it > 0 }
     val absentV = absent.toDoubleOrNull()
     val lateV = late.toDoubleOrNull()
     val escapedV = escaped.toDoubleOrNull()
-    val valid = examV != null && dailyV != null && inputV != null && absentV != null && lateV != null && escapedV != null && from <= to
+    val valid = examV != null && examInV != null && dailyV != null && inputV != null && absentV != null && lateV != null && escapedV != null && from <= to
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("إعدادات حساب الشهر") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("أيام الشهر (للحضور والاختبارات اليومية)", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { picking = 0 }, modifier = Modifier.weight(1f)) {
@@ -286,7 +381,13 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Uni
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                 )
-                NumberField(examMax, "درجة الامتحان من") { examMax = it }
+                NumberField(examIn, "أكتب الامتحان من") { examIn = it }
+                NumberField(examMax, "ويتحول الامتحان إلى") { examMax = it }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("50", "70", "75", "80", "100").forEach { m ->
+                        FilterChip(selected = examMax == m, onClick = { examMax = m }, label = { Text("إلى $m") }, colors = chipColors())
+                    }
+                }
                 NumberField(inputMax, "أكتب اليومي من") { inputMax = it }
                 NumberField(dailyMax, "ويتحول اليومي إلى") { dailyMax = it }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -295,10 +396,19 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Uni
                     }
                 }
                 Text(
-                    "مثلاً تكتب اليومي من 100 ويتحول إلى 20: الطالب اللي ياخذ 85 يصير يوميه 17.",
+                    "مثلاً تكتب الامتحان من 100 ويتحول إلى 75، واليومي يتحول إلى 25: الطالب اللي ياخذ 80 بالامتحان يصير 60 ويُضاف له اليومي.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                 )
+                if (mode == CalcMode.SUM && examV != null && dailyV != null) {
+                    val total = examV + dailyV
+                    Text(
+                        "المجموع: ${fmt(examV)} + ${fmt(dailyV)} = ${fmt(total)} من ${fmt(columnMax)}",
+                        color = if (total == columnMax) PresentGreen else LateOrange,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 Text("الخصم من اليومي (من ${inputMax.ifBlank { "-" }}) عن كل يوم", style = MaterialTheme.typography.labelLarge)
                 NumberField(absent, "غياب") { absent = it; deductionsEdited = true }
                 NumberField(late, "تأخر") { late = it; deductionsEdited = true }
@@ -316,6 +426,7 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, onDismiss: () -> Uni
                 val k = if (!deductionsEdited && inputV!! != initial.inputMax) inputV / initial.inputMax else 1.0
                 fun keep(x: Double) = Math.round(x * k * 10) / 10.0
                 onSave(initial.copy(from = from, to = to, mode = mode, examMax = examV!!, dailyMax = dailyV!!,
+                    examInputMax = if (examInV!! == examV) 0.0 else examInV,
                     dailyInputMax = if (inputV!! == dailyV) 0.0 else inputV,
                     absentDeduction = keep(absentV!!), lateDeduction = keep(lateV!!), escapedDeduction = keep(escapedV!!)))
                 onDismiss()
@@ -349,4 +460,50 @@ private fun NumberField(value: String, label: String, onChange: (String) -> Unit
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(96.dp),
         )
     }
+}
+
+/** Add, rename or remove an extra grade of the month. */
+@Composable
+private fun ExtraDialog(initial: CalcExtra, onDismiss: () -> Unit, onSave: (CalcExtra) -> Unit, onDelete: () -> Unit) {
+    var title by remember { mutableStateOf(initial.title) }
+    var max by remember { mutableStateOf(fmt(initial.maxMark)) }
+    val maxV = max.toDoubleOrNull()?.takeIf { it > 0 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial.id == 0L) "إضافة خانة درجات" else "تعديل ${initial.title}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title, onValueChange = { title = it }, singleLine = true,
+                    label = { Text("اسم الخانة") }, placeholder = { Text("مثلاً: نشاط، تقرير، مكافأة") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("نشاط", "تقرير", "مشاركة", "مكافأة").forEach { t ->
+                        FilterChip(selected = title == t, onClick = { title = t }, label = { Text(t) }, colors = chipColors())
+                    }
+                }
+                NumberField(max, "الدرجة العظمى") { max = it }
+                Text(
+                    "درجة الخانة تُضاف إلى درجة الشهر (بدون أن تتجاوز الدرجة العظمى للشهر)، ويمكن كتابة سبب لكل طالب.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+                if (initial.id != 0L) {
+                    TextButton(onClick = onDelete) {
+                        Icon(Icons.Filled.Delete, null, tint = AbsentRed)
+                        Spacer(Modifier.width(4.dp))
+                        Text("حذف الخانة ودرجاتها", color = AbsentRed)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(enabled = title.isNotBlank() && maxV != null, onClick = {
+                onSave(initial.copy(title = title.trim(), maxMark = maxV!!))
+                onDismiss()
+            }) { Text("حفظ") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } },
+    )
 }

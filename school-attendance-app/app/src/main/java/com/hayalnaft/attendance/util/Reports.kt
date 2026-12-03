@@ -220,6 +220,8 @@ object Reports {
         val testAverage: Int?,
         val mark: com.hayalnaft.attendance.data.MonthCalcMark?,
         val result: com.hayalnaft.attendance.data.MonthCalcResult,
+        /** Extra id → the student's mark and reason. */
+        val extras: Map<Long, com.hayalnaft.attendance.data.CalcExtraMark> = emptyMap(),
     )
 
     /** Daily grade and final grade of every student for a month, from attendance, daily tests and the exam mark. */
@@ -231,14 +233,19 @@ object Reports {
         val marks = db.dailyMarks(cls.id, subject.id)
         val days = db.dayCounts(cls.id, subject.id, s.from, s.to)
         val calc = db.monthCalcMarks(column.id)
+        val extraMarks = db.calcExtraMarks(column.id)
         return students.map { st ->
             val fractions = tests.mapNotNull { t -> marks[t.id]?.get(st.id)?.let { it / t.maxMark } }
             val d = days[st.id] ?: com.hayalnaft.attendance.data.DayCounts.NONE
+            val mine = extraMarks.mapNotNull { (id, byStudent) -> byStudent[st.id]?.let { id to it } }.toMap()
             CalcRow(
                 st, d, fractions.size,
                 if (fractions.isEmpty()) null else Grades.roundUp(fractions.average() * s.inputMax),
                 calc[st.id],
-                com.hayalnaft.attendance.data.MonthCalc.result(s, column.maxMark, calc[st.id], fractions, d),
+                com.hayalnaft.attendance.data.MonthCalc.result(
+                    s, column.maxMark, calc[st.id], fractions, d, mine.values.sumOf { it.value ?: 0.0 },
+                ),
+                mine,
             )
         }
     }
@@ -249,9 +256,15 @@ object Reports {
         val rows = monthCalcRows(db, db.students(school.id, cls.id), cls, subject, column, s)
         val pass = column.maxMark / 2.0
         val scaled = s.inputMax != s.dailyMax
-        val headers = listOf("ت", "اسم الطالب", "غياب", "تأخر", "هروب", "الاختبارات اليومية", "الامتحان (${fmt(s.examMax)})") +
+        val examScaled = s.examIn != s.examMax
+        val extras = db.calcExtras(column.id)
+        val headers = listOf("ت", "اسم الطالب", "غياب", "تأخر", "هروب", "الاختبارات اليومية") +
+            (if (examScaled) listOf("الامتحان (${fmt(s.examIn)})") else emptyList()) +
+            listOf("الامتحان (${fmt(s.examMax)})") +
             (if (scaled) listOf("اليومي (${fmt(s.inputMax)})") else emptyList()) +
-            listOf("اليومي (${fmt(s.dailyMax)})", "درجة ${column.title} (${fmt(column.maxMark)})")
+            listOf("اليومي (${fmt(s.dailyMax)})") +
+            extras.map { "${it.title} (${fmt(it.maxMark)})" } +
+            listOf("درجة ${column.title} (${fmt(column.maxMark)})")
         return ReportDoc(
             fileName = "حاسبة ${column.title} ${subject.name} ${cls.title}",
             title = "درجات ${column.title} مع اليومي — ${subject.name}",
@@ -264,15 +277,20 @@ object Reports {
                         listOf(
                             "${i + 1}", r.student.name, "${r.days.absent}", "${r.days.late}", "${r.days.escaped}",
                             r.testAverage?.let { "$it (${r.tests})" } ?: "-",
-                            fmt(r.mark?.exam),
-                        ) + (if (scaled) listOf(fmt(r.result.dailyInput)) else emptyList()) +
-                            listOf(fmt(r.result.daily), fmt(r.result.final))
+                        ) + (if (examScaled) listOf(fmt(r.mark?.exam)) else emptyList()) +
+                            listOf(fmt(r.result.exam?.let { Math.round(it * 10) / 10.0 })) +
+                            (if (scaled) listOf(fmt(r.result.dailyInput)) else emptyList()) +
+                            listOf(fmt(r.result.daily)) +
+                            extras.map { e -> fmt(r.extras[e.id]?.value) } +
+                            listOf(fmt(r.result.final))
                     },
-                    listOf(0.5f, 3f, 0.8f, 0.8f, 0.8f, 1.3f, 1.2f) + (if (scaled) listOf(1.2f) else emptyList()) + listOf(1.2f, 1.4f),
+                    listOf(0.5f, 3f, 0.8f, 0.8f, 0.8f, 1.3f) + (if (examScaled) listOf(1.2f) else emptyList()) + 1.2f +
+                        (if (scaled) listOf(1.2f) else emptyList()) + 1.2f + extras.map { 1.1f } + 1.4f,
                     tint = { r, c ->
                         if (c == headers.lastIndex) rows[r].result.final?.let { if (it >= pass) 0x332E7D32 else 0x33C62828 } else null
                     },
                 ),
+                *notesBlocks(rows, extras),
                 Block.Para(
                     "طريقة الحساب: ${com.hayalnaft.attendance.data.CalcMode.label(s.mode)}. اليومي = معدل الاختبارات اليومية " +
                         "(كاملة إذا لم توجد اختبارات) من ${fmt(s.inputMax)} مطروحاً منه ${fmt(s.absentDeduction)} لكل يوم غياب و${fmt(s.lateDeduction)} لكل تأخر " +
@@ -280,6 +298,18 @@ object Reports {
                 ),
             ),
             signatures = listOf("مدرس المادة", "مدير المدرسة"),
+        )
+    }
+
+    /** Reasons the teacher gave for extra marks, one line per student and grade. */
+    private fun notesBlocks(rows: List<CalcRow>, extras: List<com.hayalnaft.attendance.data.CalcExtra>): Array<Block> {
+        val lines = rows.flatMap { r ->
+            extras.mapNotNull { e -> r.extras[e.id]?.takeIf { it.note.isNotBlank() }?.let { listOf(r.student.name, e.title, fmt(it.value), it.note) } }
+        }
+        if (lines.isEmpty()) return emptyArray()
+        return arrayOf(
+            Block.Heading("سبب الدرجات المضافة"),
+            Block.Table(listOf("اسم الطالب", "الدرجة", "القيمة", "السبب"), lines, listOf(2.5f, 1.5f, 0.8f, 4f)),
         )
     }
 

@@ -64,6 +64,18 @@ class MonthCalcTest {
     }
 
     @Test
+    fun examOutOf100BecomesOutOf75AndExtrasAreAdded() {
+        val t = s.copy(mode = CalcMode.SUM, examInputMax = 100.0, examMax = 75.0, dailyMax = 25.0)
+        val r = MonthCalc.result(t, 100.0, MonthCalcMark(80.0, null), emptyList(), DayCounts.NONE, extras = 3.0)
+        assertEquals(60.0, r.exam!!, 1e-9) // 80 of 100 → 60 of 75
+        assertEquals(25, r.daily)
+        assertEquals(88, r.final) // 60 + 25 + 3
+        // Never above the month's maximum.
+        val top = MonthCalc.result(t, 100.0, MonthCalcMark(100.0, null), emptyList(), DayCounts.NONE, extras = 5.0)
+        assertEquals(100, top.final)
+    }
+
+    @Test
     fun sumModeAddsExamAndDaily() {
         val sum = s.copy(mode = CalcMode.SUM, examMax = 80.0, dailyMax = 20.0, absentDeduction = 1.0)
         val r = MonthCalc.result(sum, 100.0, MonthCalcMark(60.0, null), emptyList(), DayCounts(absent = 3))
@@ -118,6 +130,17 @@ class MonthCalcDbTest {
         db.saveMonthCalc(s.copy(absentDeduction = 2.0))
         assertEquals(2.0, db.monthCalc(column, "2026-12-01", "2026-12-31").absentDeduction, 0.0)
         assertEquals(1, db.studentStats(a)!!.escaped)
+        // Extra grades with a reason count in the month's grade.
+        val extra = db.saveCalcExtra(com.hayalnaft.attendance.data.CalcExtra(0, col, "نشاط", 5.0))
+        db.setCalcExtraMark(extra, a, 4.0, "مشاركة بمسابقة")
+        val withExtra = Reports.monthCalcRows(db, db.students(sid, cls.id), cls, db.subjects(sid).single(), column, db.monthCalc(column, "", ""))
+        assertEquals("مشاركة بمسابقة", withExtra.first { it.student.id == a }.extras[extra]?.note)
+        assertEquals(4.0, withExtra.first { it.student.id == a }.result.extras, 0.0)
+        // A mark typed later in the monthly grades fills a missing exam in the calculator.
+        val c = db.addStudent(sid, cls.id, "حسن", "")
+        db.setColumnMark(col, c, 90.0)
+        db.monthCalc(column, "", "")
+        assertEquals(90.0, db.monthCalcMarks(col)[c]?.exam)
         db.close()
     }
 }

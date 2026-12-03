@@ -21,7 +21,7 @@ class CalcSettingsDialogTest {
 
     @Test
     fun opens() {
-        rule.runOnUiThread { rule.activity.setContent { CalcSettingsDialog(MonthCalcSettings.defaults(1, 20.0, "2026-11-01", "2026-11-30"), {}, {}) } }
+        rule.runOnUiThread { rule.activity.setContent { CalcSettingsDialog(MonthCalcSettings.defaults(1, 20.0, "2026-11-01", "2026-11-30"), 20.0, {}, {}) } }
         rule.onNodeWithText("إعدادات حساب الشهر").assertExists()
     }
 }

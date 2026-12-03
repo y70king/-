@@ -142,7 +142,15 @@ class ScreenshotTest {
         app.changed()
         go(app, Screen.Grades(cls.id))
         rule.onNodeWithText("اليومية").performClick(); shot("09b-daily-grades")
+        app.db.gradeColumns(cls.id, math.id)[1].let { col ->
+            val cs = app.db.monthCalc(col, Dates.monthStart(), today)
+            app.db.saveMonthCalc(cs.copy(mode = com.hayalnaft.attendance.data.CalcMode.SUM, examInputMax = 100.0, examMax = 75.0, dailyMax = 25.0, dailyInputMax = 100.0))
+            val extra = app.db.saveCalcExtra(com.hayalnaft.attendance.data.CalcExtra(0, col.id, "نشاط", 5.0))
+            app.db.setCalcExtraMark(extra, ids[0], 3.0, "مشاركة بمسابقة العلوم")
+        }
+        app.changed()
         rule.onNodeWithText("حاسبة الشهر").performClick(); shot("09c-month-calc")
+        rule.onNodeWithText("الشهر الثاني (100)").performClick(); shot("09c2-month-calc-75")
         rule.onNodeWithContentDescription("إعدادات الحساب").performClick(); shot("09d-month-calc-settings")
         rule.onNodeWithText("إلغاء").performClick()
         app.db.markAllPresent(cls.id, Dates.fromUtcMillis(Dates.toUtcMillis(today)), 0)
@@ -191,6 +199,7 @@ class ScreenshotTest {
         tag = "certificate"; Reports.certificate(ctx, s, c, app.db.student(ids[0])!!, listOf("الرياضيات" to 94))
         tag = "plan"; Reports.lessonPlan(ctx, s, app.db.plan(planId)!!)
         tag = "month-calc"; Reports.pdf(ctx, s, Reports.monthCalcDoc(app.db, s, c, subjects[0], app.db.gradeColumns(c.id, subjects[0].id).first()))
+        tag = "month-calc-75"; Reports.pdf(ctx, s, Reports.monthCalcDoc(app.db, s, c, math, app.db.gradeColumns(c.id, math.id)[1]))
         tag = "one-test"; Reports.pdf(ctx, s, Reports.dailyTestDoc(app.db, s, c, subjects[0], app.db.dailyTests(c.id, subjects[0].id).first()))
         tag = "one-month"; Reports.pdf(ctx, s, Reports.gradeColumnDoc(app.db, s, c, math, app.db.gradeColumns(c.id, math.id).first()))
         val month = com.hayalnaft.attendance.util.Periods.options(s.year)[2]

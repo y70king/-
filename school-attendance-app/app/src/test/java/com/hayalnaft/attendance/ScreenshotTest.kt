@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.hayalnaft.attendance.data.EventType
@@ -151,6 +153,10 @@ class ScreenshotTest {
         app.changed()
         rule.onNodeWithText("حاسبة الشهر").performClick(); shot("09c-month-calc")
         rule.onNodeWithText("الشهر الثاني (100)").performClick(); shot("09c2-month-calc-75")
+        // The whole page scrolls: settings and search move away and the last students come up.
+        rule.onNode(androidx.compose.ui.test.hasTestTag("calc-list")).performScrollToNode(androidx.compose.ui.test.hasText("سجاد ماجد حميد"))
+        shot("09c3-month-calc-scrolled")
+        rule.onNode(androidx.compose.ui.test.hasTestTag("calc-list")).performScrollToIndex(0)
         rule.onNodeWithContentDescription("إعدادات الحساب").performClick(); shot("09d-month-calc-settings")
         rule.onNodeWithText("إلغاء").performClick()
         app.db.markAllPresent(cls.id, Dates.fromUtcMillis(Dates.toUtcMillis(today)), 0)

@@ -57,6 +57,7 @@ import com.hayalnaft.attendance.data.CalcExtra
 import com.hayalnaft.attendance.data.CalcExtraMark
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,7 +119,15 @@ fun MonthCalcPanel(
     val examScaled = settings.examIn != settings.examMax
     val extras = remember(v, column.id) { app.db.calcExtras(column.id) }
 
-    Column {
+    val shown = rows.withIndex().filter { NameSearch.matches(it.value.student.name, search) }
+    // One list for everything, so the settings, buttons and search scroll away with the students.
+    LazyColumn(
+        modifier = Modifier.testTag("calc-list"),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      item(key = "header") {
+       Column {
         OptionChips(columns.map { it.id }, column.id, { id ->
             columns.first { it.id == id }.let { "${it.title} (${fmt(it.maxMark)})" }
         }, Modifier.padding(vertical = 4.dp)) { selected = it }
@@ -176,16 +185,17 @@ fun MonthCalcPanel(
         }
 
         SearchField(search, { search = it }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-        val shown = rows.withIndex().filter { NameSearch.matches(it.value.student.name, search) }
         if (shown.isEmpty()) NoSearchResults(search)
-        LazyColumn(
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+       }
+      }
             items(shown, key = { it.value.student.id }) { (i, r) ->
                 val final = r.result.final
                 val inBook = book[r.student.id]
-                Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(14.dp)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CardBg),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) {
                     Column(Modifier.padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${i + 1}.", color = Muted, modifier = Modifier.width(28.dp))
@@ -202,6 +212,9 @@ fun MonthCalcPanel(
                             if (r.days.excused > 0) Tag("مجاز ${r.days.excused}", ExcusedBlue)
                             if (r.testAverage != null) Tag("اختبارات يومية ${r.tests}: ${r.testAverage}", Ink)
                             if (inBook != null && final != null && inBook != final.toDouble()) Tag("في الدفتر ${fmt(inBook)}", Muted)
+                            r.mark?.exam?.takeIf { it > settings.examIn }?.let {
+                                Tag("الامتحان ${fmt(it)} أكبر من ${fmt(settings.examIn)}: راجع الإعدادات", AbsentRed)
+                            }
                             if (examScaled) r.result.exam?.let { Tag("الامتحان ${fmt(Math.round(it * 10) / 10.0)}/${fmt(settings.examMax)}", ExcusedBlue) }
                             if (scaled) Tag("اليومي ${r.result.daily}/${fmt(settings.dailyMax)}", ExcusedBlue)
                             if (r.result.extras != 0.0) Tag("مضاف ${fmt(r.result.extras)}", Gold)
@@ -253,7 +266,6 @@ fun MonthCalcPanel(
                     }
                 }
             }
-        }
     }
 
     editingExtra?.let { e ->
@@ -426,8 +438,8 @@ internal fun CalcSettingsDialog(initial: MonthCalcSettings, columnMax: Double, o
                 val k = if (!deductionsEdited && inputV!! != initial.inputMax) inputV / initial.inputMax else 1.0
                 fun keep(x: Double) = Math.round(x * k * 10) / 10.0
                 onSave(initial.copy(from = from, to = to, mode = mode, examMax = examV!!, dailyMax = dailyV!!,
-                    examInputMax = if (examInV!! == examV) 0.0 else examInV,
-                    dailyInputMax = if (inputV!! == dailyV) 0.0 else inputV,
+                    examInputMax = examInV!!,
+                    dailyInputMax = inputV!!,
                     absentDeduction = keep(absentV!!), lateDeduction = keep(lateV!!), escapedDeduction = keep(escapedV!!)))
                 onDismiss()
             }) { Text("حفظ") }

@@ -12,7 +12,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
 
     companion object {
         const val NAME = "attendance.db"
-        const val VERSION = 7
+        const val VERSION = 8
         private const val CLASS_TITLE = "(c.name || CASE WHEN c.section <> '' THEN ' - ' || c.section ELSE '' END)"
         private const val STUDENT_COLS = "st.id, st.school_id, st.class_id, $CLASS_TITLE, st.name, st.phone"
         private const val SCHOOL_COLS =
@@ -148,6 +148,13 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
         if (oldVersion < 5) createV5Tables(db)
         if (oldVersion < 6) createV6Columns(db)
         if (oldVersion < 7) createV7Tables(db)
+        // Exam marks in the calculator come from the monthly grades, typed out of the month's maximum.
+        if (oldVersion < 8) {
+            db.execSQL(
+                "UPDATE month_calc SET exam_input = (SELECT max_mark FROM grade_columns g WHERE g.id = month_calc.column_id) " +
+                    "WHERE exam_input = 0"
+            )
+        }
     }
 
     /** The scale the calculator's exam mark is typed in, and extra grades added to a month with a reason per mark. */

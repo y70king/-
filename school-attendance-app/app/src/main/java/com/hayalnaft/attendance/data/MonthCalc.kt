@@ -45,12 +45,20 @@ data class MonthCalcSettings(
     fun toDaily(input: Double): Double = if (inputMax > 0) input / inputMax * dailyMax else 0.0
 
     companion object {
-        /** Defaults for a month out of [columnMax]: each part out of the month's maximum, 5% off per absence. */
+        /**
+         * Defaults for a month out of [columnMax]: the exam and the daily grade are typed out of the month's maximum
+         * and added as 75% exam + 25% daily; 5% of the daily scale off per absence, 2% per late, 10% per escape.
+         */
         fun defaults(columnId: Long, columnMax: Double, from: String, to: String) = MonthCalcSettings(
-            columnId, from, to, columnMax, columnMax, CalcMode.AVERAGE,
+            columnId, from, to,
+            examMax = oneDecimal(columnMax * 0.75),
+            dailyMax = oneDecimal(columnMax * 0.25),
+            mode = CalcMode.SUM,
             absentDeduction = oneDecimal(columnMax * 0.05),
             lateDeduction = oneDecimal(columnMax * 0.02),
             escapedDeduction = oneDecimal(columnMax * 0.10),
+            dailyInputMax = columnMax,
+            examInputMax = columnMax,
         )
 
         private fun oneDecimal(x: Double) = round(x * 10) / 10.0

@@ -23,6 +23,16 @@ import org.robolectric.annotation.Config
 
 class MonthCalcTest {
     private val s = MonthCalcSettings.defaults(1, 100.0, "2026-11-01", "2026-11-30")
+    private val avg = s.copy(mode = CalcMode.AVERAGE, examMax = 100.0, dailyMax = 100.0, examInputMax = 0.0, dailyInputMax = 0.0)
+
+    @Test
+    fun defaultsAddExamOutOf75AndDailyOutOf25BothTypedOutOf100() {
+        assertEquals(CalcMode.SUM, s.mode)
+        assertEquals(100.0, s.examIn, 0.0)
+        assertEquals(100.0, s.inputMax, 0.0)
+        // 80 of 100 → 60, full daily 100 → 25.
+        assertEquals(85, MonthCalc.result(s, 100.0, MonthCalcMark(80.0, null), emptyList(), DayCounts.NONE).final)
+    }
 
     @Test
     fun onlyAttendanceGivesFullDailyGrade() {
@@ -39,19 +49,19 @@ class MonthCalcTest {
 
     @Test
     fun finalIsAverageOfExamAndDaily() {
-        val r = MonthCalc.result(s, 100.0, MonthCalcMark(exam = 71.0, dailyOverride = null), emptyList(), DayCounts.NONE)
+        val r = MonthCalc.result(avg, 100.0, MonthCalcMark(exam = 71.0, dailyOverride = null), emptyList(), DayCounts.NONE)
         assertEquals(86, r.final) // (71 + 100) / 2 = 85.5 rounds up
         assertFalse(r.edited)
-        val edited = MonthCalc.result(s, 100.0, MonthCalcMark(exam = 71.0, dailyOverride = 90.0), emptyList(), DayCounts.NONE)
+        val edited = MonthCalc.result(avg, 100.0, MonthCalcMark(exam = 71.0, dailyOverride = 90.0), emptyList(), DayCounts.NONE)
         assertEquals(81, edited.final)
         assertTrue(edited.edited)
-        assertNull(MonthCalc.result(s, 100.0, null, emptyList(), DayCounts.NONE).final)
+        assertNull(MonthCalc.result(avg, 100.0, null, emptyList(), DayCounts.NONE).final)
     }
 
     @Test
     fun dailyTypedOutOf100IsConvertedToTheChosenMark() {
         // Daily typed out of 100, counting out of 20, in a month out of 100 with the exam out of 80 (sum).
-        val t = s.copy(mode = CalcMode.SUM, examMax = 80.0, dailyMax = 20.0, dailyInputMax = 100.0)
+        val t = s.copy(mode = CalcMode.SUM, examMax = 80.0, examInputMax = 0.0, dailyMax = 20.0, dailyInputMax = 100.0)
         val typed = MonthCalc.result(t, 100.0, MonthCalcMark(60.0, 85.0), emptyList(), DayCounts.NONE)
         assertEquals(85.0, typed.dailyInput, 0.0)
         assertEquals(17, typed.daily)
@@ -77,7 +87,7 @@ class MonthCalcTest {
 
     @Test
     fun sumModeAddsExamAndDaily() {
-        val sum = s.copy(mode = CalcMode.SUM, examMax = 80.0, dailyMax = 20.0, absentDeduction = 1.0)
+        val sum = s.copy(mode = CalcMode.SUM, examMax = 80.0, dailyMax = 20.0, absentDeduction = 1.0, examInputMax = 0.0, dailyInputMax = 0.0)
         val r = MonthCalc.result(sum, 100.0, MonthCalcMark(60.0, null), emptyList(), DayCounts(absent = 3))
         assertEquals(17, r.autoDaily)
         assertEquals(77, r.final)
@@ -112,6 +122,8 @@ class MonthCalcDbTest {
 
         val column = db.gradeColumns(cls.id, math).single()
         val s = db.monthCalc(column, "2026-11-01", "2026-11-30")
+            .copy(mode = CalcMode.AVERAGE, examMax = 100.0, dailyMax = 100.0, examInputMax = 0.0, dailyInputMax = 0.0)
+            .also { db.saveMonthCalc(it) }
         assertEquals(70.0, db.monthCalcMarks(col)[a]?.exam)
         val t = db.saveDailyTest(DailyTest(0, cls.id, math, "2026-11-10", "", 10.0))
         db.setDailyMark(t, b, 6.0)

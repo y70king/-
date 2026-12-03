@@ -77,7 +77,7 @@ fun GradesScreen(app: AppState, initialClassId: Long? = null) {
     val subjects = remember(v, sid) { app.db.subjects(sid) }
     var classSel by rememberSaveable { mutableStateOf(initialClassId) }
     var subjectSel by rememberSaveable { mutableStateOf<Long?>(null) }
-    var daily by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(0) }
     val cls = classes.firstOrNull { it.id == classSel } ?: classes.firstOrNull { it.count > 0 } ?: classes.firstOrNull()
     val subject = subjects.firstOrNull { it.id == subjectSel } ?: subjects.firstOrNull()
     val students = remember(v, cls?.id) { cls?.let { app.db.students(sid, it.id) } ?: emptyList() }
@@ -146,12 +146,21 @@ fun GradesScreen(app: AppState, initialClassId: Long? = null) {
             Spacer(Modifier.height(6.dp))
             SubjectChips(subjects, subject?.id, { subjectSel = it })
             Spacer(Modifier.height(6.dp))
-            TabRow(selectedTabIndex = if (daily) 1 else 0, containerColor = CardBg, contentColor = Ink) {
-                Tab(selected = !daily, onClick = { daily = false }, text = { Text("الدرجات الشهرية") })
-                Tab(selected = daily, onClick = { daily = true }, text = { Text("الدرجات اليومية") })
+            TabRow(selectedTabIndex = tab, containerColor = CardBg, contentColor = Ink) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("الشهرية") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("اليومية") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("حاسبة الشهر") })
             }
             Spacer(Modifier.height(6.dp))
-            if (daily) {
+            if (tab == 2) {
+                if (cls == null || subject == null || students.isEmpty()) {
+                    EmptyState(Icons.Filled.MenuBook, "لا يوجد طلاب في هذا الصف")
+                } else {
+                    MonthCalcPanel(app, school, cls, subject, students, onExport = { title, doc -> export = title to doc })
+                }
+                return@Column
+            }
+            if (tab == 1) {
                 if (cls == null || subject == null || students.isEmpty()) {
                     EmptyState(Icons.Filled.MenuBook, "لا يوجد طلاب في هذا الصف")
                 } else {

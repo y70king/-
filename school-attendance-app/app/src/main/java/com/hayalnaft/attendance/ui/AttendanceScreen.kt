@@ -121,14 +121,14 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
     val notifyLate = app.prefs.notifyLate
     fun needsNotice(r: AttendanceRow) =
         !r.notified && r.student.phone.isNotBlank() &&
-            (r.status == Status.ABSENT || (notifyLate && r.status == Status.LATE))
+            (r.status == Status.ABSENT || r.status == Status.ESCAPED || (notifyLate && r.status == Status.LATE))
     val pending = rows.filter(::needsNotice)
 
     fun mark(r: AttendanceRow, status: Int, toggle: Boolean = true) {
         val newStatus = if (toggle && r.status == status) Status.NONE else status
         app.db.setStatus(r.student.id, date, subjectId, newStatus)
         app.changed()
-        val notify = newStatus == Status.ABSENT || (notifyLate && newStatus == Status.LATE)
+        val notify = newStatus == Status.ABSENT || newStatus == Status.ESCAPED || (notifyLate && newStatus == Status.LATE)
         // Ask before contacting the parent; the absence-limit warning (if any) follows the answer.
         if (app.prefs.autoSend && notify && !r.notified && r.student.phone.isNotBlank()) askNotify = r to newStatus
         else if (newStatus == Status.ABSENT) app.checkAbsenceLimit(r.student)
@@ -148,6 +148,7 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
         val absent = names(Status.ABSENT)
         val late = names(Status.LATE)
         val excused = names(Status.EXCUSED)
+        val escaped = names(Status.ESCAPED)
         val text = buildString {
             appendLine("*غيابات ${c.title}*")
             appendLine(Dates.pretty(date) + (subjectName?.let { " • حصة $it" } ?: ""))
@@ -161,6 +162,11 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
                 appendLine()
                 appendLine("*المتأخرون (${late.size}):*")
                 late.forEachIndexed { i, n -> appendLine("${i + 1}. $n") }
+            }
+            if (escaped.isNotEmpty()) {
+                appendLine()
+                appendLine("*الهاربون (${escaped.size}):*")
+                escaped.forEachIndexed { i, n -> appendLine("${i + 1}. $n") }
             }
             if (excused.isNotEmpty()) {
                 appendLine()
@@ -357,7 +363,7 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
                     Text("اضغط على كل طالب لفتح واتساب برسالة جاهزة لولي أمره، ثم اضغط إرسال.", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(rows.filter { (it.status == Status.ABSENT || (notifyLate && it.status == Status.LATE)) && it.student.phone.isNotBlank() }) { r ->
+                        items(rows.filter { (it.status == Status.ABSENT || it.status == Status.ESCAPED || (notifyLate && it.status == Status.LATE)) && it.student.phone.isNotBlank() }) { r ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                     .background(if (r.notified) PresentGreen.copy(alpha = 0.1f) else SoftBg)
@@ -389,7 +395,7 @@ fun AttendanceScreen(app: AppState, initialClassId: Long?, initialSubjectId: Lon
             title = { Text("تبليغ ولي الأمر") },
             text = {
                 Text(
-                    "تم تسجيل ${r.student.name} ${if (absent) "غائباً" else "متأخراً"}.\n" +
+                    "تم تسجيل ${r.student.name} ${when (status) { Status.ABSENT -> "غائباً"; Status.ESCAPED -> "هارباً"; else -> "متأخراً" }}.\n" +
                         "هل تريد تبليغ ولي أمره ${if (app.whatsappChannel) "عبر واتساب" else "برسالة SMS"}؟",
                 )
             },
@@ -509,8 +515,6 @@ private fun StatusButton(status: Int, selected: Boolean, modifier: Modifier, onC
         contentColor = if (selected) Color.White else color,
     ) {
         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(StatusUi.icon(status), null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(3.dp))
             Text(StatusUi.label(status), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
@@ -779,7 +783,7 @@ private fun OneByOne(
                         Text("مسح التسجيل (${StatusUi.label(r.status)})", color = AbsentRed)
                     }
                 }
-                if ((r.status == Status.ABSENT || r.status == Status.LATE) && !r.notified && r.student.phone.isNotBlank()) {
+                if ((r.status == Status.ABSENT || r.status == Status.LATE || r.status == Status.ESCAPED) && !r.notified && r.student.phone.isNotBlank()) {
                     Button(
                         onClick = { onMessage(r) },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

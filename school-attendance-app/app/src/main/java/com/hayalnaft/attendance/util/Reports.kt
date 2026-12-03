@@ -211,6 +211,77 @@ object Reports {
         )
     }
 
+    /** One student's line in the monthly grade calculator. */
+    data class CalcRow(
+        val student: Student,
+        val days: com.hayalnaft.attendance.data.DayCounts,
+        /** Daily tests the student sat in the month, and their average out of the daily maximum. */
+        val tests: Int,
+        val testAverage: Int?,
+        val mark: com.hayalnaft.attendance.data.MonthCalcMark?,
+        val result: com.hayalnaft.attendance.data.MonthCalcResult,
+    )
+
+    /** Daily grade and final grade of every student for a month, from attendance, daily tests and the exam mark. */
+    fun monthCalcRows(
+        db: Db, students: List<Student>, cls: SchoolClass, subject: Subject, column: GradeColumn,
+        s: com.hayalnaft.attendance.data.MonthCalcSettings,
+    ): List<CalcRow> {
+        val tests = db.dailyTests(cls.id, subject.id).filter { it.date in s.from..s.to && it.maxMark > 0 }
+        val marks = db.dailyMarks(cls.id, subject.id)
+        val days = db.dayCounts(cls.id, subject.id, s.from, s.to)
+        val calc = db.monthCalcMarks(column.id)
+        return students.map { st ->
+            val fractions = tests.mapNotNull { t -> marks[t.id]?.get(st.id)?.let { it / t.maxMark } }
+            val d = days[st.id] ?: com.hayalnaft.attendance.data.DayCounts.NONE
+            CalcRow(
+                st, d, fractions.size,
+                if (fractions.isEmpty()) null else Grades.roundUp(fractions.average() * s.dailyMax),
+                calc[st.id],
+                com.hayalnaft.attendance.data.MonthCalc.result(s, column.maxMark, calc[st.id], fractions, d),
+            )
+        }
+    }
+
+    /** The calculator sheet of a month: exam, attendance, daily grade and final grade of each student. */
+    fun monthCalcDoc(db: Db, school: School, cls: SchoolClass, subject: Subject, column: GradeColumn): ReportDoc {
+        val s = db.monthCalc(column, Dates.monthStart(), Dates.today())
+        val rows = monthCalcRows(db, db.students(school.id, cls.id), cls, subject, column, s)
+        val pass = column.maxMark / 2.0
+        val headers = listOf(
+            "ت", "اسم الطالب", "غياب", "تأخر", "هروب", "الاختبارات اليومية",
+            "الامتحان (${fmt(s.examMax)})", "اليومي (${fmt(s.dailyMax)})", "درجة ${column.title} (${fmt(column.maxMark)})",
+        )
+        return ReportDoc(
+            fileName = "حاسبة ${column.title} ${subject.name} ${cls.title}",
+            title = "درجات ${column.title} مع اليومي — ${subject.name}",
+            subtitle = "${cls.title}${roomText(cls)} • من ${Dates.display(s.from)} إلى ${Dates.display(s.to)}",
+            landscape = true,
+            blocks = listOf(
+                Block.Table(
+                    headers,
+                    rows.mapIndexed { i, r ->
+                        listOf(
+                            "${i + 1}", r.student.name, "${r.days.absent}", "${r.days.late}", "${r.days.escaped}",
+                            r.testAverage?.let { "$it (${r.tests})" } ?: "-",
+                            fmt(r.mark?.exam), fmt(r.result.daily), fmt(r.result.final),
+                        )
+                    },
+                    listOf(0.5f, 3f, 0.8f, 0.8f, 0.8f, 1.3f, 1.2f, 1.2f, 1.4f),
+                    tint = { r, c ->
+                        if (c == headers.lastIndex) rows[r].result.final?.let { if (it >= pass) 0x332E7D32 else 0x33C62828 } else null
+                    },
+                ),
+                Block.Para(
+                    "طريقة الحساب: ${com.hayalnaft.attendance.data.CalcMode.label(s.mode)}. اليومي = معدل الاختبارات اليومية " +
+                        "(كاملة إذا لم توجد اختبارات) مطروحاً منه ${fmt(s.absentDeduction)} لكل يوم غياب و${fmt(s.lateDeduction)} لكل تأخر " +
+                        "و${fmt(s.escapedDeduction)} لكل هروب.",
+                ),
+            ),
+            signatures = listOf("مدرس المادة", "مدير المدرسة"),
+        )
+    }
+
     /** All subjects of a class side by side with the general average. */
     fun classSheetDoc(db: Db, school: School, cls: SchoolClass): ReportDoc {
         val students = db.students(school.id, cls.id)
@@ -276,9 +347,9 @@ object Reports {
         )
         blocks += Block.Heading("الحضور والغياب")
         blocks += Block.Table(
-            listOf("حضور", "غياب", "تأخر", "إجازة"),
-            listOf(listOf(fmt(st?.present), fmt(st?.absent), fmt(st?.late), fmt(st?.excused))),
-            listOf(1f, 1f, 1f, 1f),
+            listOf("حضور", "غياب", "تأخر", "إجازة", "هروب"),
+            listOf(listOf(fmt(st?.present), fmt(st?.absent), fmt(st?.late), fmt(st?.excused), fmt(st?.escaped))),
+            listOf(1f, 1f, 1f, 1f, 1f),
         )
         val missed = db.history(student.id, range).filter { it.status != com.hayalnaft.attendance.data.Status.PRESENT }.take(30)
         if (missed.isNotEmpty()) {
@@ -349,25 +420,27 @@ object Reports {
                 Triple("نسبة الحضور العامة", rate?.let { "$it%" } ?: "-", rateColor(rate)),
                 Triple("مجموع الغيابات", "${stats.sumOf { it.absent }}", PdfBuilder.RED),
                 Triple("مجموع التأخر", "${stats.sumOf { it.late }}", Color.rgb(239, 108, 0)),
+                Triple("مجموع الهروب", "${stats.sumOf { it.escaped }}", Color.rgb(123, 31, 162)),
                 Triple("نقاط النشاط", "${totals.values.sumOf { it.points }}", PdfBuilder.GOLD),
             )
         )
         val rows = stats.mapIndexed { i, st ->
             val t = totals[st.student.id]
             listOf(
-                "${i + 1}", st.student.name, "${st.present}", "${st.absent}", "${st.late}", "${st.excused}",
+                "${i + 1}", st.student.name, "${st.present}", "${st.absent}", "${st.late}", "${st.excused}", "${st.escaped}",
                 st.attendanceRate?.let { "$it%" } ?: "-", "${t?.points ?: 0}", "${t?.good ?: 0}", "${t?.bad ?: 0}",
                 fmt(averages[st.student.id]),
             )
         }
         blocks += Block.Table(
-            listOf("ت", "اسم الطالب", "حضور", "غياب", "تأخر", "إجازة", "نسبة الحضور", "نقاط النشاط", "سلوك جيد", "مشاغب", "معدل الدرجات"),
+            listOf("ت", "اسم الطالب", "حضور", "غياب", "تأخر", "إجازة", "هروب", "نسبة الحضور", "نقاط النشاط", "سلوك جيد", "مشاغب", "معدل الدرجات"),
             rows,
-            listOf(0.5f, 3f, 0.9f, 0.9f, 0.9f, 0.9f, 1.1f, 1.1f, 1f, 0.9f, 1.1f),
+            listOf(0.5f, 3f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 1.1f, 1.1f, 1f, 0.9f, 1.1f),
             tint = { r, c ->
                 when (c) {
-                    6 -> stats[r].attendanceRate?.let { lightTint(rateColor(it)) }
+                    7 -> stats[r].attendanceRate?.let { lightTint(rateColor(it)) }
                     3 -> if (stats[r].absent > 0) 0x22C62828 else null
+                    6 -> if (stats[r].escaped > 0) 0x227B1FA2 else null
                     else -> null
                 }
             },
@@ -424,6 +497,7 @@ object Reports {
         com.hayalnaft.attendance.data.Status.ABSENT -> "غائب"
         com.hayalnaft.attendance.data.Status.LATE -> "متأخر"
         com.hayalnaft.attendance.data.Status.EXCUSED -> "مجاز"
+        com.hayalnaft.attendance.data.Status.ESCAPED -> "هارب"
         else -> "حاضر"
     }
 
@@ -431,6 +505,7 @@ object Reports {
         com.hayalnaft.attendance.data.Status.ABSENT -> 0x33C62828
         com.hayalnaft.attendance.data.Status.LATE -> 0x33EF6C00
         com.hayalnaft.attendance.data.Status.EXCUSED -> 0x331565C0
+        com.hayalnaft.attendance.data.Status.ESCAPED -> 0x337B1FA2
         else -> null
     }
 
@@ -454,7 +529,7 @@ object Reports {
             if (range != DateRange.ALL) appendLine("الفترة: ${Periods.describe(range)}")
             appendLine()
             st?.attendanceRate?.let { appendLine("نسبة الحضور: $it%") }
-            appendLine("الحضور: ${st?.present ?: 0} | الغياب: ${st?.absent ?: 0} | التأخر: ${st?.late ?: 0} | الإجازات: ${st?.excused ?: 0}")
+            appendLine("الحضور: ${st?.present ?: 0} | الغياب: ${st?.absent ?: 0} | التأخر: ${st?.late ?: 0} | الإجازات: ${st?.excused ?: 0} | الهروب: ${st?.escaped ?: 0}")
             appendLine("نقاط النشاط: ${t.points} | سلوك جيد: ${t.good} | سلوك مشاغب: ${t.bad}")
             val lines = subjects.mapNotNull { sub ->
                 val r = result(grades[sub.id], student.id, school, cls)

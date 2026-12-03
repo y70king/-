@@ -573,6 +573,7 @@ private fun ClassReportSummary(stats: List<StudentStats>, points: Int) {
         SummaryTile("نسبة الحضور", rate?.let { "$it%" } ?: "-", rateColor(rate), Modifier.weight(1f))
         SummaryTile("الغيابات", "${stats.sumOf { it.absent }}", AbsentRed, Modifier.weight(1f))
         SummaryTile("التأخر", "${stats.sumOf { it.late }}", LateOrange, Modifier.weight(1f))
+        SummaryTile("الهروب", "${stats.sumOf { it.escaped }}", EscapedPurple, Modifier.weight(1f))
         SummaryTile("النقاط", "$points", Color(0xFFB07A00), Modifier.weight(1f))
     }
 }
@@ -605,6 +606,7 @@ private fun StudentPeriodRow(st: StudentStats, points: Int, onClick: () -> Unit)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                     if (st.absent > 0) Tag("غياب ${st.absent}", AbsentRed)
                     if (st.late > 0) Tag("تأخر ${st.late}", LateOrange)
+                    if (st.escaped > 0) Tag("هروب ${st.escaped}", EscapedPurple)
                     if (points > 0) Tag("نقاط $points", Color(0xFFB07A00))
                 }
             }
@@ -641,6 +643,7 @@ fun StudentReportDialog(
                 Tag("الحضور ${st?.attendanceRate?.let { "$it%" } ?: "-"}", rateColor(st?.attendanceRate))
                 Tag("غياب ${st?.absent ?: 0}", AbsentRed)
                 Tag("تأخر ${st?.late ?: 0}", LateOrange)
+                Tag("هروب ${st?.escaped ?: 0}", EscapedPurple)
                 Tag("نقاط ${t.points}", Color(0xFFB07A00))
                 Tag("جيد ${t.good} / مشاغب ${t.bad}", Ink)
             }

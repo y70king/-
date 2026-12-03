@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
@@ -98,6 +99,7 @@ val PresentGreen = Color(0xFF2E7D32)
 val AbsentRed = Color(0xFFC62828)
 val LateOrange = Color(0xFFEF6C00)
 val ExcusedBlue = Color(0xFF1565C0)
+val EscapedPurple = Color(0xFF7B1FA2)
 
 private val LightColors = lightColorScheme(
     primary = Navy,
@@ -155,13 +157,14 @@ val Ink: Color @Composable get() = MaterialTheme.colorScheme.primary
 val SoftBg: Color @Composable get() = MaterialTheme.colorScheme.surfaceVariant
 
 object StatusUi {
-    val order = listOf(Status.PRESENT, Status.ABSENT, Status.LATE, Status.EXCUSED)
+    val order = listOf(Status.PRESENT, Status.ABSENT, Status.LATE, Status.EXCUSED, Status.ESCAPED)
 
     fun label(s: Int) = when (s) {
         Status.PRESENT -> "حاضر"
         Status.ABSENT -> "غائب"
         Status.LATE -> "متأخر"
         Status.EXCUSED -> "مُجاز"
+        Status.ESCAPED -> "هارب"
         else -> "غير مسجّل"
     }
 
@@ -170,6 +173,7 @@ object StatusUi {
         Status.ABSENT -> AbsentRed
         Status.LATE -> LateOrange
         Status.EXCUSED -> ExcusedBlue
+        Status.ESCAPED -> EscapedPurple
         else -> Color(0xFF9AA5B1)
     }
 
@@ -177,6 +181,7 @@ object StatusUi {
         Status.PRESENT -> Icons.Filled.CheckCircle
         Status.ABSENT -> Icons.Filled.Cancel
         Status.LATE -> Icons.Filled.Schedule
+        Status.ESCAPED -> Icons.AutoMirrored.Filled.DirectionsRun
         else -> Icons.Filled.EventAvailable
     }
 }

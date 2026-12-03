@@ -232,12 +232,22 @@ class AppState(context: Context) {
     }
 
     fun statusMessage(student: Student, date: String, subjectId: Long, status: Int): OutMsg {
-        val late = status == Status.LATE
         val subject = if (subjectId == 0L) "" else db.subjects(student.schoolId).firstOrNull { it.id == subjectId }?.name.orEmpty()
-        var tpl = if (late) prefs.lateTemplate else prefs.absentTemplate
-        if (subject.isNotBlank() && "{المادة}" !in tpl) tpl = tpl.replace("عن الدوام", "عن حصة $subject")
+        var tpl = when (status) {
+            Status.LATE -> prefs.lateTemplate
+            Status.ESCAPED -> prefs.escapedTemplate
+            else -> prefs.absentTemplate
+        }
+        if (subject.isNotBlank() && "{المادة}" !in tpl) {
+            tpl = tpl.replace("عن الدوام", "عن حصة $subject").replace("من الدوام", "من حصة $subject")
+        }
         val body = Templates.fill(tpl, student, schoolName(), date, subject)
-        return OutMsg(student.schoolId, student.phone, body, student.name, if (late) "تأخر" else "غياب") {
+        val kind = when (status) {
+            Status.LATE -> "تأخر"
+            Status.ESCAPED -> "هروب"
+            else -> "غياب"
+        }
+        return OutMsg(student.schoolId, student.phone, body, student.name, kind) {
             db.markNotified(student.id, date, subjectId)
         }
     }

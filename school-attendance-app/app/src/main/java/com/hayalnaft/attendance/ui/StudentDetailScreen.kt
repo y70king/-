@@ -132,6 +132,7 @@ fun StudentDetailScreen(app: AppState, studentId: Long) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CountBadge("غياب", stats?.absent ?: 0, AbsentRed)
                             CountBadge("تأخر", stats?.late ?: 0, LateOrange)
+                            CountBadge("هروب", stats?.escaped ?: 0, EscapedPurple)
                             CountBadge("نقاط", totals.points, Color(0xFF8A5A00))
                             CountBadge("جيد", totals.good, PresentGreen)
                             CountBadge("مشاغب", totals.bad, AbsentRed)

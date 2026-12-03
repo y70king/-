@@ -106,6 +106,7 @@ fun ReportsScreen(app: AppState) {
                     CountBadge("غائب", day.count { it.status == Status.ABSENT }, AbsentRed)
                     CountBadge("متأخر", day.count { it.status == Status.LATE }, LateOrange)
                     CountBadge("مُجاز", day.count { it.status == Status.EXCUSED }, ExcusedBlue)
+                    CountBadge("هارب", day.count { it.status == Status.ESCAPED }, EscapedPurple)
                 }
                 if (day.isEmpty()) {
                     EmptyState(Icons.Filled.SentimentSatisfied, "لا توجد غيابات في هذا اليوم", "أو لم يتم تسجيل الحضور بعد")
@@ -200,6 +201,7 @@ private fun StatsCard(s: StudentStats, onClick: () -> Unit) {
                 CountBadge("غياب", s.absent, AbsentRed)
                 CountBadge("تأخر", s.late, LateOrange)
                 CountBadge("إجازة", s.excused, ExcusedBlue)
+                CountBadge("هروب", s.escaped, EscapedPurple)
             }
         }
     }
@@ -208,10 +210,10 @@ private fun StatsCard(s: StudentStats, onClick: () -> Unit) {
 private fun statsCsv(stats: List<StudentStats>): String {
     fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
     val sb = StringBuilder("﻿")
-    sb.append("ت,اسم الطالب,الصف,رقم ولي الأمر,حضور,غياب,تأخر,إجازة\r\n")
+    sb.append("ت,اسم الطالب,الصف,رقم ولي الأمر,حضور,غياب,تأخر,إجازة,هروب\r\n")
     stats.forEachIndexed { i, s ->
         sb.append(listOf("${i + 1}", q(s.student.name), q(s.student.className), q(s.student.phone),
-            "${s.present}", "${s.absent}", "${s.late}", "${s.excused}").joinToString(","))
+            "${s.present}", "${s.absent}", "${s.late}", "${s.excused}", "${s.escaped}").joinToString(","))
         sb.append("\r\n")
     }
     return sb.toString()

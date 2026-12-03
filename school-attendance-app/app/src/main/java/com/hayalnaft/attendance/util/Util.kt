@@ -44,6 +44,10 @@ class Prefs(context: Context) {
         get() = sp.getString("late_tpl", null) ?: DEFAULT_LATE
         set(v) = sp.edit().putString("late_tpl", v).apply()
 
+    var escapedTemplate: String
+        get() = sp.getString("escaped_tpl", null) ?: DEFAULT_ESCAPED
+        set(v) = sp.edit().putString("escaped_tpl", v).apply()
+
     var countryCode: String
         get() = sp.getString("country_code", null) ?: "964"
         set(v) = sp.edit().putString("country_code", v).apply()
@@ -101,6 +105,8 @@ class Prefs(context: Context) {
         const val CHANNEL_WHATSAPP = "whatsapp"
         const val DEFAULT_ABSENT =
             "ولي أمر الطالب {الطالب} المحترم، نعلمكم بغياب ابنكم عن الدوام يوم {اليوم} {التاريخ}. إدارة {المدرسة}"
+        const val DEFAULT_ESCAPED =
+            "ولي أمر الطالب {الطالب} المحترم، نعلمكم بهروب ابنكم من الدوام يوم {اليوم} {التاريخ} دون إذن. يرجى مراجعة إدارة {المدرسة}."
         const val DEFAULT_LATE =
             "ولي أمر الطالب {الطالب} المحترم، نعلمكم بتأخر ابنكم عن الدوام يوم {اليوم} {التاريخ}. إدارة {المدرسة}"
     }

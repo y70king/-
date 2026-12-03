@@ -68,6 +68,7 @@ fun SettingsScreen(app: AppState) {
     var channel by remember { mutableStateOf(prefs.channel) }
     var absentTpl by remember { mutableStateOf(prefs.absentTemplate) }
     var lateTpl by remember { mutableStateOf(prefs.lateTemplate) }
+    var escapedTpl by remember { mutableStateOf(prefs.escapedTemplate) }
     var cc by remember { mutableStateOf(prefs.countryCode) }
     var hasPin by remember { mutableStateOf(prefs.pin.isNotBlank()) }
     var setPin by remember { mutableStateOf(false) }
@@ -235,6 +236,19 @@ fun SettingsScreen(app: AppState) {
                     shape = RoundedCornerShape(12.dp),
                 )
                 TextButton(onClick = { lateTpl = Prefs.DEFAULT_LATE; prefs.lateTemplate = Prefs.DEFAULT_LATE }) {
+                    Text("استعادة النص الافتراضي")
+                }
+            }
+
+            SettingsCard("نص رسالة الهروب") {
+                OutlinedTextField(
+                    value = escapedTpl,
+                    onValueChange = { escapedTpl = it; prefs.escapedTemplate = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    shape = RoundedCornerShape(12.dp),
+                )
+                TextButton(onClick = { escapedTpl = Prefs.DEFAULT_ESCAPED; prefs.escapedTemplate = Prefs.DEFAULT_ESCAPED }) {
                     Text("استعادة النص الافتراضي")
                 }
                 Text(

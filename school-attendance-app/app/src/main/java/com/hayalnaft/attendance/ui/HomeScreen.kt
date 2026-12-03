@@ -131,6 +131,7 @@ fun HomeScreen(app: AppState) {
                 StatTile("حاضر", summary[Status.PRESENT] ?: 0, PresentGreen, Modifier.weight(1f))
                 StatTile("غائب", summary[Status.ABSENT] ?: 0, AbsentRed, Modifier.weight(1f))
                 StatTile("متأخر", summary[Status.LATE] ?: 0, LateOrange, Modifier.weight(1f))
+                if ((summary[Status.ESCAPED] ?: 0) > 0) StatTile("هارب", summary[Status.ESCAPED] ?: 0, EscapedPurple, Modifier.weight(1f))
             }
 
             nextLesson?.let { p ->

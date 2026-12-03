@@ -8,6 +8,8 @@ object Status {
     const val ABSENT = 2
     const val LATE = 3
     const val EXCUSED = 4
+    /** Came to school, then left without permission (هارب). */
+    const val ESCAPED = 5
 }
 
 object EventType {
@@ -61,8 +63,8 @@ data class AttendanceRow(val student: Student, val status: Int, val notified: Bo
 
 data class DayAbsence(val student: Student, val subjectName: String?, val status: Int, val notified: Boolean)
 
-data class StudentStats(val student: Student, val present: Int, val absent: Int, val late: Int, val excused: Int) {
-    val recorded: Int get() = present + absent + late + excused
+data class StudentStats(val student: Student, val present: Int, val absent: Int, val late: Int, val excused: Int, val escaped: Int = 0) {
+    val recorded: Int get() = present + absent + late + excused + escaped
 
     /** Share of recorded sessions the student attended (late counts as attended), or null when nothing is recorded. */
     val attendanceRate: Int? get() = if (recorded == 0) null else Math.round((present + late + excused) * 100f / recorded)

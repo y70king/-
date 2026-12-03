@@ -12,7 +12,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
 
     companion object {
         const val NAME = "attendance.db"
-        const val VERSION = 4
+        const val VERSION = 5
         private const val CLASS_TITLE = "(c.name || CASE WHEN c.section <> '' THEN ' - ' || c.section ELSE '' END)"
         private const val STUDENT_COLS = "st.id, st.school_id, st.class_id, $CLASS_TITLE, st.name, st.phone"
         private const val SCHOOL_COLS =
@@ -56,6 +56,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
         createV2Tables(db)
         createV3Tables(db)
         createV4Tables(db)
+        createV5Tables(db)
         insertSchool(db, School(0, DEFAULT_SCHOOL), withClasses = true)
     }
 
@@ -142,6 +143,21 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
             createV4Tables(db)
             migrateFixedGrades(db)
         }
+        if (oldVersion < 5) createV5Tables(db)
+    }
+
+    /** The grade calculator of a monthly column: its settings, and each student's exam mark and typed daily grade. */
+    private fun createV5Tables(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE month_calc(column_id INTEGER PRIMARY KEY REFERENCES grade_columns(id) ON DELETE CASCADE, " +
+                "date_from TEXT NOT NULL, date_to TEXT NOT NULL, exam_max REAL NOT NULL, daily_max REAL NOT NULL, " +
+                "mode INTEGER NOT NULL, absent_ded REAL NOT NULL, late_ded REAL NOT NULL, escaped_ded REAL NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE month_calc_marks(column_id INTEGER NOT NULL REFERENCES grade_columns(id) ON DELETE CASCADE, " +
+                "student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, exam REAL, daily REAL, " +
+                "PRIMARY KEY(column_id, student_id))"
+        )
     }
 
     /** Grade columns the teacher adds per class and subject (months, mid-year, final), each with its own maximum. */
@@ -447,12 +463,13 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
     fun daySummary(schoolId: Long, date: String): Map<Int, Int> {
         val out = mutableMapOf<Int, Int>()
         query(
-            "SELECT MAX(CASE a.status WHEN ${Status.ABSENT} THEN 4 WHEN ${Status.LATE} THEN 3 " +
+            "SELECT MAX(CASE a.status WHEN ${Status.ESCAPED} THEN 5 WHEN ${Status.ABSENT} THEN 4 WHEN ${Status.LATE} THEN 3 " +
                 "WHEN ${Status.EXCUSED} THEN 2 ELSE 1 END) FROM attendance a " +
                 "JOIN students st ON st.id = a.student_id WHERE st.school_id = ? AND a.date = ? GROUP BY a.student_id",
             schoolId, date,
         ) { it.getInt(0) }.forEach { sev ->
             val s = when (sev) {
+                5 -> Status.ESCAPED
                 4 -> Status.ABSENT
                 3 -> Status.LATE
                 2 -> Status.EXCUSED
@@ -479,7 +496,8 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
                 "SUM(CASE WHEN a.status = ${Status.PRESENT} THEN 1 ELSE 0 END), " +
                 "SUM(CASE WHEN a.status = ${Status.ABSENT} THEN 1 ELSE 0 END), " +
                 "SUM(CASE WHEN a.status = ${Status.LATE} THEN 1 ELSE 0 END), " +
-                "SUM(CASE WHEN a.status = ${Status.EXCUSED} THEN 1 ELSE 0 END) " +
+                "SUM(CASE WHEN a.status = ${Status.EXCUSED} THEN 1 ELSE 0 END), " +
+                "SUM(CASE WHEN a.status = ${Status.ESCAPED} THEN 1 ELSE 0 END) " +
                 "FROM students st JOIN classes c ON c.id = st.class_id " +
                 "LEFT JOIN attendance a ON a.student_id = st.id AND a.date BETWEEN ? AND ? " +
                 "WHERE st.school_id = ?"
@@ -491,7 +509,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
         }
         sql.append(" GROUP BY st.id ORDER BY 8 DESC, 9 DESC, c.id, st.id")
         return query(sql.toString(), *args.toTypedArray()) {
-            StudentStats(studentOf(it), it.getInt(6), it.getInt(7), it.getInt(8), it.getInt(9))
+            StudentStats(studentOf(it), it.getInt(6), it.getInt(7), it.getInt(8), it.getInt(9), it.getInt(10))
         }
     }
 
@@ -650,6 +668,93 @@ class Db(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION) {
             "DELETE FROM column_marks WHERE column_id IN (SELECT id FROM grade_columns WHERE class_id = ? AND subject_id = ?)",
             arrayOf<Any>(classId, subjectId),
         )
+    }
+
+    // ---------- Monthly grade calculator ----------
+
+    /**
+     * Calculator settings of a monthly column. The first time, they are made with the defaults for the given days,
+     * and the marks already typed in the column are taken as the students' exam marks.
+     */
+    fun monthCalc(column: GradeColumn, from: String, to: String): MonthCalcSettings {
+        query(
+            "SELECT date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded FROM month_calc WHERE column_id = ?",
+            column.id,
+        ) {
+            MonthCalcSettings(
+                column.id, it.getString(0), it.getString(1), it.getDouble(2), it.getDouble(3), it.getInt(4),
+                it.getDouble(5), it.getDouble(6), it.getDouble(7),
+            )
+        }.firstOrNull()?.let { return it }
+        val s = MonthCalcSettings.defaults(column.id, column.maxMark, from, to)
+        tx {
+            saveMonthCalc(s)
+            w.execSQL(
+                "INSERT OR IGNORE INTO month_calc_marks(column_id, student_id, exam, daily) " +
+                    "SELECT column_id, student_id, value, NULL FROM column_marks WHERE column_id = ?",
+                arrayOf<Any>(column.id),
+            )
+        }
+        return s
+    }
+
+    fun saveMonthCalc(s: MonthCalcSettings) {
+        w.execSQL(
+            "INSERT OR REPLACE INTO month_calc(column_id, date_from, date_to, exam_max, daily_max, mode, absent_ded, late_ded, escaped_ded) " +
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            arrayOf<Any>(s.columnId, s.from, s.to, s.examMax, s.dailyMax, s.mode, s.absentDeduction, s.lateDeduction, s.escapedDeduction),
+        )
+    }
+
+    /** Student id → exam mark and typed daily grade in the calculator of the column. */
+    fun monthCalcMarks(columnId: Long): Map<Long, MonthCalcMark> = query(
+        "SELECT student_id, exam, daily FROM month_calc_marks WHERE column_id = ?", columnId,
+    ) {
+        it.getLong(0) to MonthCalcMark(
+            if (it.isNull(1)) null else it.getDouble(1),
+            if (it.isNull(2)) null else it.getDouble(2),
+        )
+    }.toMap()
+
+    private fun setCalcField(columnId: Long, studentId: Long, field: String, value: Double?) {
+        w.execSQL(
+            "INSERT OR IGNORE INTO month_calc_marks(column_id, student_id, exam, daily) VALUES(?, ?, NULL, NULL)",
+            arrayOf<Any>(columnId, studentId),
+        )
+        w.execSQL(
+            "UPDATE month_calc_marks SET $field = ? WHERE column_id = ? AND student_id = ?",
+            arrayOf<Any?>(value, columnId, studentId),
+        )
+    }
+
+    fun setCalcExam(columnId: Long, studentId: Long, value: Double?) = setCalcField(columnId, studentId, "exam", value)
+
+    /** The daily grade the teacher typed; null goes back to the calculated one. */
+    fun setCalcDaily(columnId: Long, studentId: Long, value: Double?) = setCalcField(columnId, studentId, "daily", value)
+
+    /**
+     * Per student of the class: the days between [from] and [to] recorded absent, late, escaped or excused, in the
+     * general roll call or in lessons of the subject. A day counts once, under its most serious status.
+     */
+    fun dayCounts(classId: Long, subjectId: Long, from: String, to: String): Map<Long, DayCounts> {
+        val out = mutableMapOf<Long, DayCounts>()
+        query(
+            "SELECT a.student_id, MAX(CASE a.status WHEN ${Status.ESCAPED} THEN 5 WHEN ${Status.ABSENT} THEN 4 " +
+                "WHEN ${Status.LATE} THEN 3 WHEN ${Status.EXCUSED} THEN 2 ELSE 1 END) FROM attendance a " +
+                "JOIN students st ON st.id = a.student_id " +
+                "WHERE st.class_id = ? AND a.subject_id IN (0, ?) AND a.date BETWEEN ? AND ? GROUP BY a.student_id, a.date",
+            classId, subjectId, from, to,
+        ) { it.getLong(0) to it.getInt(1) }.forEach { (sid, sev) ->
+            val c = out[sid] ?: DayCounts.NONE
+            out[sid] = when (sev) {
+                5 -> c.copy(escaped = c.escaped + 1)
+                4 -> c.copy(absent = c.absent + 1)
+                3 -> c.copy(late = c.late + 1)
+                2 -> c.copy(excused = c.excused + 1)
+                else -> c
+            }
+        }
+        return out
     }
 
     // ---------- Daily grades ----------

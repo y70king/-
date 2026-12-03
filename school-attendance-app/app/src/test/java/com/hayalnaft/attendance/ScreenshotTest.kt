@@ -3,6 +3,7 @@ package com.hayalnaft.attendance
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -64,6 +65,7 @@ class ScreenshotTest {
         app.db.setStatus(ids[2], today, math.id, Status.LATE)
         app.db.setStatus(ids[3], today, math.id, Status.PRESENT)
         app.db.setStatus(ids[4], today, math.id, Status.EXCUSED)
+        app.db.setStatus(ids[5], today, math.id, Status.ESCAPED)
         for (d in 1..6) {
             val day = Dates.fromUtcMillis(Dates.toUtcMillis(today) - d * 86_400_000L)
             ids.forEachIndexed { i, id -> app.db.setStatus(id, day, 0, if ((i + d) % 5 == 0) Status.ABSENT else if ((i + d) % 7 == 0) Status.LATE else Status.PRESENT) }
@@ -135,7 +137,10 @@ class ScreenshotTest {
         }
         app.changed()
         go(app, Screen.Grades(cls.id))
-        rule.onNodeWithText("الدرجات اليومية").performClick(); shot("09b-daily-grades")
+        rule.onNodeWithText("اليومية").performClick(); shot("09b-daily-grades")
+        rule.onNodeWithText("حاسبة الشهر").performClick(); shot("09c-month-calc")
+        rule.onNodeWithContentDescription("إعدادات الحساب").performClick(); shot("09d-month-calc-settings")
+        rule.onNodeWithText("إلغاء").performClick()
         app.db.markAllPresent(cls.id, Dates.fromUtcMillis(Dates.toUtcMillis(today)), 0)
         app.db.setStatus(ids[1], today, 0, Status.ABSENT)
         app.db.setStatus(ids[4], today, 0, Status.LATE)
@@ -181,6 +186,7 @@ class ScreenshotTest {
         tag = "student"; Reports.studentReport(ctx, app.db, s, c, app.db.student(ids[0])!!)
         tag = "certificate"; Reports.certificate(ctx, s, c, app.db.student(ids[0])!!, listOf("الرياضيات" to 94))
         tag = "plan"; Reports.lessonPlan(ctx, s, app.db.plan(planId)!!)
+        tag = "month-calc"; Reports.pdf(ctx, s, Reports.monthCalcDoc(app.db, s, c, subjects[0], app.db.gradeColumns(c.id, subjects[0].id).first()))
         tag = "one-test"; Reports.pdf(ctx, s, Reports.dailyTestDoc(app.db, s, c, subjects[0], app.db.dailyTests(c.id, subjects[0].id).first()))
         tag = "one-month"; Reports.pdf(ctx, s, Reports.gradeColumnDoc(app.db, s, c, math, app.db.gradeColumns(c.id, math.id).first()))
         val month = com.hayalnaft.attendance.util.Periods.options(s.year)[2]

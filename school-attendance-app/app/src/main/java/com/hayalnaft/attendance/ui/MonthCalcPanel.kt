@@ -55,6 +55,16 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material3.AssistChip
 import com.hayalnaft.attendance.data.CalcExtra
 import com.hayalnaft.attendance.data.CalcExtraMark
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -121,7 +131,22 @@ fun MonthCalcPanel(
 
     val shown = rows.withIndex().filter { NameSearch.matches(it.value.student.name, search) }
     // One list for everything, so the settings, buttons and search scroll away with the students.
+    val listState = rememberLazyListState()
+    var showSearchBar by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        var lastIndex = 0
+        var lastOffset = 0
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.collect { (i, o) ->
+            val up = i < lastIndex || (i == lastIndex && o < lastOffset)
+            val down = i > lastIndex || (i == lastIndex && o > lastOffset)
+            if (up) showSearchBar = true else if (down) showSearchBar = false
+            lastIndex = i
+            lastOffset = o
+        }
+    }
+    Box {
     LazyColumn(
+        state = listState,
         modifier = Modifier.testTag("calc-list"),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -266,6 +291,17 @@ fun MonthCalcPanel(
                     }
                 }
             }
+    }
+    // A search bar that drops in on a small scroll up once the page's own search has scrolled away.
+    AnimatedVisibility(
+        visible = showSearchBar && listState.firstVisibleItemIndex > 0,
+        enter = slideInVertically { -it } + fadeIn(),
+        exit = slideOutVertically { -it } + fadeOut(),
+    ) {
+        Surface(color = MaterialTheme.colorScheme.background, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            SearchField(search, { search = it }, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+    }
     }
 
     editingExtra?.let { e ->

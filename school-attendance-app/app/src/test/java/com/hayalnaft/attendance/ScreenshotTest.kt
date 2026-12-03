@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -156,6 +157,10 @@ class ScreenshotTest {
         // The whole page scrolls: settings and search move away and the last students come up.
         rule.onNode(androidx.compose.ui.test.hasTestTag("calc-list")).performScrollToNode(androidx.compose.ui.test.hasText("سجاد ماجد حميد"))
         shot("09c3-month-calc-scrolled")
+        // A small scroll up brings back only the search bar.
+        rule.onNode(androidx.compose.ui.test.hasTestTag("calc-list")).performScrollToIndex(3)
+        shot("09c4-month-calc-search-bar")
+        org.junit.Assert.assertEquals(1, rule.onAllNodesWithText("بحث عن اسم طالب", useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNode(androidx.compose.ui.test.hasTestTag("calc-list")).performScrollToIndex(0)
         rule.onNodeWithContentDescription("إعدادات الحساب").performClick(); shot("09d-month-calc-settings")
         rule.onNodeWithText("إلغاء").performClick()

@@ -12,8 +12,8 @@ android {
         applicationId = "com.hayalnaft.attendance"
         minSdk = 21
         targetSdk = 35
-        versionCode = 16
-        versionName = "4.4"
+        versionCode = 17
+        versionName = "4.5"
     }
 
     // A fixed key so every new build installs as an update over the previous one.

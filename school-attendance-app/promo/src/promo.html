@@ -115,8 +115,8 @@ const ei=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
 function set(id,o,tf){const e=$(id);e.style.opacity=o;e.style.transform=tf||'none'}
 // in/out window: element visible between a and b (scene times), with in/out durations
 function win(t,a,b,din=.6,dout=.5){return Math.min(eo((t-a)/din),1-ei((t-(b-dout))/dout))}
-const S=[[0,5.5],[5.5,10.5],[10.5,17],[17,23],[23,30],[30,36.5],[36.5,41],[41,48]];
-const DUR=48;
+const S=[[0, 7.7], [7.7, 13.82], [13.82, 22.18], [22.18, 29.67], [29.67, 39.83], [39.83, 47.34], [47.34, 53.62], [53.62, 63.43]];
+const DUR=63.43;
 function render(t){
   $('b1').style.transform=`translate(${Math.sin(t*.4)*120}px,${Math.cos(t*.3)*90}px)`;
   $('b2').style.transform=`translate(${Math.cos(t*.35)*110}px,${Math.sin(t*.45)*100}px)`;
@@ -136,7 +136,7 @@ function render(t){
   [a,b]=S[2];l=t-a;
   set('s3t',win(t,a,b),`translateY(${(1-eo(l/.6))*-60}px)`);
   set('ph3',win(t,a+.2,b),`translateY(${(1-eo((l-.2)/.9))*500}px) scale(${1-.04*Math.sin(l*.8)})`);
-  ['c1','c2','c3','c4','c5'].forEach((id,i)=>{const s=1.2+i*.55;set(id,win(t,a+s,b,.4),`scale(${eb((l-s)/.5)}) translateY(${Math.sin(l*2+i)*8}px)`)});
+  ['c1','c2','c3','c4','c5'].forEach((id,i)=>{const s=[3.0,3.85,4.7,5.7,7.1][i];set(id,win(t,a+s,b,.4),`scale(${eb((l-s)/.5)}) translateY(${Math.sin(l*2+i)*8}px)`)});
   // S4
   [a,b]=S[3];l=t-a;
   set('s4t',win(t,a,b),`translateY(${(1-eo(l/.6))*-60}px)`);

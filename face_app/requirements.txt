@@ -1,0 +1,4 @@
+numpy>=1.26
+opencv-python>=4.9
+onnxruntime>=1.17        # على ويندوز يفضل: onnxruntime-directml (يدعم كارت الشاشة)
+PySide6>=6.6

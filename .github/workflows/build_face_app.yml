@@ -70,3 +70,33 @@ jobs:
           name: FaceWatch-windows
           path: face_app/dist/FaceWatch
           retention-days: 90
+
+      # نسخة ملف واحد: FaceWatch.exe فيه كل شي (النماذج داخله)
+      - name: Build single-file exe
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed --name FaceWatch
+          --workpath build_one --distpath dist_one
+          --add-data "models;models"
+          --collect-binaries onnxruntime
+          --exclude-module tkinter --exclude-module matplotlib
+          --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets
+          --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQml
+          main.py
+
+      - name: Check the single-file exe starts
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist_one/FaceWatch.exe -PassThru
+          Start-Sleep -Seconds 60
+          if ($p.HasExited) { Get-Content dist_one/data/errors.log -ErrorAction SilentlyContinue; throw "single exe exited early (code $($p.ExitCode))" }
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep -Seconds 3
+          Remove-Item -Recurse -Force dist_one/data -ErrorAction SilentlyContinue
+          Get-Item dist_one/FaceWatch.exe | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FaceWatch-single-exe
+          path: face_app/dist_one/FaceWatch.exe
+          compression-level: 0
+          retention-days: 90

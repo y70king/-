@@ -3,3 +3,5 @@ data/
 build/
 dist/
 *.spec
+build_one/
+dist_one/

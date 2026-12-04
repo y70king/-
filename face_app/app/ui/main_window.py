@@ -63,13 +63,14 @@ class MainWindow(QMainWindow):
         self._update_stats()
         self.persons.refresh()
 
-        if settings.autostart and settings.password:
-            QTimer.singleShot(800, self.start)
-        elif not settings.password:
+        self.settings_view.discovery_finished.connect(self._on_discovered)
+        if settings.configured:
+            if settings.autostart:
+                QTimer.singleShot(800, self.start)
+        else:
+            # أول تشغيل: نبحث عن الـ DVR تلقائياً (admin بدون كلمة مرور افتراضياً)
             self.tabs.setCurrentWidget(self.settings_view)
-            QTimer.singleShot(500, lambda: QMessageBox.information(
-                self, "أهلاً", "أول مرة؟ اكتب IP جهاز الـ DVR واسم المستخدم وكلمة المرور، "
-                               "اضغط «اختبار الاتصال» ثم «حفظ الإعدادات»، وبعدها شغّل المراقبة من «البث المباشر»."))
+            QTimer.singleShot(600, self.settings_view.auto_discover)
 
     # ------------------------------------------------------------------
     def _enabled_cams(self) -> list[tuple[int, str]]:
@@ -170,6 +171,18 @@ class MainWindow(QMainWindow):
             return
         p = self.store.get_person(pid)
         self.live.add_event(pid, p[1] if p else "", cam, self.store.face_image_path(pid), False)
+
+    def _on_discovered(self, ok: bool, msg: str) -> None:
+        if not ok:
+            QMessageBox.warning(self, "البحث التلقائي", msg)
+            return
+        was = self.running
+        if was:
+            self.stop()
+        self._apply_camera_names()
+        self.start()
+        self.tabs.setCurrentWidget(self.live)
+        QMessageBox.information(self, "البحث التلقائي", msg + "\n\nالمراقبة اشتغلت.")
 
     def _on_tg_result(self, ok: bool, err: str) -> None:
         self.status.showMessage("تم إرسال تنبيه تلكرام" if ok else f"فشل إرسال تنبيه تلكرام: {err}", 8000)

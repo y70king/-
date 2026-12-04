@@ -70,6 +70,7 @@ class Settings:
     session_gap_sec: int = 60        # إذا اختفى الشخص أكثر من هالمدة، تنحسب ظهور جديد
     use_gpu: bool = False
     autostart: bool = True           # تشغيل المراقبة تلقائياً عند فتح البرنامج
+    configured: bool = False         # انحفظت الإعدادات مرة وحدة على الأقل
 
     # تنبيهات تلكرام
     telegram_enabled: bool = False
@@ -116,9 +117,11 @@ class Settings:
                              for c in cams]
             except Exception:
                 pass
+            s.configured = True
         s.ensure_cameras(8)
         return s
 
     def save(self) -> None:
+        self.configured = True
         self.path().write_text(json.dumps(asdict(self), ensure_ascii=False, indent=2),
                                encoding="utf-8")

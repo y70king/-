@@ -17,7 +17,10 @@ from ..config import CameraConfig, Settings, data_dir
 
 class SettingsView(QWidget):
     saved = Signal()
+    discovery_finished = Signal(bool, str)   # نجح؟، رسالة
     _test_done = Signal(str)
+    _disc_progress = Signal(str)
+    _disc_done = Signal(object)
 
     def __init__(self, settings: Settings):
         super().__init__()
@@ -33,6 +36,14 @@ class SettingsView(QWidget):
         # ---------- DVR
         g1 = QGroupBox("جهاز التسجيل (DVR دهوا)")
         f1 = QFormLayout(g1)
+        disc_row = QHBoxLayout()
+        self.btn_disc = QPushButton("🔍  بحث تلقائي عن الـ DVR والكامرات")
+        self.btn_disc.clicked.connect(lambda: self.auto_discover())
+        self.disc_lbl = QLabel("يدور على جهاز دهوا بالشبكة، ويعرف الكامرات الشغالة، ويعبّي كلشي وحده.")
+        self.disc_lbl.setWordWrap(True)
+        disc_row.addWidget(self.btn_disc)
+        disc_row.addWidget(self.disc_lbl, 1)
+        f1.addRow(disc_row)
         self.ip = QLineEdit()
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
@@ -183,6 +194,8 @@ class SettingsView(QWidget):
         root.addStretch(1)
 
         self._test_done.connect(self._on_test_done)
+        self._disc_progress.connect(self.disc_lbl.setText)
+        self._disc_done.connect(self._on_disc_done)
         self.load()
 
     def load(self) -> None:
@@ -259,6 +272,84 @@ class SettingsView(QWidget):
         self._collect(self.settings)
         self.settings.save()
         self.saved.emit()
+
+    # ------------------------------------------------------------ البحث التلقائي
+    def auto_discover(self) -> None:
+        if not self.btn_disc.isEnabled():
+            return
+        from ..discovery import discover
+        user = self.user.text().strip() or "admin"
+        pwd = self.pwd.text()
+        port = self.port.value()
+        self.btn_disc.setEnabled(False)
+        self.disc_lbl.setText("جاري البحث... (ياخذ تقريباً نص دقيقة)")
+
+        def work():
+            try:
+                devs = discover(user, pwd, port, self._disc_progress.emit)
+            except Exception as e:  # noqa: BLE001
+                devs = e
+            self._disc_done.emit(devs)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_disc_done(self, devs) -> None:
+        self.btn_disc.setEnabled(True)
+        if isinstance(devs, Exception):
+            msg = f"صار خطأ بالبحث: {devs}"
+            self.disc_lbl.setText(msg)
+            self.discovery_finished.emit(False, msg)
+            return
+        best = next((d for d in devs if d.channels), None)
+        if best is None:
+            bad = next((d for d in devs if d.auth_failed), None)
+            if bad is not None:
+                self.ip.setText(bad.ip)
+                msg = (f"لكيت جهاز على {bad.ip} بس اسم المستخدم أو كلمة المرور غلط.\n"
+                       "اكتب كلمة المرور الصحيحة (نفس اللي تفتح بيها الـ DVR) واضغط البحث مرة ثانية.\n"
+                       "انتبه: دهوا يقفل الحساب مؤقتاً إذا تكرر الغلط كم مرة.")
+            elif devs:
+                self.ip.setText(devs[0].ip)
+                msg = (f"لكيت جهاز على {devs[0].ip} بس ما طلعت صورة من الكامرات.\n"
+                       "تأكد إن الكامرات شغالة على شاشة الـ DVR، وجرب البحث مرة ثانية.")
+            else:
+                msg = ("ما لكيت جهاز الـ DVR بالشبكة.\n"
+                       "تأكد إن الحاسبة مربوطة على نفس راوتر الـ DVR، أو اكتب الـ IP يدوي "
+                       "(من شاشة الـ DVR: Main Menu ← Network ← TCP/IP).")
+            self.disc_lbl.setText(msg)
+            self.discovery_finished.emit(False, msg)
+            return
+
+        self.ip.setText(best.ip)
+        if not self.user.text().strip():
+            self.user.setText("admin")
+        chans = best.channels
+        rows = max(self.cams.rowCount(), len(chans))
+        self.cams.setRowCount(rows)
+        for i in range(rows):
+            for col in range(4):
+                if self.cams.item(i, col) is None:
+                    it = QTableWidgetItem("")
+                    if col == 0:
+                        it.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
+                    self.cams.setItem(i, col, it)
+            if i < len(chans):
+                ch = chans[i]
+                self.cams.item(i, 0).setCheckState(Qt.CheckState.Checked)
+                self.cams.item(i, 2).setText(str(ch))
+                if not self.cams.item(i, 1).text().strip():
+                    self.cams.item(i, 1).setText(f"كامرة {ch}")
+                self.cams.item(i, 3).setText("")
+            else:
+                self.cams.item(i, 0).setCheckState(Qt.CheckState.Unchecked)
+        self._collect(self.settings)
+        self.settings.save()
+        model = f" ({best.model})" if best.model else ""
+        res = f"، الدقة {best.resolution}" if best.resolution else ""
+        msg = (f"✔ لكيت الـ DVR على {best.ip}{model} وربطت {len(chans)} كامرة "
+               f"(القنوات: {', '.join(map(str, chans))}){res}. انحفظت الإعدادات.")
+        self.disc_lbl.setText(msg)
+        self.discovery_finished.emit(True, msg)
 
     def _test(self) -> None:
         tmp = Settings()

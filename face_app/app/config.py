@@ -71,6 +71,16 @@ class Settings:
     use_gpu: bool = False
     autostart: bool = True           # تشغيل المراقبة تلقائياً عند فتح البرنامج
 
+    # تنبيهات تلكرام
+    telegram_enabled: bool = False
+    telegram_token: str = ""
+    telegram_chat_ids: str = ""      # أكثر من واحد؟ افصل بينهم بفاصلة
+    notify_cooldown_min: int = 10    # ما يعيد التنبيه لنفس الشخص قبل هالمدة
+    notify_cameras: list[int] = field(default_factory=list)  # أرقام الكامرات (فارغ = كلها)
+
+    def chat_id_list(self) -> list[str]:
+        return [c.strip() for c in self.telegram_chat_ids.replace("،", ",").split(",") if c.strip()]
+
     def ensure_cameras(self, count: int = 8) -> None:
         while len(self.cameras) < count:
             n = len(self.cameras) + 1

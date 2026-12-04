@@ -115,12 +115,14 @@ class PersonsView(QWidget):
         self.pid_lbl.setStyleSheet("font-size: 18pt; font-weight: bold; color: #5aa0ff;")
         self.seen_lbl = QLabel("")
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("اسم الشخص (اختياري)")
+        self.name_edit.setPlaceholderText("اكتب اسم الشخص هنا ثم اضغط «حفظ» — بعدها تكدر تبحث عنه بالاسم")
+        self.name_edit.returnPressed.connect(self._save_person)
         self.notes_edit = QPlainTextEdit()
         self.notes_edit.setPlaceholderText("ملاحظات")
         self.notes_edit.setMaximumHeight(60)
+        self.notify_chk = QCheckBox("🔔 أرسل تنبيه تلكرام لما يدخل هذا الشخص")
         btns = QHBoxLayout()
-        self.btn_save = QPushButton("حفظ الاسم")
+        self.btn_save = QPushButton("حفظ")
         self.btn_save.clicked.connect(self._save_person)
         self.btn_merge = QPushButton("دمج مع رقم آخر")
         self.btn_merge.setObjectName("secondary")
@@ -137,6 +139,7 @@ class PersonsView(QWidget):
         info.addWidget(self.seen_lbl)
         info.addWidget(self.name_edit)
         info.addWidget(self.notes_edit)
+        info.addWidget(self.notify_chk)
         info.addLayout(btns)
         top.addWidget(self.photo)
         top.addLayout(info, 1)
@@ -224,13 +227,13 @@ class PersonsView(QWidget):
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(rows))
         select_row = -1
-        for i, (pid, name, first, last, cnt, _notes) in enumerate(rows):
+        for i, (pid, name, first, last, cnt, _notes, notify) in enumerate(rows):
             it = _item(f"#{pid}", pid)
             icon = self._icon(pid)
             if icon is not None:
                 it.setIcon(icon)
             self.table.setItem(i, 0, it)
-            self.table.setItem(i, 1, _item(name or "—"))
+            self.table.setItem(i, 1, _item((name or "—") + ("   🔔" if notify else "")))
             self.table.setItem(i, 2, _item(fmt_ts(first)))
             self.table.setItem(i, 3, _item(fmt_ts(last)))
             self.table.setItem(i, 4, _item(str(cnt)))
@@ -257,7 +260,7 @@ class PersonsView(QWidget):
 
     # ------------------------------------------------------------------
     def _set_detail_enabled(self, on: bool) -> None:
-        for w in (self.name_edit, self.notes_edit, self.btn_save, self.btn_merge, self.btn_del, self.btn_export):
+        for w in (self.name_edit, self.notes_edit, self.notify_chk, self.btn_save, self.btn_merge, self.btn_del, self.btn_export):
             w.setEnabled(on)
 
     def _on_select(self) -> None:
@@ -275,8 +278,9 @@ class PersonsView(QWidget):
             self._set_detail_enabled(False)
             return
         self.current_pid = pid
-        _, name, first, last, notes = p
-        self.pid_lbl.setText(f"شخص رقم #{pid}")
+        _, name, first, last, notes, notify = p
+        self.pid_lbl.setText(f"#{pid}   {name}" if name else f"شخص رقم #{pid}")
+        self.notify_chk.setChecked(bool(notify))
         self.seen_lbl.setText(f"أول ظهور: {fmt_ts(first)}\nآخر ظهور: {fmt_ts(last)}")
         self.name_edit.setText(name)
         self.notes_edit.setPlainText(notes)
@@ -314,7 +318,10 @@ class PersonsView(QWidget):
     def _save_person(self) -> None:
         if self.current_pid is None:
             return
-        self.store.update_person(self.current_pid, self.name_edit.text(), self.notes_edit.toPlainText())
+        self.store.update_person(self.current_pid, self.name_edit.text(), self.notes_edit.toPlainText(),
+                                 self.notify_chk.isChecked())
+        name = self.name_edit.text().strip()
+        self.pid_lbl.setText(f"#{self.current_pid}   {name}" if name else f"شخص رقم #{self.current_pid}")
         self.refresh(keep_scroll=True)
 
     def _merge(self) -> None:

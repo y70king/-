@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import traceback
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QLabel, QListWidget,
                                QListWidgetItem, QMainWindow, QMessageBox, QStatusBar,
@@ -21,8 +21,11 @@ from .settings_view import SettingsView
 
 
 class MainWindow(QMainWindow):
+    _tg_result = Signal(bool, str)
+
     def __init__(self, settings: Settings, store: Store):
         super().__init__()
+        self._tg_result.connect(self._on_tg_result)
         self.settings = settings
         self.store = store
         self.engine: FaceEngine | None = None
@@ -119,6 +122,13 @@ class MainWindow(QMainWindow):
         self.processor.new_person.connect(self._on_new_person)
         self.processor.sighting.connect(self._on_sighting)
         self.processor.error.connect(lambda m: self.status.showMessage("خطأ: " + m, 8000))
+        self.notifier = None
+        s = self.settings
+        if s.telegram_enabled and s.telegram_token and s.chat_id_list():
+            from ..telegram import TelegramNotifier
+            self.notifier = TelegramNotifier(s.telegram_token, s.chat_id_list(), self._tg_result.emit)
+            self.notifier.start()
+            self.processor.notifier = self.notifier
         self.processor.start()
         self.live.set_running(True)
         self.status.showMessage("المراقبة شغالة", 4000)
@@ -128,6 +138,9 @@ class MainWindow(QMainWindow):
             self.processor.stop()
             self.processor.wait(5000)
             self.processor = None
+        if getattr(self, "notifier", None) is not None:
+            self.notifier.stop()
+            self.notifier = None
         for r in self.readers:
             r.stop()
         for r in self.readers:
@@ -157,6 +170,9 @@ class MainWindow(QMainWindow):
             return
         p = self.store.get_person(pid)
         self.live.add_event(pid, p[1] if p else "", cam, self.store.face_image_path(pid), False)
+
+    def _on_tg_result(self, ok: bool, err: str) -> None:
+        self.status.showMessage("تم إرسال تنبيه تلكرام" if ok else f"فشل إرسال تنبيه تلكرام: {err}", 8000)
 
     def _open_person(self, pid: int) -> None:
         self.tabs.setCurrentWidget(self.persons)

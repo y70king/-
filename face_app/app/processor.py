@@ -6,6 +6,7 @@ import time
 import traceback
 from dataclasses import dataclass
 
+import cv2
 import numpy as np
 from PySide6.QtCore import QThread, Signal
 
@@ -37,6 +38,8 @@ class Processor(QThread):
         self._stop_evt = threading.Event()
         self.overlays: dict[int, Overlay] = {}
         self.proc_rate = 0.0
+        self.notifier = None          # TelegramNotifier (اختياري)
+        self._last_notified: dict[int, float] = {}
 
     def stop(self) -> None:
         self._stop_evt.set()
@@ -87,9 +90,36 @@ class Processor(QThread):
             if res.person_id is None:
                 boxes.append((f.bbox, "?", False))
                 continue
-            boxes.append((f.bbox, f"#{res.person_id}", res.is_new))
+            name, notify = self.store.person_meta(res.person_id)
+            label = f"#{res.person_id}" + (f" {name}" if name else "")
+            boxes.append((f.bbox, label, res.is_new))
+            if notify and res.new_session:
+                self._maybe_notify(res.person_id, name, r, frame, f.bbox, ts)
             if res.is_new:
                 self.new_person.emit(res.person_id, r.cam_name)
             else:
                 self.sighting.emit(res.person_id, r.cam_name)
         self.overlays[r.index] = Overlay(boxes, time.time())
+
+    def _maybe_notify(self, pid: int, name: str, r: CameraReader, frame: np.ndarray,
+                      bbox: np.ndarray, ts: float) -> None:
+        s = self.settings
+        if self.notifier is None:
+            return
+        if s.notify_cameras and r.index not in s.notify_cameras:
+            return
+        if ts - self._last_notified.get(pid, 0.0) < s.notify_cooldown_min * 60:
+            return
+        self._last_notified[pid] = ts
+        img = frame.copy()
+        x1, y1, x2, y2 = bbox.astype(int)
+        cv2.rectangle(img, (x1, y1), (x2, y2), (0, 0, 255), 3)
+        h, w = img.shape[:2]
+        if w > 1280:
+            img = cv2.resize(img, (1280, int(h * 1280 / w)), interpolation=cv2.INTER_AREA)
+        lt = time.localtime(ts)
+        hh = lt.tm_hour % 12 or 12
+        when = (f"{lt.tm_year}-{lt.tm_mon:02d}-{lt.tm_mday:02d}  "
+                f"{hh:02d}:{lt.tm_min:02d}:{lt.tm_sec:02d} {'ص' if lt.tm_hour < 12 else 'م'}")
+        who = f"{name} (#{pid})" if name else f"الشخص #{pid}"
+        self.notifier.notify(img, f"🔔 دخل: {who}\n📷 {r.cam_name}\n🕒 {when}")

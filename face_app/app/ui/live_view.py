@@ -6,7 +6,7 @@ import time
 import cv2
 import numpy as np
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -134,20 +134,34 @@ class LiveView(QWidget):
             scale = min(tw / w, th / h)
             img = cv2.resize(frame, (max(int(w * scale), 1), max(int(h * scale), 1)),
                              interpolation=cv2.INTER_AREA)
+            pm = cv_to_pixmap(img)
             ov = overlays.get(t.index)
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            font = QFont(self.font())
+            font.setPointSize(10)
+            font.setBold(True)
+            p.setFont(font)
+            fm = p.fontMetrics()
             if ov is not None and now - ov.ts < 1.5:
                 for bbox, label, is_new in ov.boxes:
-                    x1, y1, x2, y2 = (np.asarray(bbox) * scale).astype(int)
-                    color = (0, 165, 255) if is_new else ((0, 200, 0) if label != "?" else (160, 160, 160))
-                    cv2.rectangle(img, (x1, y1), (x2, y2), color, 2)
+                    x1, y1, x2, y2 = (np.asarray(bbox) * scale).astype(int).tolist()
+                    color = QColor(255, 165, 0) if is_new else (
+                        QColor(0, 200, 0) if label != "?" else QColor(160, 160, 160))
+                    p.setPen(QPen(color, 2))
+                    p.setBrush(Qt.BrushStyle.NoBrush)
+                    p.drawRect(x1, y1, x2 - x1, y2 - y1)
                     if label != "?":
-                        (tw2, th2), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
-                        cv2.rectangle(img, (x1, max(y1 - th2 - 8, 0)), (x1 + tw2 + 6, y1), color, -1)
-                        cv2.putText(img, label, (x1 + 3, max(y1 - 5, th2)), cv2.FONT_HERSHEY_SIMPLEX,
-                                    0.55, (0, 0, 0), 2, cv2.LINE_AA)
+                        tw2, th2 = fm.horizontalAdvance(label) + 8, fm.height() + 2
+                        ty = max(y1 - th2, 0)
+                        p.fillRect(x1, ty, tw2, th2, color)
+                        p.setPen(QColor(0, 0, 0))
+                        p.drawText(x1 + 4, ty + fm.ascent() + 1, label)
             if now - ts > 5:
-                cv2.putText(img, "NO SIGNAL", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
-            t.view.setPixmap(cv_to_pixmap(img))
+                p.setPen(QColor(255, 60, 60))
+                p.drawText(10, 25, "لا يوجد بث")
+            p.end()
+            t.view.setPixmap(pm)
 
     def should_show(self, pid: int) -> bool:
         return time.time() - self._recent.get(pid, 0) >= 30

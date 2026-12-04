@@ -117,6 +117,59 @@ class SettingsView(QWidget):
         f3.addRow(note)
         root.addWidget(g3)
 
+        # ---------- تلكرام
+        g4 = QGroupBox("تنبيهات تلكرام (لما يدخل شخص محدد)")
+        f4 = QFormLayout(g4)
+        self.tg_enabled = QCheckBox("تفعيل التنبيهات")
+        self.tg_token = QLineEdit()
+        self.tg_token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.tg_token.setPlaceholderText("123456789:ABC... (من BotFather)")
+        self.tg_token.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        chat_row = QHBoxLayout()
+        self.tg_chat = QLineEdit()
+        self.tg_chat.setPlaceholderText("رقم المحادثة — لأكثر من شخص افصل بفاصلة")
+        self.tg_chat.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        btn_find = QPushButton("جلب الرقم تلقائياً")
+        btn_find.setObjectName("secondary")
+        btn_find.clicked.connect(self._find_chat)
+        chat_row.addWidget(self.tg_chat, 1)
+        chat_row.addWidget(btn_find)
+        self.tg_cool = QSpinBox()
+        self.tg_cool.setRange(1, 1440)
+        self.tg_cool.setSuffix(" دقيقة")
+        cams_row = QHBoxLayout()
+        self.tg_cams: list[QCheckBox] = []
+        for i in range(8):
+            cb = QCheckBox(str(i + 1))
+            self.tg_cams.append(cb)
+            cams_row.addWidget(cb)
+        cams_row.addStretch(1)
+        test_row2 = QHBoxLayout()
+        btn_tg_test = QPushButton("إرسال رسالة تجربة")
+        btn_tg_test.setObjectName("secondary")
+        btn_tg_test.clicked.connect(self._tg_test)
+        self.tg_lbl = QLabel("")
+        self.tg_lbl.setWordWrap(True)
+        test_row2.addWidget(btn_tg_test)
+        test_row2.addWidget(self.tg_lbl, 1)
+        f4.addRow("", self.tg_enabled)
+        f4.addRow("توكن البوت:", self.tg_token)
+        f4.addRow("Chat ID:", chat_row)
+        f4.addRow("ما يكرر تنبيه نفس الشخص قبل:", self.tg_cool)
+        f4.addRow("الكامرات اللي تنبّه:", cams_row)
+        f4.addRow(test_row2)
+        how = QLabel(
+            "طريقة الإعداد:\n"
+            "1) بتلكرام افتح @BotFather واكتب /newbot وسمّي البوت، ينطيك «توكن» انسخه هنا.\n"
+            "2) افتح البوت الجديد واضغط Start واكتبله أي رسالة، وبعدها اضغط «جلب الرقم تلقائياً».\n"
+            "3) اضغط «إرسال رسالة تجربة»، ثم «حفظ الإعدادات».\n"
+            "4) من تبويب «الأشخاص» اختار الشخص، اكتب اسمه، وأشّر «أرسل تنبيه تلكرام لما يدخل هذا الشخص».\n"
+            "• الكامرات: أشّر كامرات المدخل فقط إذا تريد التنبيه بس لما يدخل من الباب.")
+        how.setStyleSheet("color: #9aa0a8;")
+        how.setWordWrap(True)
+        f4.addRow(how)
+        root.addWidget(g4)
+
         bar = QHBoxLayout()
         btn_save = QPushButton("حفظ الإعدادات")
         btn_save.clicked.connect(self._save)
@@ -158,6 +211,14 @@ class SettingsView(QWidget):
         self.gap.setValue(s.session_gap_sec)
         self.gpu.setChecked(s.use_gpu)
         self.autostart.setChecked(s.autostart)
+        self.tg_enabled.setChecked(s.telegram_enabled)
+        self.tg_token.setText(s.telegram_token)
+        self.tg_chat.setText(s.telegram_chat_ids)
+        self.tg_cool.setValue(s.notify_cooldown_min)
+        for i, cb in enumerate(self.tg_cams):
+            cb.setChecked(not s.notify_cameras or i in s.notify_cameras)
+            if i < len(s.cameras):
+                cb.setText(s.cameras[i].name)
 
     def _collect(self, target: Settings) -> None:
         target.dvr_ip = self.ip.text().strip()
@@ -187,6 +248,12 @@ class SettingsView(QWidget):
         target.session_gap_sec = self.gap.value()
         target.use_gpu = self.gpu.isChecked()
         target.autostart = self.autostart.isChecked()
+        target.telegram_enabled = self.tg_enabled.isChecked()
+        target.telegram_token = self.tg_token.text().strip()
+        target.telegram_chat_ids = self.tg_chat.text().strip()
+        target.notify_cooldown_min = self.tg_cool.value()
+        chosen = [i for i, cb in enumerate(self.tg_cams) if cb.isChecked()]
+        target.notify_cameras = [] if len(chosen) == len(self.tg_cams) else chosen
 
     def _save(self) -> None:
         self._collect(self.settings)
@@ -230,6 +297,39 @@ class SettingsView(QWidget):
             text += ("\nإذا فشلت كل الكامرات: تأكد من IP الـ DVR واسم المستخدم وكلمة المرور، "
                      "وأن الحاسبة على نفس الراوتر.")
         self.test_lbl.setText(text)
+
+    def _find_chat(self) -> None:
+        from ..telegram import find_chat_ids
+        token = self.tg_token.text().strip()
+        if not token:
+            QMessageBox.warning(self, "تلكرام", "اكتب توكن البوت أولاً.")
+            return
+        chats, err = find_chat_ids(token)
+        if err:
+            QMessageBox.warning(self, "تلكرام", f"خطأ: {err}\nتأكد من التوكن ومن وجود إنترنت.")
+            return
+        if not chats:
+            QMessageBox.information(self, "تلكرام", "ما لكيت رسائل. افتح البوت بتلكرام، اضغط Start واكتبله رسالة، ثم أعد المحاولة.")
+            return
+        existing = [c.strip() for c in self.tg_chat.text().split(",") if c.strip()]
+        for cid, _name in chats:
+            if cid not in existing:
+                existing.append(cid)
+        self.tg_chat.setText(", ".join(existing))
+        self.tg_lbl.setText("تمت إضافة: " + "، ".join(f"{n} ({c})" for c, n in chats))
+
+    def _tg_test(self) -> None:
+        from ..telegram import send_message
+        token = self.tg_token.text().strip()
+        chats = [c.strip() for c in self.tg_chat.text().replace("،", ",").split(",") if c.strip()]
+        if not token or not chats:
+            QMessageBox.warning(self, "تلكرام", "اكتب التوكن ورقم المحادثة أولاً.")
+            return
+        results = []
+        for cid in chats:
+            ok, err = send_message(token, cid, "✅ تجربة: تنبيهات نظام التعرف على الوجوه شغالة.")
+            results.append(f"✔ {cid}" if ok else f"✘ {cid}: {err}")
+        self.tg_lbl.setText("    ".join(results))
 
     def _open_folder(self) -> None:
         d = str(data_dir())

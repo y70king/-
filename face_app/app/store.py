@@ -53,6 +53,7 @@ class MatchResult:
     person_id: int | None
     similarity: float
     is_new: bool = False
+    new_session: bool = False   # الشخص دخل توه (أول ظهور بعد غياب)
 
 
 @dataclass
@@ -75,6 +76,10 @@ class Store:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(persons)")}
+        if "notify" not in cols:   # ترقية قاعدة بيانات قديمة
+            self.db.execute("ALTER TABLE persons ADD COLUMN notify INTEGER NOT NULL DEFAULT 0")
+        self._meta: dict[int, tuple[str, bool]] = {}
         self._sessions: dict[tuple[int, int], _Session] = {}
         self._load_index()
 
@@ -142,15 +147,16 @@ class Store:
             else:
                 return MatchResult(None, float(sim))  # غير متأكد: ما نسجل شي
 
-            self._record_sighting(pid, face, img, cam_index, cam_name, ts, session_gap)
-            return MatchResult(pid, float(sim), is_new)
+            started = self._record_sighting(pid, face, img, cam_index, cam_name, ts, session_gap)
+            return MatchResult(pid, float(sim), is_new, started)
 
     def _record_sighting(self, pid: int, face: Face, img: np.ndarray, cam_index: int,
-                         cam_name: str, ts: float, gap: float) -> None:
+                         cam_name: str, ts: float, gap: float) -> bool:
+        """يسجل الظهور. يرجع True إذا هذا بداية ظهور جديد (الشخص دخل توه)."""
         q = face.quality
         row = self.db.execute("SELECT best_quality FROM persons WHERE id=?", (pid,)).fetchone()
         if row is None:
-            return
+            return False
         crop = None
         if q > row[0]:
             crop = crop_face(img, face.bbox)
@@ -169,7 +175,7 @@ class Store:
                 snap = self._snap_path(s.sighting_id, ts)
                 _imwrite(snap, crop if crop is not None else crop_face(img, face.bbox))
                 self.db.execute("UPDATE sightings SET best_quality=? WHERE id=?", (q, s.sighting_id))
-            return
+            return False
         cur = self.db.execute(
             "INSERT INTO sightings(person_id, camera_index, camera_name, start_ts, end_ts, best_quality)"
             " VALUES (?,?,?,?,?,?)", (pid, cam_index, cam_name, ts, ts, q))
@@ -178,7 +184,10 @@ class Store:
         _imwrite(snap, crop if crop is not None else crop_face(img, face.bbox))
         self.db.execute("UPDATE sightings SET snapshot=? WHERE id=?",
                         (str(snap.relative_to(self.data_dir)), sid))
+        # إذا الشخص ظاهر هسه بكامرة ثانية، فهو مو داخل جديد (ماشي بين الكامرات)
+        present = any(k[0] == pid and ts - v.last_ts <= gap for k, v in self._sessions.items())
         self._sessions[key] = _Session(sid, ts, q)
+        return not present
 
     def _snap_path(self, sid: int, ts: float) -> Path:
         d = self.snaps_dir / time.strftime("%Y-%m", time.localtime(ts))
@@ -217,7 +226,7 @@ class Store:
                 pargs += [f"%{text}%", f"%{text}%"]
         filtered = bool(cond)
         sql = (
-            "SELECT p.id, p.name, p.first_seen, p.last_seen, COUNT(s.id), p.notes "
+            "SELECT p.id, p.name, p.first_seen, p.last_seen, COUNT(s.id), p.notes, p.notify "
             "FROM persons p "
             f"{'JOIN' if filtered else 'LEFT JOIN'} sightings s ON s.person_id = p.id{where_s} "
             f"{'WHERE ' + ' AND '.join(pcond) if pcond else ''} "
@@ -228,7 +237,18 @@ class Store:
     def get_person(self, pid: int) -> tuple | None:
         with self.lock:
             return self.db.execute(
-                "SELECT id, name, first_seen, last_seen, notes FROM persons WHERE id=?", (pid,)).fetchone()
+                "SELECT id, name, first_seen, last_seen, notes, notify FROM persons WHERE id=?",
+                (pid,)).fetchone()
+
+    def person_meta(self, pid: int) -> tuple[str, bool]:
+        """(الاسم، هل مفعّل له تنبيه) — مع ذاكرة مؤقتة لأن المعالجة تطلبها كثير."""
+        with self.lock:
+            m = self._meta.get(pid)
+            if m is None:
+                r = self.db.execute("SELECT name, notify FROM persons WHERE id=?", (pid,)).fetchone()
+                m = (r[0], bool(r[1])) if r else ("", False)
+                self._meta[pid] = m
+            return m
 
     def get_sightings(self, pid: int, t_from: float | None = None, t_to: float | None = None,
                       cam_index: int | None = None) -> list[tuple]:
@@ -268,16 +288,18 @@ class Store:
         return int(total), int(today_p or 0), int(today_s or 0)
 
     # ------------------------------------------------------------------ تعديلات
-    def update_person(self, pid: int, name: str, notes: str) -> None:
+    def update_person(self, pid: int, name: str, notes: str, notify: bool = False) -> None:
         with self.lock:
-            self.db.execute("UPDATE persons SET name=?, notes=? WHERE id=?", (name.strip(), notes.strip(), pid))
+            self.db.execute("UPDATE persons SET name=?, notes=?, notify=? WHERE id=?",
+                            (name.strip(), notes.strip(), int(notify), pid))
+            self._meta.pop(pid, None)
 
     def merge(self, src: int, dst: int) -> None:
         """دمج شخص مكرر (src) بشخص ثاني (dst)."""
         if src == dst:
             return
         with self.lock:
-            a = self.db.execute("SELECT first_seen, last_seen, best_quality FROM persons WHERE id=?", (src,)).fetchone()
+            a = self.db.execute("SELECT first_seen, last_seen, best_quality, notify FROM persons WHERE id=?", (src,)).fetchone()
             b = self.db.execute("SELECT best_quality FROM persons WHERE id=?", (dst,)).fetchone()
             if a is None or b is None:
                 raise ValueError("الرقم غير موجود")
@@ -301,7 +323,10 @@ class Store:
                                    (dst,)).fetchall()
             for (eid,) in rows[MAX_EMB_PER_PERSON * 2:]:
                 self.db.execute("DELETE FROM embeddings WHERE id=?", (eid,))
+            self.db.execute("UPDATE persons SET notify=MAX(notify, ?) WHERE id=?",
+                            (int(a[3]), dst))
             self._sessions = {k: v for k, v in self._sessions.items() if k[0] != src}
+            self._meta.clear()
             self._load_index()
 
     def delete_person(self, pid: int) -> None:
@@ -313,6 +338,7 @@ class Store:
                     (self.data_dir / rel).unlink(missing_ok=True)
             self.face_image_path(pid).unlink(missing_ok=True)
             self._sessions = {k: v for k, v in self._sessions.items() if k[0] != pid}
+            self._meta.pop(pid, None)
             self._load_index()
 
     def close(self) -> None:

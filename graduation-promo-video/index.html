@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مِداد — إعلان موشن جرافيك</title>
+<link rel="stylesheet" href="node_modules/@fontsource/cairo/arabic-400.css">
+<link rel="stylesheet" href="node_modules/@fontsource/cairo/arabic-700.css">
+<link rel="stylesheet" href="node_modules/@fontsource/cairo/arabic-900.css">
+<link rel="stylesheet" href="node_modules/@fontsource/cairo/latin-700.css">
+<link rel="stylesheet" href="node_modules/@fontsource/cairo/latin-900.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px}
+  canvas{display:block}
+  #vig{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+  #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+</style>
+<script type="importmap">
+{"imports":{"three":"./node_modules/three/build/three.module.js",
+            "three/addons/":"./node_modules/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage"><div id="vig"></div><div id="fade"></div></div>
+<script type="module" src="scene.js"></script>
+</body>
+</html>

@@ -10,7 +10,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const CONFIG = {
   brand: 'يوسف',
   sub: 'لبحوث التخرّج',
-  contact: 'واتساب  0500000000',
+  contact: 'واتساب  07770002805',
+  insta: '@_.yking',
 };
 // =====================================
 
@@ -70,7 +71,7 @@ function textCanvas(text, o = {}) {
   const font = `${weight} ${size}px Cairo, "Noto Color Emoji"`;
   g.font = font; const tw = Math.ceil(g.measureText(text).width);
   c.width = tw + padX * 2; c.height = Math.ceil(size * 1.75) + padY * 2;
-  g = c.getContext('2d'); g.font = font; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g = c.getContext('2d'); g.font = font; g.direction = o.dir || 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
   if (o.bg) {
     const r = c.height / 2 - 6; g.beginPath(); g.roundRect(4, 4, c.width - 8, c.height - 8, r);
     g.fillStyle = o.bg === 'gold' ? goldGrad(g, 0, c.height) : o.bg; g.fill();
@@ -280,8 +281,9 @@ const updaters = [];
   const logo = textMesh(CONFIG.brand, { size: 205, color: 'gold', glow: 'rgba(255,190,90,.65)', k: 0.0062 }); logo.position.set(0, 2.0, 0); g.add(logo);
   const tLand = s.start + 0.45, tLogo = wordT(3, 0);
   addPhrase(g, CONFIG.sub, { size: 120, k: 0.0052, pos: V(0, -0.35, 0), color: 'gold', style: 'zoom' }, [1, 2].map(w => wordT(3, w)), 1e9);
-  addPhrase(g, 'تواصلْ معنا الآن', { size: 110, k: 0.0052, pos: V(0, -1.45, 0) }, [3, 4, 5].map(w => wordT(3, w)), 1e9);
-  addPhrase(g, `${CONFIG.contact}  📲`, { size: 78, k: 0.0052, pos: V(0, -2.55, 0.2), style: 'pop', split: false, bg: 'gold', color: '#101634', padX: 70 }, wordT(3, 3) + 0.15, 1e9);
+  addPhrase(g, 'تواصلْ معنا الآن', { size: 110, k: 0.0052, pos: V(0, -1.25, 0) }, [3, 4, 5].map(w => wordT(3, w)), 1e9);
+  addPhrase(g, `${CONFIG.contact}  📲`, { size: 78, k: 0.0052, pos: V(0, -2.3, 0.2), style: 'pop', split: false, bg: 'gold', color: '#101634', padX: 70 }, wordT(3, 3) + 0.15, 1e9);
+  addPhrase(g, `📷  ${CONFIG.insta}`, { size: 74, k: 0.0052, pos: V(0, -3.3, 0.2), style: 'pop', split: false, dir: 'ltr', bg: 'rgba(16,22,52,.92)', border: '#e6b552', color: '#f3f5ff', padX: 70 }, wordT(3, 4) + 0.15, 1e9);
   const N = 450, r = rng(77), vel = new Float32Array(N * 3);
   const P = pointCloud(N, (sz, col) => { for (let i = 0; i < N; i++) { sz[i] = lerp(.05, .14, r()); col.set(r() < .8 ? [1, .8, .45] : [.6, .7, 1], i * 3); } });
   for (let i = 0; i < N; i++) { const th = r() * 6.283, ph = Math.acos(lerp(-1, 1, r())), sp = lerp(2, 6, r()); vel.set([Math.sin(ph) * Math.cos(th) * sp * .6, Math.cos(ph) * sp + 1.5, Math.sin(ph) * Math.sin(th) * sp * .5], i * 3); }
@@ -299,7 +301,7 @@ const updaters = [];
     for (let i = 0; i < N; i++) { const e = 1 - Math.exp(-bt * 1.6); P.pos[i * 3] = vel[i * 3] * e; P.pos[i * 3 + 1] = vel[i * 3 + 1] * e - .2 * bt * bt; P.pos[i * 3 + 2] = vel[i * 3 + 2] * e; }
     P.g.attributes.position.needsUpdate = true; P.m.uniforms.uA.value = clamp(1 - bt / 3.5);
   });
-  g.userData.cam = lt => ({ pos: V(Math.sin(lt * .25) * .6, 0.9, lerp(12.5, 10.8, eInOutC(clamp(lt / s.dur)))), look: V(0, 0.4, 0) });
+  g.userData.cam = lt => ({ pos: V(Math.sin(lt * .25) * .6, 0.5, lerp(12.5, 10.8, eInOutC(clamp(lt / s.dur)))), look: V(0, -0.15, 0) });
 }
 
 // ---------- camera director (whip transitions) ----------

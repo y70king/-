@@ -8,8 +8,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ======== editable brand info ========
 const CONFIG = {
-  brand: 'مداد',
-  sub: 'للاستشارات البحثية ومشاريع التخرّج',
+  brand: 'يوسف',
+  sub: 'لبحوث التخرّج',
   contact: 'واتساب  0500000000',
 };
 // =====================================
@@ -275,13 +275,13 @@ const updaters = [];
   const g = groups[3], s = S[3];
   const drop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 20), glowMat(0xffc46a, 3)); g.add(drop);
   const rings = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 128), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc46a).multiplyScalar(2.5), transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = -3.2; g.add(m); return m; });
-  const big = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.016, 8, 200), glowMat(0xffc46a, 2.6)); big.position.set(0, 1.9, -1); g.add(big);
+  const big = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.016, 8, 200), glowMat(0xffc46a, 2.6)); big.position.set(0, 1.9, -1); g.add(big);
   const halo = radialSprite('rgba(255,190,100,.55)', 9); halo.position.set(0, 1.9, -2); g.add(halo);
-  const logo = textMesh(CONFIG.brand, { size: 250, color: 'gold', glow: 'rgba(255,190,90,.65)', k: 0.0062 }); logo.position.set(0, 2.0, 0); g.add(logo);
+  const logo = textMesh(CONFIG.brand, { size: 205, color: 'gold', glow: 'rgba(255,190,90,.65)', k: 0.0062 }); logo.position.set(0, 2.0, 0); g.add(logo);
   const tLand = s.start + 0.45, tLogo = wordT(3, 0);
-  addPhrase(g, CONFIG.sub, { size: 62, weight: 700, k: 0.0052, pos: V(0, -0.4, 0), split: false, color: '#c9d1f2' }, tLogo + 0.5, 1e9);
-  addPhrase(g, 'تواصلْ معنا الآن', { size: 110, k: 0.0052, pos: V(0, -1.4, 0) }, [1, 2, 3].map(w => wordT(3, w)), 1e9);
-  addPhrase(g, `${CONFIG.contact}  📲`, { size: 78, k: 0.0052, pos: V(0, -2.55, 0.2), style: 'pop', split: false, bg: 'gold', color: '#101634', padX: 70 }, wordT(3, 1) + 0.15, 1e9);
+  addPhrase(g, CONFIG.sub, { size: 120, k: 0.0052, pos: V(0, -0.35, 0), color: 'gold', style: 'zoom' }, [1, 2].map(w => wordT(3, w)), 1e9);
+  addPhrase(g, 'تواصلْ معنا الآن', { size: 110, k: 0.0052, pos: V(0, -1.45, 0) }, [3, 4, 5].map(w => wordT(3, w)), 1e9);
+  addPhrase(g, `${CONFIG.contact}  📲`, { size: 78, k: 0.0052, pos: V(0, -2.55, 0.2), style: 'pop', split: false, bg: 'gold', color: '#101634', padX: 70 }, wordT(3, 3) + 0.15, 1e9);
   const N = 450, r = rng(77), vel = new Float32Array(N * 3);
   const P = pointCloud(N, (sz, col) => { for (let i = 0; i < N; i++) { sz[i] = lerp(.05, .14, r()); col.set(r() < .8 ? [1, .8, .45] : [.6, .7, 1], i * 3); } });
   for (let i = 0; i < N; i++) { const th = r() * 6.283, ph = Math.acos(lerp(-1, 1, r())), sp = lerp(2, 6, r()); vel.set([Math.sin(ph) * Math.cos(th) * sp * .6, Math.cos(ph) * sp + 1.5, Math.sin(ph) * Math.sin(th) * sp * .5], i * 3); }

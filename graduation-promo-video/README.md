@@ -30,7 +30,7 @@ ffmpeg -framerate 30 -i frames/f_%05d.png -i audio/mix.wav -c:v libx264 -crf 18 
 ```
 
 ## نسخة الستوري (إنستغرام 1080×1920، 17 ثانية)
-`midad_story_1080x1920.mp4` — المصدر: `story.html` + `story.js`، النص: `story_lines.json`.
+`yousef_story_1080x1920.mp4` — المصدر: `story.html` + `story.js`، النص: `story_lines.json`.
 
 ```bash
 python3 vo.py story_lines.json audio/story_vo story_timeline.json

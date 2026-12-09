@@ -1,6 +1,7 @@
 # Calm ambient pad + soft arpeggio + transition whooshes/chimes, synced to timeline.json
-import numpy as np, json, wave
-SR=44100; tl=json.load(open("timeline.json")); T=tl["total"]+0.5
+import numpy as np, json, wave, sys
+TLF,OUT=(sys.argv[1:3] if len(sys.argv)>2 else ("timeline.json","audio/music.wav"))
+SR=44100; tl=json.load(open(TLF)); T=tl["total"]+0.5
 N=int(T*SR); t=np.arange(N)/SR; rng=np.random.default_rng(7)
 def hz(m): return 440*2**((m-69)/12)
 out=np.zeros((N,2))
@@ -44,9 +45,15 @@ def chime(at,m=81,amp=0.12):
     out[s:s+L,0]+=sig; out[s:s+L,1]+=sig
 for sc in tl["scenes"][1:]: whoosh(sc["start"])
 S=tl["scenes"]
-chime(S[0]["vo"]+S[0]["words"][4][1],81)          # idea lights up
-chime(S[6]["start"]+1.2,76,0.15); chime(S[6]["start"]+1.25,84,0.08)  # logo
-for w in [1,3,6,8,11,16]: chime(S[4]["vo"]+S[4]["words"][w][1],88,0.04)  # stations
+if len(S)==7:
+    chime(S[0]["vo"]+S[0]["words"][4][1],81)          # idea lights up
+    chime(S[6]["start"]+1.2,76,0.15); chime(S[6]["start"]+1.25,84,0.08)  # logo
+    for w in [1,3,6,8,11,16]: chime(S[4]["vo"]+S[4]["words"][w][1],88,0.04)  # stations
+else:  # story cut
+    chime(S[0]["vo"]+S[0]["words"][3][1],81)
+    for w in [0,1,2,4]: chime(S[1]["vo"]+S[1]["words"][w][1],88,0.05)
+    chime(S[2]["vo"],84,0.08)
+    chime(S[3]["start"]+0.55,76,0.15); chime(S[3]["start"]+0.6,84,0.08)
 # simple reverb
 ir_len=int(2.2*SR); ir=rng.standard_normal(ir_len)*np.exp(-np.arange(ir_len)/SR*3)
 ir/=np.sqrt((ir**2).sum())
@@ -58,7 +65,7 @@ for c in range(2):
 # fades
 out*=np.minimum(1,t/1.5)[:,None]; fo=np.clip((T-t)/3,0,1); out*=fo[:,None]
 out/=np.abs(out).max()/0.6
-with wave.open("audio/music.wav","wb") as w:
+with wave.open(OUT,"wb") as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
     w.writeframes((out*32767).astype(np.int16).tobytes())
 print("ok",T)

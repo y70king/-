@@ -28,3 +28,13 @@ python3 -m http.server 8765 --bind 127.0.0.1 &
 node render.cjs frames 30 0 1660   # تصدير الإطارات
 ffmpeg -framerate 30 -i frames/f_%05d.png -i audio/mix.wav -c:v libx264 -crf 18 -pix_fmt yuv420p -af loudnorm=I=-16 -c:a aac -b:a 192k -shortest midad_promo_1080p.mp4
 ```
+
+## نسخة الستوري (إنستغرام 1080×1920، 17 ثانية)
+`midad_story_1080x1920.mp4` — المصدر: `story.html` + `story.js`، النص: `story_lines.json`.
+
+```bash
+python3 vo.py story_lines.json audio/story_vo story_timeline.json
+python3 music.py story_timeline.json audio/story_music.wav
+python3 mix.py story_timeline.json audio/story_music.wav audio/story_mix.wav
+PAGE=story.html VW=1080 VH=1920 node render.cjs sframes 30 0 518
+```

@@ -1,0 +1,27 @@
+name: Build Hajozati APK
+
+on:
+  push:
+    paths:
+      - 'hajozati/**'
+      - '.github/workflows/hajozati_apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hajozati
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build APK
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hajozati-apk
+          path: hajozati/app/build/outputs/apk/release/app-release.apk

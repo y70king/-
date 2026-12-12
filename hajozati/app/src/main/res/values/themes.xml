@@ -1,9 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.DarkActionBar">
-        <item name="android:colorPrimary">#0F766E</item>
-        <item name="android:colorPrimaryDark">#115E59</item>
-        <item name="android:colorAccent">#14B8A6</item>
-        <item name="android:windowBackground">@android:color/white</item>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#0F2C33</item>
+        <item name="android:colorPrimaryDark">#0F2C33</item>
+        <item name="android:colorAccent">#5FC9B0</item>
+        <item name="android:colorControlActivated">#5FC9B0</item>
+        <item name="android:windowBackground">@drawable/bg_app</item>
+        <item name="android:statusBarColor">#0F2C33</item>
+        <item name="android:navigationBarColor">#09181F</item>
+        <item name="android:textColorPrimary">#EAF4F1</item>
+        <item name="android:textColorSecondary">#93B3AE</item>
+        <item name="android:textColorHint">#6F8E8A</item>
+        <item name="android:alertDialogTheme">@style/Dlg</item>
+        <item name="android:datePickerDialogTheme">@style/Dlg</item>
+    </style>
+
+    <style name="Dlg" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#5FC9B0</item>
+        <item name="android:colorBackground">#17363D</item>
+        <item name="android:textColorPrimary">#EAF4F1</item>
+        <item name="android:textColorSecondary">#93B3AE</item>
+        <item name="android:textColorHint">#6F8E8A</item>
     </style>
 </resources>

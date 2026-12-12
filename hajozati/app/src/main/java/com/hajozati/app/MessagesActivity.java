@@ -2,7 +2,6 @@ package com.hajozati.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -22,7 +21,6 @@ public class MessagesActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setTitle("الرسائل والأسئلة");
         questions = Prefs.questions(this);
         welcome = Ui.input(this, "رسالة الترحيب", Prefs.welcome(this), true);
         keywords = Ui.input(this, "حجز", Prefs.keywords(this), false);
@@ -31,14 +29,17 @@ public class MessagesActivity extends Activity {
         cancelKw = Ui.input(this, "الغاء", Prefs.cancelKw(this), false);
         cancelMsg = Ui.input(this, "", Prefs.cancelMsg(this), true);
         render();
+        Ui.enterAll(content);
     }
 
-    private void render() {
-        LinearLayout root = Ui.page(this);
+    private LinearLayout content;
 
-        LinearLayout help = Ui.card(this);
-        help.setBackground(Ui.round(this, Ui.PRIMARY_LIGHT, 14, 0));
-        help.addView(Ui.text(this, "متغيرات يمكنك استخدامها داخل الرسائل:", 14, Ui.TEXT, true));
+    private void render() {
+        LinearLayout root = Ui.page(this, "الرسائل والأسئلة");
+        content = root;
+
+        LinearLayout help = Ui.inner(this, true);
+        help.addView(Ui.text(this, "متغيرات يمكنك استخدامها داخل الرسائل:", 14, Ui.GOLD, true));
         help.addView(Ui.text(this, "{name} اسم المريض   {number} رقم الدور\n{doctor} اسم الطبيب   {specialty} الاختصاص\n{date} تاريخ اليوم   {اسم الخانة} جواب أي سؤال إضافي",
                 13, Ui.TEXT, false));
         root.addView(help);
@@ -67,14 +68,7 @@ public class MessagesActivity extends Activity {
         for (int i = 0; i < questions.size(); i++) {
             final int idx = i;
             Prefs.Question q = questions.get(i);
-            LinearLayout row = Ui.vbox(this);
-            int p = Ui.dp(this, 10);
-            row.setPadding(p, p, p, p);
-            row.setBackground(Ui.round(this, Color.parseColor("#F8FAFC"), 10, Color.parseColor("#E2E8F0")));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = Ui.dp(this, 8);
-            row.setLayoutParams(lp);
+            LinearLayout row = Ui.inner(this, false);
             row.addView(Ui.text(this, (i + 1) + ". " + q.label, 15, Ui.TEXT, true));
             row.addView(Ui.muted(this, q.question));
             row.setOnClickListener(v -> new AlertDialog.Builder(this)
@@ -104,13 +98,14 @@ public class MessagesActivity extends Activity {
             groups = new Switch(this);
             groups.setText("الرد أيضاً في مجموعات الواتساب");
             groups.setTextColor(Ui.TEXT);
+            groups.setPadding(0, Ui.dp(this, 8), 0, 0);
             groups.setTextSize(15);
             groups.setChecked(Prefs.replyGroups(this));
         }
         detach(groups); c4.addView(groups);
         root.addView(c4);
 
-        root.addView(Ui.primary(this, "💾 حفظ", v -> save()));
+        root.addView(Ui.button(this, "💾  حفظ", Ui.Style.GOLD, v -> save()));
         root.addView(Ui.outline(this, "↺ استرجاع الرسائل الافتراضية", v -> new AlertDialog.Builder(this)
                 .setMessage("استرجاع النصوص الافتراضية؟ (الأسئلة الإضافية تبقى كما هي)")
                 .setPositiveButton("نعم", (d, w) -> {

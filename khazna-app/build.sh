@@ -15,13 +15,14 @@ OUT="$HERE/build"
 
 rm -rf "$OUT" && mkdir -p "$OUT/res" "$OUT/classes" "$OUT/dex"
 
+cp -r "$HERE/res/." "$OUT/res/"
 python3 "$HERE/make_icon.py" "$OUT/res"
 "$BT/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest "$HERE/AndroidManifest.xml" \
-    "$OUT/res.zip" --min-sdk-version 21 --target-sdk-version 34
+    "$OUT/res.zip" --min-sdk-version 21 --target-sdk-version 34 --java "$OUT/gen"
 
 javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 -bootclasspath "$JAR:$BT/core-lambda-stubs.jar" \
-    -d "$OUT/classes" $(find "$HERE/src" -name '*.java')
+    -d "$OUT/classes" $(find "$HERE/src" "$OUT/gen" -name '*.java')
 "$BT/d8" --release --min-api 21 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 
 cp "$OUT/base.apk" "$OUT/unsigned.apk"

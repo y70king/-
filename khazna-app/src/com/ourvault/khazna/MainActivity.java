@@ -1,19 +1,21 @@
 package com.ourvault.khazna;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
-import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -22,33 +24,28 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.net.InetAddress;
-import java.text.SimpleDateFormat;
-import java.util.ArrayDeque;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements Hub.Listener {
     private static final int PICK_VAULT_DIR = 1, PICK_SEND_DIR = 2;
 
     private SharedPreferences prefs;
     private LinearLayout root;
+    private String screen = "";
 
     // vault
-    private VaultServer server;
-    private WifiManager.WifiLock wifiLock;
-    private WifiManager.MulticastLock mcLock;
     private TextView vaultStatus, vaultLog;
     private Button vaultToggle;
-    private final ArrayDeque<String> logLines = new ArrayDeque<>();
 
     // sender
-    private Sender sender;
     private EditText codeInput, ipInput;
     private TextView sendFolderText, sendStatus, sendResult;
     private ProgressBar sendProgress;
     private Button sendButton, cancelButton, findButton;
     private Uri sendTree;
+
+    // shared
+    private Button batteryButton;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -62,6 +59,9 @@ public class MainActivity extends Activity {
         root.setPadding(p, p, p, p);
         sv.addView(root);
         setContentView(sv);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 5);
+        }
         String role = prefs.getString("role", "");
         if ("vault".equals(role)) showVault();
         else if ("sender".equals(role)) showSender();
@@ -69,34 +69,93 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onDestroy() {
-        stopVault();
-        if (sender != null) sender.cancel();
-        super.onDestroy();
+    protected void onResume() {
+        super.onResume();
+        Hub.addListener(this);
+        changed();
+    }
+
+    @Override
+    protected void onPause() {
+        Hub.removeListener(this);
+        super.onPause();
+    }
+
+    /** Redraws live state from the background service. */
+    @Override
+    public void changed() {
+        if ("vault".equals(screen)) {
+            vaultToggle.setText(Hub.vaultOn ? "⏹  إيقاف الاستلام" : "▶  تشغيل الاستلام");
+            if (Hub.vaultOn) {
+                List<String> ips = Net.localIps();
+                vaultStatus.setText("🟢 شغّال — يبقى يستلم حتى لو طلعت من التطبيق"
+                        + (ips.isEmpty() ? "\n⚠️ مو متصل بالواي فاي" : "\nعنوان هذا التلفون: " + android.text.TextUtils.join("  ،  ", ips))
+                        + (Hub.vaultActivity.isEmpty() ? "" : "\n" + Hub.vaultActivity));
+            } else {
+                vaultStatus.setText("متوقف");
+            }
+            vaultLog.setText(Hub.logText());
+        } else if ("sender".equals(screen)) {
+            boolean on = Hub.sending;
+            sendButton.setEnabled(!on);
+            findButton.setEnabled(!on);
+            cancelButton.setVisibility(on ? View.VISIBLE : View.GONE);
+            sendProgress.setVisibility(on ? View.VISIBLE : View.GONE);
+            sendProgress.setProgress(Hub.sendPermille);
+            String speed = Hub.sendSpeed.isEmpty() ? "" : "   ⚡ " + Hub.sendSpeed;
+            sendStatus.setText(on ? (Hub.sendPermille / 10) + "%" + speed + "\n" + Hub.sendStatus
+                    + "\n(تكدر تطلع من التطبيق، يبقى يرسل)" : "");
+            sendResult.setText(Hub.sendResult);
+            String ip = prefs.getString("vaultIp", "");
+            if (!on && !ip.isEmpty() && ipInput.getText().toString().trim().isEmpty()) ipInput.setText(ip);
+        }
+        if (batteryButton != null) batteryButton.setVisibility(batteryRestricted() ? View.VISIBLE : View.GONE);
     }
 
     // ---------------------------------------------------------------- home
 
     private void showHome() {
-        stopVault();
+        screen = "home";
         root.removeAllViews();
         setTitle("الخزنة");
         title("أهلاً 👋");
         text("التطبيق ينقل المجلد اللي تختاره من تلفونك للتلفون الثاني، عالواي فاي مال البيت فقط، وبتشفير. ما ينقل شي إلا إذا إنت ضغطت إرسال.\n\nشنو هذا التلفون؟");
-        button("📦  هذا التلفون القديم (الخزنة — يستلم ويحفظ)", v -> { prefs.edit().putString("role", "vault").apply(); showVault(); });
-        button("📱  هذا تلفوني (يرسل للخزنة)", v -> { prefs.edit().putString("role", "sender").apply(); showSender(); });
+        button("📦  هذا التلفون القديم (الخزنة — يستلم ويحفظ)", v -> { prefs.edit().putString("role", "vault").apply(); showVault(); changed(); });
+        button("📱  هذا تلفوني (يرسل للخزنة)", v -> { prefs.edit().putString("role", "sender").apply(); showSender(); changed(); });
     }
 
     private void changeRole() {
         new AlertDialog.Builder(this)
                 .setMessage("تريد تغيّر نوع هذا التلفون؟")
-                .setPositiveButton("إي", (d, w) -> { prefs.edit().remove("role").apply(); showHome(); })
+                .setPositiveButton("إي", (d, w) -> {
+                    TransferService.command(this, TransferService.VAULT_OFF, null);
+                    prefs.edit().remove("role").apply();
+                    showHome();
+                })
                 .setNegativeButton("لا", null).show();
+    }
+
+    private boolean batteryRestricted() {
+        if (Build.VERSION.SDK_INT < 23) return false;
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void addBatteryButton() {
+        batteryButton = button("🔋 اسمح للتطبيق يشتغل بالخلفية (مهم)", v -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Exception e) {
+                try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) {}
+            }
+        });
     }
 
     // ---------------------------------------------------------------- vault
 
     private void showVault() {
+        screen = "vault";
         root.removeAllViews();
         setTitle("📦 الخزنة");
         String code = prefs.getString("code", null);
@@ -120,9 +179,12 @@ public class MainActivity extends Activity {
         button("🔄 رمز جديد (التلفونات القديمة تنفصل)", v -> new AlertDialog.Builder(this)
                 .setMessage("راح تحتاج تكتب الرمز الجديد بتلفونك. متأكد؟")
                 .setPositiveButton("إي", (d, w) -> {
-                    stopVault();
+                    boolean wasOn = Hub.vaultOn;
+                    TransferService.command(this, TransferService.VAULT_OFF, null);
                     prefs.edit().putString("code", Proto.newCode()).apply();
                     showVault();
+                    if (wasOn) TransferService.command(this, TransferService.VAULT_ON, null);
+                    changed();
                 })
                 .setNegativeButton("لا", null).show());
 
@@ -132,9 +194,18 @@ public class MainActivity extends Activity {
         button("📁 اختار مكان الحفظ", v -> pickFolder(PICK_VAULT_DIR));
 
         space();
-        vaultToggle = button("▶  تشغيل الاستلام", v -> { if (server == null) startVault(); else stopVault(); });
+        vaultToggle = button("▶  تشغيل الاستلام", v -> {
+            if (Hub.vaultOn) {
+                TransferService.command(this, TransferService.VAULT_OFF, null);
+            } else if (prefs.getString("vaultDir", null) == null) {
+                toastDialog("اختار مكان الحفظ أول.");
+            } else {
+                TransferService.command(this, TransferService.VAULT_ON, null);
+            }
+        });
         vaultStatus = text("متوقف");
-        small("خلّي التطبيق مفتوح والتلفون عالشاحن وقت النقل.");
+        addBatteryButton();
+        small("خلّي التلفون عالشاحن وقريب من الراوتر. إذا انطفى التلفون ورجع اشتغل، الاستلام يرجع يشتغل بروحه.");
 
         space();
         label("السجل:");
@@ -142,72 +213,17 @@ public class MainActivity extends Activity {
         vaultLog.setTextSize(13);
         vaultLog.setTextIsSelectable(true);
         root.addView(vaultLog, matchWrap());
-        renderLog();
 
         space();
         link("تغيير نوع هذا التلفون", v -> changeRole());
 
-        if (dir != null) startVault();
-    }
-
-    private void startVault() {
-        String dir = prefs.getString("vaultDir", null);
-        if (dir == null) { toastDialog("اختار مكان الحفظ أول."); return; }
-        String code = Proto.normalize(prefs.getString("code", ""));
-        Uri tree = Uri.parse(dir);
-        VaultServer s = new VaultServer(getContentResolver(), tree, Proto.keyFromCode(code), this::addLog);
-        try {
-            s.start();
-        } catch (Exception e) {
-            toastDialog("ما كدر يشغّل الاستلام: " + e.getMessage());
-            return;
-        }
-        server = s;
-        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wm != null) {
-            wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "khazna");
-            wifiLock.acquire();
-            mcLock = wm.createMulticastLock("khazna");
-            mcLock.acquire();
-        }
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (vaultToggle != null) vaultToggle.setText("⏹  إيقاف الاستلام");
-        List<String> ips = Net.localIps();
-        if (vaultStatus != null) vaultStatus.setText("🟢 شغّال وينتظر" + (ips.isEmpty()
-                ? " — ⚠️ مو متصل بالواي فاي"
-                : "\nعنوان هذا التلفون: " + android.text.TextUtils.join("  ،  ", ips)));
-        addLog("▶ بدأ الاستلام");
-    }
-
-    private void stopVault() {
-        if (server == null) return;
-        server.stop();
-        server = null;
-        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
-        if (mcLock != null && mcLock.isHeld()) mcLock.release();
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (vaultToggle != null) vaultToggle.setText("▶  تشغيل الاستلام");
-        if (vaultStatus != null) vaultStatus.setText("متوقف");
-        addLog("⏹ توقف الاستلام");
-    }
-
-    private void addLog(String line) {
-        String t = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
-        runOnUiThread(() -> {
-            logLines.addFirst(t + "  " + line);
-            while (logLines.size() > 200) logLines.removeLast();
-            renderLog();
-        });
-    }
-
-    private void renderLog() {
-        if (vaultLog == null) return;
-        vaultLog.setText(logLines.isEmpty() ? "—" : android.text.TextUtils.join("\n", logLines));
+        if (dir != null && !Hub.vaultOn && prefs.getBoolean("vaultOn", true)) TransferService.command(this, TransferService.VAULT_ON, null);
     }
 
     // ---------------------------------------------------------------- sender
 
     private void showSender() {
+        screen = "sender";
         root.removeAllViews();
         setTitle("📱 إرسال للخزنة");
 
@@ -220,7 +236,7 @@ public class MainActivity extends Activity {
         codeInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         root.addView(codeInput, matchWrap());
         link("👁 إظهار/إخفاء الرمز", v -> {
-            boolean hidden = (codeInput.getInputType() & InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0;
+            boolean hidden = (codeInput.getInputType() & InputType.TYPE_TEXT_VARIATION_PASSWORD) == InputType.TYPE_TEXT_VARIATION_PASSWORD;
             codeInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                     | (hidden ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD));
             codeInput.setTypeface(Typeface.MONOSPACE);
@@ -249,122 +265,62 @@ public class MainActivity extends Activity {
         sendProgress.setVisibility(View.GONE);
         root.addView(sendProgress, matchWrap());
         sendStatus = text("");
-        cancelButton = button("✖  إلغاء", v -> { if (sender != null) sender.cancel(); });
+        cancelButton = button("✖  إلغاء", v -> TransferService.command(this, TransferService.CANCEL, null));
         cancelButton.setVisibility(View.GONE);
         sendResult = text("");
+        addBatteryButton();
 
         space();
         link("تغيير نوع هذا التلفون", v -> changeRole());
     }
 
-    private byte[] senderKey() {
-        String c = Proto.normalize(codeInput.getText().toString());
-        if (c == null) {
+    private String senderCode() {
+        String raw = codeInput.getText().toString().trim();
+        if (Proto.normalize(raw) == null) {
             toastDialog("رمز الربط ناقص أو غلط. انسخه مثل ما هو من شاشة الخزنة (20 حرف ورقم).");
             return null;
         }
-        prefs.edit().putString("senderCode", codeInput.getText().toString().trim()).apply();
-        return Proto.keyFromCode(c);
+        prefs.edit().putString("senderCode", raw).apply();
+        return raw;
     }
 
     private void findVault() {
-        byte[] key = senderKey();
-        if (key == null) return;
+        String code = senderCode();
+        if (code == null) return;
+        byte[] key = Proto.keyFromCode(Proto.normalize(code));
         findButton.setEnabled(false);
-        sendStatus.setText("يدوّر على الخزنة بالشبكة…");
+        sendResult.setText("يدوّر على الخزنة بالشبكة…");
         new Thread(() -> {
             InetAddress a = Net.discover(key, 4000);
             runOnUiThread(() -> {
-                findButton.setEnabled(true);
+                findButton.setEnabled(!Hub.sending);
                 if (a != null) {
                     ipInput.setText(a.getHostAddress());
                     prefs.edit().putString("vaultIp", a.getHostAddress()).apply();
-                    sendStatus.setText("✅ لكيت الخزنة");
+                    sendResult.setText("✅ لكيت الخزنة");
                 } else {
-                    sendStatus.setText("ما لكيتها. تأكد إن الخزنة شغّالة وعلى نفس الواي فاي، أو اكتب عنوانها بإيدك (مكتوب بشاشة الخزنة).");
+                    sendResult.setText("ما لكيتها. تأكد إن الخزنة شغّالة وعلى نفس الواي فاي، أو اكتب عنوانها بإيدك (مكتوب بشاشة الخزنة).");
                 }
             });
         }).start();
     }
 
     private void startSend() {
-        byte[] key = senderKey();
-        if (key == null) return;
+        String code = senderCode();
+        if (code == null) return;
         if (sendTree == null) { toastDialog("اختار المجلد أول."); return; }
-        String ipText = ipInput.getText().toString().trim();
-        prefs.edit().putString("vaultIp", ipText).apply();
-
-        sender = new Sender();
-        final Sender me = sender;
-        final Uri tree = sendTree;
-        setSending(true);
-        sendResult.setText("");
-        new Thread(() -> {
-            String msg;
-            try {
-                InetAddress addr = null;
-                if (!ipText.isEmpty()) {
-                    try { addr = InetAddress.getByName(ipText); } catch (Exception ignored) {}
-                }
-                if (addr == null) {
-                    post("يدوّر على الخزنة…");
-                    addr = Net.discover(key, 4000);
-                    if (addr == null) throw new Sender.UserError("ما لكيت الخزنة. تأكد إنها شغّالة وعلى نفس الواي فاي.");
-                    final String found = addr.getHostAddress();
-                    runOnUiThread(() -> ipInput.setText(found));
-                    prefs.edit().putString("vaultIp", found).apply();
-                }
-                Sender.Result r = me.run(getContentResolver(), tree, addr, key, new SendUi());
-                StringBuilder sb = new StringBuilder();
-                if (r.failed.isEmpty()) {
-                    sb.append("✅ تم! كل الملفات (").append(r.total).append(") صارت بالخزنة وتم التحقق منها.\n");
-                    sb.append("وصل جديد: ").append(r.sent).append("   موجود من قبل: ").append(r.skipped).append("\n\n");
-                    sb.append("تكدر هسه تمسح هذا المجلد من تلفونك، والنسخة تبقى بالخزنة.");
-                } else {
-                    sb.append("⚠️ وصل ").append(r.sent + r.skipped).append(" من ").append(r.total)
-                            .append(". هذني ما وصلن — لا تمسحهن، وأعد الإرسال:\n");
-                    for (int i = 0; i < r.failed.size() && i < 30; i++) sb.append("• ").append(r.failed.get(i)).append('\n');
-                }
-                msg = sb.toString();
-            } catch (Sender.UserError e) {
-                msg = "❌ " + e.getMessage();
-            } catch (Exception e) {
-                msg = "❌ صار خطأ: " + e.getMessage();
-            }
-            final String m = msg;
-            runOnUiThread(() -> {
-                setSending(false);
-                sendStatus.setText("");
-                sendResult.setText(m);
-            });
-        }).start();
-    }
-
-    private final class SendUi implements Sender.UI {
-        private long lastUi;
-        @Override public void status(String s) { post(s); }
-        @Override public void progress(long done, long total) {
-            long now = System.currentTimeMillis();
-            if (now - lastUi < 150 && done < total) return;
-            lastUi = now;
-            int v = (int) (done * 1000 / total);
-            runOnUiThread(() -> sendProgress.setProgress(v));
-        }
-    }
-
-    private void post(String s) { runOnUiThread(() -> sendStatus.setText(s)); }
-
-    private void setSending(boolean on) {
-        sendButton.setEnabled(!on);
-        findButton.setEnabled(!on);
-        cancelButton.setVisibility(on ? View.VISIBLE : View.GONE);
-        sendProgress.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (on) {
-            sendProgress.setProgress(0);
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
+        String ip = ipInput.getText().toString().trim();
+        prefs.edit().putString("vaultIp", ip).apply();
+        Intent x = new Intent();
+        x.putExtra(TransferService.X_TREE, sendTree.toString());
+        x.putExtra(TransferService.X_IP, ip);
+        x.putExtra(TransferService.X_CODE, code);
+        Hub.sending = true;
+        Hub.sendResult = "";
+        Hub.sendPermille = 0;
+        Hub.sendStatus = "يبدأ…";
+        changed();
+        TransferService.command(this, TransferService.SEND, x);
     }
 
     // ---------------------------------------------------------------- folders
@@ -388,14 +344,18 @@ public class MainActivity extends Activity {
         int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | (req == PICK_VAULT_DIR ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
         try { getContentResolver().takePersistableUriPermission(tree, flags); } catch (Exception ignored) {}
         if (req == PICK_VAULT_DIR) {
-            stopVault();
+            boolean wasOn = Hub.vaultOn;
+            if (wasOn) TransferService.command(this, TransferService.VAULT_OFF, null);
             prefs.edit().putString("vaultDir", tree.toString()).apply();
             showVault();
+            if (wasOn) TransferService.command(this, TransferService.VAULT_ON, null);
+            changed();
         } else {
             sendTree = tree;
             prefs.edit().putString("sendDir", tree.toString()).apply();
             sendFolderText.setText("المجلد: " + folderLabel(tree));
-            sendResult.setText("");
+            Hub.sendResult = "";
+            changed();
         }
     }
 

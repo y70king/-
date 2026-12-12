@@ -111,6 +111,12 @@ final class Saf {
 
         void forget(String dirId) { lists.remove(dirId); }
 
+        /** Finds a sub-folder without creating it; null if missing. */
+        String findDir(String parentId, String name) {
+            Entry e = list(parentId).get(name);
+            return e != null && e.isDir() ? e.id : null;
+        }
+
         /** Finds or creates a sub-folder and returns its id. */
         String dir(String parentId, String name) throws IOException {
             Entry e = list(parentId).get(name);

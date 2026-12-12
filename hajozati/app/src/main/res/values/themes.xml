@@ -1,25 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorPrimary">#0F2C33</item>
-        <item name="android:colorPrimaryDark">#0F2C33</item>
-        <item name="android:colorAccent">#5FC9B0</item>
-        <item name="android:colorControlActivated">#5FC9B0</item>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#0E9F9A</item>
+        <item name="android:colorPrimaryDark">#F6FAFC</item>
+        <item name="android:colorAccent">#0E9F9A</item>
+        <item name="android:colorControlActivated">#0E9F9A</item>
         <item name="android:windowBackground">@drawable/bg_app</item>
-        <item name="android:statusBarColor">#0F2C33</item>
-        <item name="android:navigationBarColor">#09181F</item>
-        <item name="android:textColorPrimary">#EAF4F1</item>
-        <item name="android:textColorSecondary">#93B3AE</item>
-        <item name="android:textColorHint">#6F8E8A</item>
+        <item name="android:statusBarColor">#F6FAFC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#E7F1F5</item>
+        <item name="android:textColorPrimary">#1C3A46</item>
+        <item name="android:textColorSecondary">#6A8690</item>
+        <item name="android:textColorHint">#9AB1B8</item>
         <item name="android:alertDialogTheme">@style/Dlg</item>
         <item name="android:datePickerDialogTheme">@style/Dlg</item>
     </style>
 
-    <style name="Dlg" parent="android:Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#5FC9B0</item>
-        <item name="android:colorBackground">#17363D</item>
-        <item name="android:textColorPrimary">#EAF4F1</item>
-        <item name="android:textColorSecondary">#93B3AE</item>
-        <item name="android:textColorHint">#6F8E8A</item>
+    <style name="Dlg" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#0E9F9A</item>
+        <item name="android:colorPrimary">#0E9F9A</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#1C3A46</item>
+        <item name="android:textColorSecondary">#6A8690</item>
+        <item name="android:textColorHint">#9AB1B8</item>
     </style>
 </resources>

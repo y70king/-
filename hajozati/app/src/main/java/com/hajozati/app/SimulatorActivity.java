@@ -32,7 +32,7 @@ public class SimulatorActivity extends Activity {
         LinearLayout bar = Ui.hbox(this);
         int p = Ui.dp(this, 10);
         bar.setPadding(p, p, p, p);
-        bar.setBackground(Ui.grad(this, 0xFF143238, 0xFF0C2127, 0, 0x22FFFFFF));
+        bar.setBackground(Ui.grad(this, 0xFFFFFFFF, 0xFFF1F7F9, 0, 0x1F12434F));
         EditText input = Ui.input(this, "اكتب رسالة…", "", false);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         ilp.gravity = Gravity.CENTER_VERTICAL;
@@ -53,7 +53,7 @@ public class SimulatorActivity extends Activity {
 
         LinearLayout bottom = Ui.vbox(this);
         bottom.setPadding(p, 0, p, p);
-        bottom.setBackgroundColor(0xFF0C2127);
+        bottom.setBackgroundColor(0xFFF1F7F9);
         bottom.addView(Ui.outline(this, "🔄  محاكاة يوم جديد", v -> {
             BotEngine.resetConversation(this, KEY);
             bubble("— يوم جديد: ستُرسل رسالة الترحيب مرة أخرى —", false, true);
@@ -70,8 +70,8 @@ public class SimulatorActivity extends Activity {
         } else {
             LinearLayout box = Ui.vbox(this);
             box.setBackground(mine
-                    ? Ui.slab(this, 0xFF2C7A6B, 0xFF1F5E53, 16, 3, 0x33FFFFFF)
-                    : Ui.slab(this, 0xFF24505A, 0xFF1A3F47, 16, 3, 0x22FFFFFF));
+                    ? Ui.slab(this, 0xFFE3F7F1, 0xFFCFEFE6, 16, 3, 0x2612434F)
+                    : Ui.slab(this, 0xFFFFFFFF, 0xFFF2F8FA, 16, 3, 0x1F12434F));
             int p = Ui.dp(this, 12);
             box.setPadding(p, p - 2, p, p + Ui.dp(this, 3));
             TextView t = Ui.text(this, s, 15, Ui.TEXT, false);

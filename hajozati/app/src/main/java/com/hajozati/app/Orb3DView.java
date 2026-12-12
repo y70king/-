@@ -63,7 +63,7 @@ public class Orb3DView extends View {
         // Soft floor shadow that narrows as the coin turns edge-on.
         float sw = r * (0.45f + 0.55f * Math.abs(cos));
         float sy = cy + r + h * 0.08f;
-        paint.setShader(new RadialGradient(cx, sy, Math.max(1f, sw), 0x70000000, 0x00000000, Shader.TileMode.CLAMP));
+        paint.setShader(new RadialGradient(cx, sy, Math.max(1f, sw), 0x3812434F, 0x0012434F, Shader.TileMode.CLAMP));
         c.save();
         c.scale(1f, 0.22f, cx, sy);
         c.drawCircle(cx, sy, sw, paint);
@@ -82,7 +82,7 @@ public class Orb3DView extends View {
         float light = 0.55f + 0.45f * Math.abs((float) Math.sin(rad));
         for (float z = thick / 2; z > -thick / 2; z -= step) {
             float t = (thick / 2 - z) / thick; // 0 back .. 1 front
-            int col = blend(Ui.GOLD_DARK, Ui.GOLD, t * 0.8f);
+            int col = blend(0xFF8FA9B3, 0xFFE6EEF2, t * 0.85f);
             paint.setColor(shade(col, light));
             begin(c, faceAngle, tiltX, z, cx, cy);
             c.drawCircle(cx, cy, r, paint);
@@ -91,12 +91,12 @@ public class Orb3DView extends View {
 
         begin(c, faceAngle, tiltX, -thick / 2, cx, cy);
         paint.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.6f,
-                new int[]{0xFFB8F2E3, 0xFF4FB59D, 0xFF17504A}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+                new int[]{0xFFC4F3EF, 0xFF22B3AD, 0xFF0A6F6B}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, r, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(r * 0.06f);
-        paint.setColor(Ui.GOLD);
+        paint.setColor(0xFFFFFFFF);
         c.drawCircle(cx, cy, r * 0.9f, paint);
         paint.setStrokeWidth(r * 0.02f);
         paint.setColor(0x88FFFFFF);
@@ -108,7 +108,7 @@ public class Orb3DView extends View {
             c.drawText(icon, cx, cy + r * 0.33f, textPaint);
         } else {
             textPaint.setTextSize(r * 1.05f);
-            textPaint.setColor(0xFFF3E2BC);
+            textPaint.setColor(0xFFFFFFFF);
             textPaint.setShadowLayer(r * 0.05f, 0, r * 0.03f, 0x66000000);
             c.drawText("✚", cx, cy + r * 0.36f, textPaint);
             textPaint.clearShadowLayer();

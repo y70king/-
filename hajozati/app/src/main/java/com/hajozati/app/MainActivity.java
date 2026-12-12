@@ -97,8 +97,8 @@ public class MainActivity extends Activity {
         // ---- stats ----
         List<View> stats = new ArrayList<>();
         stats.add(Ui.chip(this, String.valueOf(queue.size() - done), "بالانتظار", Ui.PRIMARY_LIGHT));
-        stats.add(Ui.chip(this, String.valueOf(done), "تم", Ui.GOLD));
-        stats.add(Ui.chip(this, String.valueOf(queue.size()), "المجموع", Ui.TEXT));
+        stats.add(Ui.chip(this, String.valueOf(done), "تم", Ui.OK));
+        stats.add(Ui.chip(this, String.valueOf(queue.size()), "المجموع", Ui.GOLD));
         LinearLayout statRow = Ui.grid(this, stats, 3);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
 
     private View hero() {
         LinearLayout h = Ui.hbox(this);
-        h.setBackground(Ui.slab(this, 0xFF1E5A5A, 0xFF0F3038, 24, 7, 0x66D9BC86));
+        h.setBackground(Ui.slab(this, 0xFF2CBFB8, 0xFF0B7F7B, 24, 7, 0x55FFFFFF));
         int p = Ui.dp(this, 16);
         h.setPadding(p, p, p, p + Ui.dp(this, 7));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
@@ -129,14 +129,14 @@ public class MainActivity extends Activity {
         h.setLayoutParams(lp);
 
         LinearLayout texts = Ui.vbox(this);
-        TextView brand = Ui.text(this, "حجوزاتي", 13, Ui.GOLD, true);
+        TextView brand = Ui.text(this, "حجوزاتي", 13, 0xFFD8F7F4, true);
         brand.setLetterSpacing(0.05f);
         texts.addView(brand);
-        TextView name = Ui.text(this, Prefs.doctor(this), 23, Ui.TEXT, true);
-        name.setShadowLayer(Ui.dp(this, 6), 0, Ui.dp(this, 2), 0x88000000);
+        TextView name = Ui.text(this, Prefs.doctor(this), 23, 0xFFFFFFFF, true);
+        name.setShadowLayer(Ui.dp(this, 4), 0, Ui.dp(this, 1), 0x40073B39);
         texts.addView(name);
-        texts.addView(Ui.text(this, Prefs.specialty(this), 15, Ui.PRIMARY_LIGHT, false));
-        texts.addView(Ui.text(this, "مرتبط مع: " + Prefs.appsLabel(this), 12, Ui.MUTED, false));
+        texts.addView(Ui.text(this, Prefs.specialty(this), 15, 0xFFEFFFFD, false));
+        texts.addView(Ui.text(this, "مرتبط مع: " + Prefs.appsLabel(this), 12, 0xFFC4EEEA, false));
         h.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         Orb3DView orb = new Orb3DView(this);

@@ -45,13 +45,13 @@ public class SetupActivity extends Activity {
 
     private void renderSpecialty(LinearLayout root) {
         LinearLayout hero = Ui.hbox(this);
-        hero.setBackground(Ui.slab(this, 0xFF1E5A5A, 0xFF0F3038, 24, 7, 0x66D9BC86));
+        hero.setBackground(Ui.slab(this, 0xFF2CBFB8, 0xFF0B7F7B, 24, 7, 0x55FFFFFF));
         int hp = Ui.dp(this, 16);
         hero.setPadding(hp, hp, hp, hp + Ui.dp(this, 7));
         LinearLayout ht = Ui.vbox(this);
-        ht.addView(Ui.text(this, "أهلاً بك في", 14, Ui.MUTED, false));
-        ht.addView(Ui.text(this, "حجوزاتي", 28, Ui.GOLD, true));
-        ht.addView(Ui.text(this, "اختر نوع الطبيب / الاختصاص", 14, Ui.PRIMARY_LIGHT, false));
+        ht.addView(Ui.text(this, "أهلاً بك في", 14, 0xFFD8F7F4, false));
+        ht.addView(Ui.text(this, "حجوزاتي", 28, 0xFFFFFFFF, true));
+        ht.addView(Ui.text(this, "اختر نوع الطبيب / الاختصاص", 14, 0xFFEFFFFD, false));
         hero.addView(ht, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Orb3DView orb = new Orb3DView(this);
         orb.setIcon(chosenSpecialty >= 0 ? Prefs.SPECIALTY_ICONS[chosenSpecialty] : "⚕️");

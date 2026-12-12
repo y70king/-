@@ -24,22 +24,26 @@ import java.util.List;
 
 /** The app's 3D design system: raised slabs, push-down keys, touch tilt and entrance motion. */
 public final class Ui {
-    // Calm deep-teal palette with soft mint and a touch of gold.
-    public static final int BG_TOP = 0xFF0F2C33;
-    public static final int BG = 0xFF0C222A;
-    public static final int BG_BOTTOM = 0xFF09181F;
-    public static final int SURFACE = 0xFF15323A;
-    public static final int SURFACE_HI = 0xFF1F454D;
-    public static final int STROKE = 0x24FFFFFF;
-    public static final int TEXT = 0xFFEAF4F1;
-    public static final int MUTED = 0xFF93B3AE;
-    public static final int PRIMARY = 0xFF5FC9B0;
-    public static final int PRIMARY_DARK = 0xFF2A7F6E;
-    public static final int PRIMARY_LIGHT = 0xFF9BE8D5;
-    public static final int GOLD = 0xFFD9BC86;
-    public static final int GOLD_DARK = 0xFF8E7444;
-    public static final int DANGER = 0xFFE58B8B;
-    public static final int OK = 0xFF86D9A8;
+    // Light, eye-friendly medical palette: white surfaces, clinical teal, medical blue accent.
+    public static final int BG_TOP = 0xFFF6FAFC;
+    public static final int BG = 0xFFF1F7F9;
+    public static final int BG_BOTTOM = 0xFFE7F1F5;
+    public static final int SURFACE = 0xFFF4F9FB;
+    public static final int SURFACE_HI = 0xFFFFFFFF;
+    public static final int STROKE = 0x1F12434F;
+    public static final int TEXT = 0xFF1C3A46;
+    public static final int MUTED = 0xFF6A8690;
+    public static final int PRIMARY = 0xFF0E9F9A;
+    public static final int PRIMARY_DARK = 0xFF0A7A76;
+    public static final int PRIMARY_LIGHT = 0xFF0A7A76;
+    /** Accent (medical blue). */
+    public static final int GOLD = 0xFF2F80D1;
+    public static final int GOLD_DARK = 0xFF1D5E9E;
+    public static final int DANGER = 0xFFD5504B;
+    public static final int OK = 0xFF22A06B;
+    /** Soft shadow tint (blue-grey instead of black on a light background). */
+    private static final int SHADOW_1 = 0x1412434F;
+    private static final int SHADOW_2 = 0x2612434F;
 
     public enum Style { PRIMARY, SECONDARY, DANGER, GOLD }
 
@@ -78,10 +82,10 @@ public final class Ui {
         int d = dp(c, depthDp);
         int one = dp(c, 1);
         LayerDrawable ld = new LayerDrawable(new Drawable[]{
-                round(c, 0x22000000, r + 2, 0),
-                round(c, 0x55000000, r, 0),
+                round(c, SHADOW_1, r + 2, 0),
+                round(c, SHADOW_2, r, 0),
                 grad(c, top, bottom, r, stroke),
-                gloss(c, r, 0x1CFFFFFF)});
+                gloss(c, r, 0x66FFFFFF)});
         ld.setLayerInset(0, 0, d + one * 2, 0, 0);
         ld.setLayerInset(1, one * 2, d, one * 2, 0);
         ld.setLayerInset(2, 0, 0, 0, d);
@@ -103,10 +107,10 @@ public final class Ui {
         int sx = dp(c, 3);
         int push = pressed ? d * 3 / 4 : 0;
         LayerDrawable ld = new LayerDrawable(new Drawable[]{
-                round(c, 0x55000000, r, 0),
+                round(c, SHADOW_2, r, 0),
                 round(c, side, r, 0),
-                grad(c, top, bottom, r, 0x30FFFFFF),
-                gloss(c, r, pressed ? 0x14FFFFFF : 0x33FFFFFF)});
+                grad(c, top, bottom, r, 0x40FFFFFF),
+                gloss(c, r, pressed ? 0x18FFFFFF : 0x40FFFFFF)});
         ld.setLayerInset(0, dp(c, 1), d, dp(c, 1), 0);
         ld.setLayerInset(1, 0, d, 0, sx);
         ld.setLayerInset(2, 0, push, 0, sx + d - push);
@@ -188,8 +192,8 @@ public final class Ui {
         LinearLayout l = vbox(c);
         int depth = 4;
         l.setBackground(highlighted
-                ? slab(c, 0xFF2B6A66, 0xFF1D4D4C, 16, depth, GOLD)
-                : slab(c, 0xFF1A3C44, 0xFF132F36, 16, depth, STROKE));
+                ? slab(c, 0xFFE6F8F6, 0xFFCDEEEA, 16, depth, PRIMARY)
+                : slab(c, 0xFFFFFFFF, 0xFFF0F7F9, 16, depth, STROKE));
         int p = dp(c, 12);
         l.setPadding(p, p, p, p + dp(c, depth));
         l.setLayoutParams(fullWidth(c, 10));
@@ -213,7 +217,6 @@ public final class Ui {
     public static TextView title(Context c, String s) {
         TextView t = text(c, s, 18, TEXT, true);
         t.setPadding(0, 0, 0, dp(c, 8));
-        t.setShadowLayer(dp(c, 3), 0, dp(c, 1), 0x66000000);
         return t;
     }
 
@@ -223,10 +226,10 @@ public final class Ui {
 
     private static int[] colors(Style s) {
         switch (s) {
-            case PRIMARY: return new int[]{0xFF86DEC8, 0xFF4BB098, 0xFF22665A, 0xFF062520};
-            case DANGER: return new int[]{0xFF4E2D32, 0xFF3B2226, 0xFF1C0E10, DANGER};
-            case GOLD: return new int[]{0xFFEAD5A8, 0xFFC9A66A, 0xFF76603A, 0xFF2A1F0A};
-            default: return new int[]{0xFF2A5760, 0xFF1C4048, 0xFF0A2126, PRIMARY_LIGHT};
+            case PRIMARY: return new int[]{0xFF34C3BD, 0xFF0E9F9A, 0xFF0A7470, 0xFFFFFFFF};
+            case DANGER: return new int[]{0xFFFFF6F6, 0xFFFCE7E7, 0xFFE9BDBD, 0xFFC64541};
+            case GOLD: return new int[]{0xFF5DA8EF, 0xFF2F80D1, 0xFF1D5C9B, 0xFFFFFFFF};
+            default: return new int[]{0xFFFFFFFF, 0xFFEDF5F8, 0xFFC7DCE3, PRIMARY_DARK};
         }
     }
 
@@ -267,11 +270,11 @@ public final class Ui {
         e.setText(value);
         e.setTextSize(15);
         e.setTextColor(TEXT);
-        e.setHintTextColor(0xFF6F8E8A);
+        e.setHintTextColor(0xFF9AB1B8);
         e.setTextDirection(View.TEXT_DIRECTION_RTL);
         e.setGravity(Gravity.START | Gravity.TOP);
-        // Inset (sunken) field: darker at the top like an engraved surface.
-        e.setBackground(grad(c, 0xFF081A1F, 0xFF10292F, 12, 0x2EFFFFFF));
+        // Inset (sunken) field: slightly darker at the top like an engraved surface.
+        e.setBackground(grad(c, 0xFFE9F1F4, 0xFFF8FBFC, 12, 0x3312434F));
         int p = dp(c, 12);
         e.setPadding(p, p, p, p);
         if (multiLine) {
@@ -295,18 +298,19 @@ public final class Ui {
 
     /** 3D sphere badge (queue number). */
     public static TextView badge(Context c, String s, boolean done) {
-        TextView t = text(c, s, 17, done ? 0xFF2A1F0A : 0xFF062520, true);
+        TextView t = text(c, s, 17, 0xFFFFFFFF, true);
+        t.setShadowLayer(dp(c, 2), 0, dp(c, 1), 0x40000000);
         t.setGravity(Gravity.CENTER);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         g.setGradientCenter(0.35f, 0.3f);
         g.setGradientRadius(dp(c, 40));
-        g.setColors(done ? new int[]{0xFFF6E7C6, 0xFFD9BC86, 0xFF8E7444}
-                : new int[]{0xFFD4FFF4, 0xFF6FD0B8, 0xFF22665A});
+        g.setColors(done ? new int[]{0xFFC9F2DD, 0xFF3DBB7E, 0xFF17804D}
+                : new int[]{0xFFB9F0EC, 0xFF22B3AD, 0xFF0A6F6B});
         GradientDrawable sh = new GradientDrawable();
         sh.setShape(GradientDrawable.OVAL);
-        sh.setColor(0x66000000);
+        sh.setColor(0x3312434F);
         LayerDrawable ld = new LayerDrawable(new Drawable[]{sh, g});
         ld.setLayerInset(0, dp(c, 2), dp(c, 4), dp(c, 2), 0);
         ld.setLayerInset(1, 0, 0, 0, dp(c, 3));
@@ -321,11 +325,10 @@ public final class Ui {
         LinearLayout l = vbox(c);
         l.setGravity(Gravity.CENTER);
         int depth = 4;
-        l.setBackground(slab(c, 0xFF1C434B, 0xFF12313A, 16, depth, STROKE));
+        l.setBackground(slab(c, 0xFFFFFFFF, 0xFFF0F7F9, 16, depth, STROKE));
         l.setPadding(dp(c, 6), dp(c, 10), dp(c, 6), dp(c, 10 + depth));
         TextView v = text(c, value, 24, color, true);
         v.setGravity(Gravity.CENTER);
-        v.setShadowLayer(dp(c, 6), 0, 0, (color & 0x00FFFFFF) | 0x66000000);
         TextView t = text(c, label, 12, MUTED, false);
         t.setGravity(Gravity.CENTER);
         l.addView(v);

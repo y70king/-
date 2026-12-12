@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Cairo; src: url(fonts/Cairo.ttf); font-weight: 200 1000; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; }
+body {
+  font-family: Cairo, "Noto Color Emoji", sans-serif;
+  background: linear-gradient(180deg, #F6FAFC 0%, #E7F1F5 100%);
+  color: #1C3A46;
+}
+#stage { position: absolute; inset: 0; perspective: 1800px; overflow: hidden; }
+.blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55; }
+.scene { position: absolute; inset: 0; opacity: 0; }
+.center { position: absolute; left: 0; right: 0; text-align: center; }
+.h1 { font-size: 92px; font-weight: 900; color: #0A7A76; letter-spacing: -1px; line-height: 1.15; }
+.h2 { font-size: 64px; font-weight: 800; line-height: 1.35; color: #1C3A46; }
+.h3 { font-size: 40px; font-weight: 600; color: #4E6C76; line-height: 1.5; }
+.accent { color: #0E9F9A; }
+.blue { color: #2F80D1; }
+
+/* 3D medallion */
+.coin { position: absolute; width: 380px; height: 380px; transform-style: preserve-3d; }
+.coin .slice { position: absolute; inset: 0; border-radius: 50%; }
+.coin .face {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #C4F3EF 0%, #22B3AD 45%, #0A6F6B 100%);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 0 0 14px rgba(255,255,255,.9), inset 0 0 0 20px rgba(14,159,154,.5);
+  font-size: 190px; color: white; text-shadow: 0 6px 14px rgba(0,60,58,.35);
+  backface-visibility: hidden;
+}
+.coin .face::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.55), rgba(255,255,255,0) 45%);
+}
+.shadow { position: absolute; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(18,67,79,.28), rgba(18,67,79,0) 70%); }
+
+/* phone */
+.phone {
+  position: absolute; width: 600px; height: 1230px; border-radius: 80px;
+  background: linear-gradient(160deg, #FFFFFF, #DDE9EE);
+  box-shadow: 0 60px 90px rgba(18,67,79,.28), 0 18px 30px rgba(18,67,79,.18),
+              inset 0 0 0 3px rgba(255,255,255,.9), inset 0 0 0 12px #CBDCE2;
+  padding: 22px; transform-style: preserve-3d;
+}
+.screen { position: relative; width: 100%; height: 100%; border-radius: 60px; overflow: hidden; background: #F6FAFC; }
+.screen img { position: absolute; left: 0; top: 0; width: 100%; }
+.notch { position: absolute; top: 34px; left: 50%; width: 150px; height: 34px; margin-left: -75px;
+  background: #1C3A46; border-radius: 20px; z-index: 5; }
+
+/* chat */
+.chathead { position: absolute; top: 0; left: 0; right: 0; height: 170px; padding: 80px 34px 0;
+  background: linear-gradient(180deg, #2CBFB8, #0B7F7B); color: #fff; display: flex; align-items: center; gap: 18px; }
+.avatar { width: 64px; height: 64px; border-radius: 50%; background: #E6F8F6; color: #0A7A76;
+  display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; }
+.chatbody { position: absolute; top: 170px; left: 0; right: 0; bottom: 0; padding: 26px 22px;
+  background: #EEF5F7; display: flex; flex-direction: column; gap: 18px; }
+.bubble { max-width: 82%; padding: 18px 22px 20px; border-radius: 26px; font-size: 27px; line-height: 1.55;
+  box-shadow: 0 8px 16px rgba(18,67,79,.12), 0 2px 0 rgba(18,67,79,.08); white-space: pre-line; transform-origin: top; }
+.me { align-self: flex-start; background: #FFFFFF; border-top-right-radius: 8px; }
+.bot { align-self: flex-end; background: linear-gradient(180deg, #E3F7F1, #CFEFE6); border-top-left-radius: 8px; }
+.bot .tag { display: block; font-size: 19px; color: #0A7A76; font-weight: 800; margin-bottom: 4px; }
+.typing { align-self: flex-end; background: #D9F1EB; padding: 18px 26px; border-radius: 26px; display: flex; gap: 10px; }
+.typing i { width: 14px; height: 14px; border-radius: 50%; background: #0E9F9A; display: block; }
+
+/* chips & cards */
+.chip { display: inline-flex; align-items: center; gap: 14px; padding: 18px 32px 22px; border-radius: 30px;
+  background: linear-gradient(180deg, #FFFFFF, #EEF6F8); font-size: 36px; font-weight: 800; color: #0A7A76;
+  box-shadow: 0 8px 0 #C7DCE3, 0 18px 30px rgba(18,67,79,.16); }
+.callout { position: absolute; padding: 20px 30px 24px; border-radius: 28px; font-size: 34px; font-weight: 800;
+  background: linear-gradient(180deg, #FFFFFF, #EEF6F8); color: #1C3A46; white-space: nowrap;
+  box-shadow: 0 8px 0 #C7DCE3, 0 20px 34px rgba(18,67,79,.18); }
+.callout b { color: #0E9F9A; margin-left: 10px; }
+.notif { position: absolute; padding: 20px 28px 22px; border-radius: 26px; background: #fff; font-size: 30px; font-weight: 600;
+  box-shadow: 0 14px 30px rgba(18,67,79,.16); white-space: nowrap; display: flex; gap: 14px; align-items: center; }
+.notif .dot { width: 18px; height: 18px; border-radius: 50%; background: #D5504B; }
+.tile { position: absolute; width: 220px; height: 200px; border-radius: 34px;
+  background: linear-gradient(180deg, #FFFFFF, #F0F7F9);
+  box-shadow: 0 9px 0 #CFE0E6, 0 22px 34px rgba(18,67,79,.14);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; backface-visibility: hidden; }
+.tile .e { font-size: 76px; line-height: 1.1; }
+.tile .n { font-size: 28px; font-weight: 800; color: #1C3A46; }
+.file { position: absolute; width: 170px; height: 210px; border-radius: 26px;
+  background: linear-gradient(180deg, #5DA8EF, #2F80D1); color: #fff;
+  box-shadow: 0 10px 0 #1D5C9B, 0 30px 40px rgba(18,67,79,.3);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; }
+.file .i { font-size: 80px; }
+.file .t { font-size: 30px; direction: ltr; unicode-bidi: isolate; }
+.btn { display: inline-block; padding: 26px 70px 34px; border-radius: 40px; font-size: 52px; font-weight: 900; color: #fff;
+  background: linear-gradient(180deg, #34C3BD, #0E9F9A); box-shadow: 0 12px 0 #0A7470, 0 30px 40px rgba(14,159,154,.35); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="blob" id="b1" style="width:620px;height:620px;background:#9FE3DD;"></div>
+  <div class="blob" id="b2" style="width:560px;height:560px;background:#B9D7F5;"></div>
+  <div class="blob" id="b3" style="width:420px;height:420px;background:#CFF3E3;"></div>
+
+  <!-- S1 intro -->
+  <div class="scene" id="s1">
+    <div class="shadow" id="s1shadow" style="left:330px;top:1010px;width:420px;height:70px"></div>
+    <div class="coin" id="coin1" style="left:350px;top:520px"></div>
+    <div class="center h1" id="s1title" style="top:1110px;font-size:150px">حجوزاتي</div>
+    <div class="center h3" id="s1tag" style="top:1340px">مساعدك الذكي لحجز مواعيد العيادة<br>عبر <span class="accent">واتساب</span> تلقائياً</div>
+  </div>
+
+  <!-- S2 problem -->
+  <div class="scene" id="s2">
+    <div class="center h2" id="s2title" style="top:250px">رسائل كثيرة طوال اليوم؟<br><span class="accent">ومرضى ينتظرون الرد…</span></div>
+    <div id="notifs"></div>
+    <div class="center" id="s2count" style="top:1560px"><span class="chip" style="color:#D5504B;font-size:56px">🔔 <span id="cnt">0</span> رسالة جديدة</span></div>
+  </div>
+
+  <!-- S3 chat -->
+  <div class="scene" id="s3">
+    <div class="center h2" id="s3title" style="top:120px">حجوزاتي <span class="accent">يرد عنك</span> تلقائياً</div>
+    <div class="phone" id="phone3" style="left:240px;top:330px">
+      <div class="screen">
+        <div class="notch"></div>
+        <div class="chathead"><div class="avatar">أ</div><div><div style="font-size:32px;font-weight:800">أبو حسن</div><div style="font-size:22px;opacity:.85">متصل الآن</div></div></div>
+        <div class="chatbody" id="chat">
+          <div class="bubble me" id="m1">السلام عليكم، أريد موعد 🙏</div>
+          <div class="typing" id="t1"><i></i><i></i><i></i></div>
+          <div class="bubble bot" id="m2"><span class="tag">🤖 رد تلقائي</span>أهلاً وسهلاً بكم في عيادة د. سارة أحمد 🌷
+اختصاص: طبيب أسنان
+
+لطلب حجز موعد اكتب (حجز) ثم اسم المريض</div>
+          <div class="bubble me" id="m3">حجز محمد علي</div>
+          <div class="typing" id="t2"><i></i><i></i><i></i></div>
+          <div class="bubble bot" id="m4"><span class="tag">🤖 رد تلقائي</span>✅ تم حجز موعد باسم: محمد علي
+رقمك في الدور: 3
+في انتظارك 🌷</div>
+        </div>
+      </div>
+    </div>
+    <div class="center" id="s3chips" style="top:1630px">
+      <span class="chip" id="c31">👋 ترحيب مرة واحدة يومياً</span>
+      <div style="height:30px"></div>
+      <span class="chip" id="c32">⚡ حجز فوري برقم الدور</span>
+    </div>
+  </div>
+
+  <!-- S4 queue -->
+  <div class="scene" id="s4">
+    <div class="center h2" id="s4title" style="top:110px">قائمة مرضاك… <span class="accent">مرتبة ومنظمة</span></div>
+    <div class="phone" id="phone4" style="left:400px;top:330px">
+      <div class="screen"><div class="notch"></div><img id="img4" src="2_main.png"></div>
+    </div>
+    <div class="callout" id="k1" style="right:560px;top:620px"><b>✓</b>تم الانتهاء من المريض</div>
+    <div class="callout" id="k2" style="right:560px;top:800px"><b>▲▼</b>رفع وتنزيل الدور</div>
+    <div class="callout" id="k3" style="right:560px;top:980px"><b>✎</b>تعديل الأسماء</div>
+    <div class="callout" id="k4" style="right:560px;top:1160px"><b>＋</b>إضافة مرضى يدوياً</div>
+    <div class="callout" id="k5" style="right:560px;top:1340px"><b>📅</b>قائمة لكل يوم</div>
+  </div>
+
+  <!-- S5 specialties -->
+  <div class="scene" id="s5">
+    <div class="center h2" id="s5title" style="top:150px">مناسب <span class="accent">لكل الاختصاصات</span></div>
+    <div id="tiles"></div>
+    <div class="center" id="s5wa" style="top:1600px">
+      <span class="chip">💬 واتساب</span>&nbsp;&nbsp;
+      <span class="chip">💼 واتساب الأعمال</span>&nbsp;&nbsp;
+      <span class="chip">🔗 الاثنين</span>
+    </div>
+  </div>
+
+  <!-- S6 backup -->
+  <div class="scene" id="s6">
+    <div class="center h2" id="s6title" style="top:130px">انقل قائمتك لجهاز آخر<br><span class="blue">بضغطة واحدة</span></div>
+    <div class="phone" id="p6a" style="left:590px;top:560px;width:440px;height:900px;border-radius:64px;padding:16px">
+      <div class="screen" style="border-radius:50px"><img src="2_main.png" id="img6a"></div>
+    </div>
+    <div class="phone" id="p6b" style="left:50px;top:560px;width:440px;height:900px;border-radius:64px;padding:16px">
+      <div class="screen" style="border-radius:50px"><img src="4_import.png" id="img6b"></div>
+    </div>
+    <div class="file" id="file6"><div class="i">🗂️</div><div class="t">.hjz</div></div>
+    <div class="center h3" id="s6sub" style="top:1560px;font-weight:800;color:#0A7A76">💾 حفظ نسخة &nbsp;•&nbsp; 📤 مشاركة &nbsp;•&nbsp; 📂 فتح مباشرة</div>
+  </div>
+
+  <!-- S7 outro -->
+  <div class="scene" id="s7">
+    <div class="shadow" id="s7shadow" style="left:380px;top:780px;width:320px;height:56px"></div>
+    <div class="coin" id="coin7" style="left:390px;top:380px;width:300px;height:300px"></div>
+    <div class="center h1" id="s7title" style="top:840px;font-size:140px">حجوزاتي</div>
+    <div class="center h3" id="s7tag" style="top:1050px">نظّم عيادتك… وارتح من الرسائل</div>
+    <div class="center" id="s7chips" style="top:1230px;line-height:2.6">
+      <span class="chip" id="c71">🤖 رد تلقائي</span>&nbsp;
+      <span class="chip" id="c72">📋 إدارة الدور</span><br>
+      <span class="chip" id="c73">✨ تصميم مريح</span>&nbsp;
+      <span class="chip" id="c74">📤 نسخ ومشاركة</span>
+    </div>
+    <div class="center" id="s7btn" style="top:1620px"><span class="btn">حمّله الآن ⬇</span></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = x => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+
+const SCENES = [
+  ['s1', 0, 5], ['s2', 5, 10], ['s3', 10, 19.5], ['s4', 19.5, 26],
+  ['s5', 26, 30.5], ['s6', 30.5, 35], ['s7', 35, 40]
+];
+const DURATION = 40;
+window.DURATION = DURATION;
+
+// --- build coins (thick 3D medallion)
+function buildCoin(el, icon) {
+  const n = 22, w = el.offsetWidth;
+  const depth = w * 0.11;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('div');
+    s.className = 'slice';
+    const k = i / (n - 1);
+    const z = -depth / 2 + k * depth;
+    const c = Math.round(lerp(150, 230, k));
+    s.style.background = `rgb(${c - 8},${c + 8},${c + 14})`;
+    s.style.transform = `translateZ(${z}px)`;
+    el.appendChild(s);
+  }
+  const f = document.createElement('div');
+  f.className = 'face'; f.textContent = icon;
+  f.style.transform = `translateZ(${depth / 2 + 1}px)`;
+  f.style.fontSize = (w * 0.5) + 'px';
+  el.appendChild(f);
+  const b = document.createElement('div');
+  b.className = 'face'; b.textContent = '✚';
+  b.style.transform = `rotateY(180deg) translateZ(${depth / 2 + 1}px)`;
+  b.style.fontSize = (w * 0.5) + 'px';
+  el.appendChild(b);
+}
+buildCoin($('coin1'), '🦷');
+buildCoin($('coin7'), '🦷');
+
+// --- notifications for S2
+const MSGS = ['السلام عليكم', 'متى الدكتور موجود؟', 'أريد حجز لطفلي', 'هل يوجد موعد اليوم؟', 'كم سعر الكشف؟',
+  'حجز باسم علي', 'الدكتور يداوم الخميس؟', 'ممكن موعد بالمساء؟', 'مرحبا دكتور', 'أريد أحجز لأمي',
+  'وين موقع العيادة؟', 'رقم الدور كم؟'];
+const notifs = [];
+MSGS.forEach((m, i) => {
+  const d = document.createElement('div');
+  d.className = 'notif';
+  d.innerHTML = `<span class="dot"></span>💬 ${m}`;
+  $('notifs').appendChild(d);
+  const col = i % 2, row = Math.floor(i / 2);
+  notifs.push({ el: d, x: col ? 90 + (i * 37) % 120 : 500 + (i * 53) % 90, y: 560 + row * 160 + (col ? 40 : 0),
+    at: 5.5 + i * 0.28, rot: ((i * 37) % 9) - 4 });
+});
+
+// --- tiles for S5
+const SPEC = [['🦷', 'أسنان'], ['👶', 'أطفال'], ['👂', 'أنف وأذن'], ['👁️', 'عيون'], ['❤️', 'قلبية'], ['🧴', 'جلدية'],
+  ['🦴', 'عظام'], ['🤰', 'نسائية'], ['🧠', 'أعصاب'], ['🩺', 'باطنية'], ['🧘', 'نفسية'], ['⚕️', 'عام']];
+const tiles = [];
+SPEC.forEach((s, i) => {
+  const d = document.createElement('div');
+  d.className = 'tile';
+  d.innerHTML = `<div class="e">${s[0]}</div><div class="n">${s[1]}</div>`;
+  const col = i % 3, row = Math.floor(i / 3);
+  d.style.left = (850 - col * 270 - 220 + 110) + 'px';
+  d.style.top = (420 + row * 270) + 'px';
+  $('tiles').appendChild(d);
+  tiles.push({ el: d, at: 26.4 + (row * 3 + col) * 0.12 });
+});
+
+function sceneAlpha(t, a, b) {
+  const fi = seg(t, a, a + 0.5), fo = 1 - seg(t, b - 0.45, b);
+  return Math.min(fi, fo);
+}
+
+function pop(el, t, at, dur = 0.45, from = 0.6) {
+  const p = seg(t, at, at + dur);
+  el.style.opacity = clamp(p * 2.5);
+  el.style.transform = `scale(${lerp(from, 1, back(p))})`;
+  el.style.display = t < at ? 'none' : '';
+}
+
+function render(t) {
+  // background blobs drift
+  $('b1').style.transform = `translate(${-120 + Math.sin(t * .35) * 120}px, ${-80 + Math.cos(t * .3) * 90}px)`;
+  $('b2').style.transform = `translate(${620 + Math.cos(t * .28) * 110}px, ${1250 + Math.sin(t * .33) * 120}px)`;
+  $('b3').style.transform = `translate(${560 + Math.sin(t * .4 + 1) * 140}px, ${380 + Math.cos(t * .37) * 100}px)`;
+
+  for (const [id, a, b] of SCENES) {
+    const el = $(id);
+    const al = sceneAlpha(t, a, b);
+    el.style.opacity = al;
+    el.style.visibility = al <= 0 ? 'hidden' : 'visible';
+  }
+
+  // S1
+  if (t < 5.2) {
+    const p = seg(t, 0.2, 1.6);
+    const ang = lerp(-540, 0, easeOut(p)) + Math.sin(t * 1.3) * 22;
+    $('coin1').style.transform = `translateY(${lerp(-500, 0, back(p))}px) rotateX(${8 + Math.sin(t) * 6}deg) rotateY(${ang}deg) scale(${lerp(.5, 1, easeOut(p))})`;
+    $('s1shadow').style.opacity = easeOut(p);
+    const q = seg(t, 1.3, 2.1), r = seg(t, 2.0, 2.9);
+    $('s1title').style.opacity = q; $('s1title').style.transform = `translateY(${lerp(60, 0, easeOut(q))}px)`;
+    $('s1tag').style.opacity = r; $('s1tag').style.transform = `translateY(${lerp(50, 0, easeOut(r))}px)`;
+  }
+
+  // S2
+  if (t > 4.8 && t < 10.2) {
+    const q = seg(t, 5.1, 5.8);
+    $('s2title').style.opacity = q; $('s2title').style.transform = `translateY(${lerp(-50, 0, easeOut(q))}px)`;
+    let count = 0;
+    const sweep = easeInOut(seg(t, 9.0, 9.7));
+    notifs.forEach((n, i) => {
+      const p = seg(t, n.at, n.at + .45);
+      if (t >= n.at) count++;
+      n.el.style.opacity = clamp(p * 2) * (1 - sweep);
+      n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px';
+      const wob = Math.sin(t * 6 + i) * 1.5;
+      n.el.style.transform = `translateX(${sweep * (i % 2 ? -900 : 900)}px) rotate(${n.rot + wob}deg) scale(${lerp(.3, 1, back(p))})`;
+    });
+    $('cnt').textContent = Math.round(count * 8.3 + seg(t, 8.5, 9) * 0);
+    const cp = seg(t, 5.6, 6.1);
+    $('s2count').style.opacity = cp * (1 - sweep);
+    $('s2count').style.transform = `scale(${lerp(.7, 1, back(cp))}) rotate(${Math.sin(t * 9) * (t > 8 ? 2.5 : 0)}deg)`;
+  }
+
+  // S3 chat
+  if (t > 9.8 && t < 19.8) {
+    const q = seg(t, 10.1, 10.8);
+    $('s3title').style.opacity = q; $('s3title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
+    const ph = seg(t, 10.0, 11.0);
+    $('phone3').style.transform = `translateY(${lerp(500, 0, easeOut(ph))}px) rotateX(${lerp(25, 4, easeOut(ph)) + Math.sin(t * .8) * 1.5}deg) rotateY(${Math.sin(t * .6) * 5}deg)`;
+    pop($('m1'), t, 11.2);
+    $('t1').style.display = (t >= 12.0 && t < 13.0) ? 'flex' : 'none';
+    pop($('m2'), t, 13.0);
+    pop($('m3'), t, 14.8);
+    $('t2').style.display = (t >= 15.6 && t < 16.5) ? 'flex' : 'none';
+    pop($('m4'), t, 16.5);
+    [$('t1'), $('t2')].forEach(el => [...el.children].forEach((d, i) => {
+      d.style.transform = `translateY(${Math.sin(t * 10 - i * 1.2) * 6}px)`;
+    }));
+    const c1 = seg(t, 13.4, 13.9), c2 = seg(t, 17.0, 17.5);
+    $('c31').style.opacity = c1; $('c31').style.transform = `translateY(${lerp(40, 0, back(c1))}px)`;
+    $('c32').style.opacity = c2; $('c32').style.transform = `translateY(${lerp(40, 0, back(c2))}px)`;
+  }
+
+  // S4 queue
+  if (t > 19.3 && t < 26.2) {
+    const q = seg(t, 19.7, 20.4);
+    $('s4title').style.opacity = q; $('s4title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
+    const ph = seg(t, 19.6, 20.6);
+    $('phone4').style.transform = `translateX(${lerp(-600, 0, easeOut(ph))}px) rotateY(${lerp(40, -14, easeOut(ph)) + Math.sin(t * .7) * 2}deg) rotateX(4deg)`;
+    const scroll = easeInOut(seg(t, 20.8, 22.6)) * 980 + easeInOut(seg(t, 24.3, 25.6)) * 1400;
+    $('img4').style.transform = `translateY(${-scroll * 0.7}px)`;
+    $('img4').style.width = '100%';
+    ['k1', 'k2', 'k3', 'k4', 'k5'].forEach((k, i) => {
+      const p = seg(t, 21.2 + i * 0.5, 21.75 + i * 0.5);
+      const el = $(k);
+      el.style.opacity = p;
+      el.style.transform = `translateX(${lerp(-300, 0, back(p))}px) rotateY(${lerp(-60, 0, easeOut(p))}deg)`;
+    });
+  }
+
+  // S5 tiles
+  if (t > 25.8 && t < 30.7) {
+    const q = seg(t, 26.1, 26.8);
+    $('s5title').style.opacity = q; $('s5title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
+    tiles.forEach((ti, i) => {
+      const p = seg(t, ti.at, ti.at + .7);
+      ti.el.style.opacity = clamp(p * 3);
+      const float = Math.sin(t * 1.4 + i) * 8;
+      ti.el.style.transform = `translateY(${float}px) rotateY(${lerp(-180, 0, easeOut(p))}deg) rotateX(${Math.sin(t + i) * 5}deg)`;
+    });
+    const w = seg(t, 28.3, 28.9);
+    $('s5wa').style.opacity = w; $('s5wa').style.transform = `translateY(${lerp(50, 0, back(w))}px)`;
+  }
+
+  // S6 transfer
+  if (t > 30.3 && t < 35.2) {
+    const q = seg(t, 30.6, 31.3);
+    $('s6title').style.opacity = q; $('s6title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
+    const ph = easeOut(seg(t, 30.5, 31.4));
+    $('p6a').style.transform = `translateY(${lerp(400, 0, ph)}px) rotateY(-16deg) rotateZ(-2deg)`;
+    $('p6b').style.transform = `translateY(${lerp(400, 0, ph)}px) rotateY(16deg) rotateZ(2deg)`;
+    $('img6a').style.transform = `translateY(-${0.55 * 1300}px)`;
+    const fl = seg(t, 31.6, 33.0), e = easeInOut(fl);
+    const fx = lerp(730, 180, e), fy = lerp(900, 900, e) - Math.sin(e * Math.PI) * 420;
+    const f = $('file6');
+    f.style.left = fx + 'px'; f.style.top = fy + 'px';
+    f.style.opacity = fl > 0 && fl < 1 ? 1 : (fl >= 1 ? 1 - seg(t, 33.0, 33.3) : 0);
+    f.style.transform = `rotate(${lerp(-15, 15, e)}deg) rotateY(${e * 360}deg) scale(${1 - seg(t, 33.0, 33.3) * .6})`;
+    const arrive = seg(t, 33.0, 33.6);
+    $('img6b').style.opacity = lerp(0.15, 1, arrive);
+    $('p6b').style.boxShadow = `0 60px 90px rgba(18,67,79,.28), 0 0 0 ${arrive * (1 - seg(t, 33.6, 34.2)) * 22}px rgba(14,159,154,.35), inset 0 0 0 12px #CBDCE2`;
+    const s = seg(t, 33.4, 34);
+    $('s6sub').style.opacity = s;
+  }
+
+  // S7 outro
+  if (t > 34.8) {
+    const p = seg(t, 35.1, 36.3);
+    $('coin7').style.transform = `scale(${lerp(.3, 1, back(p))}) rotateX(10deg) rotateY(${t * 90}deg)`;
+    $('s7shadow').style.opacity = p;
+    const q = seg(t, 35.6, 36.3), r = seg(t, 36.0, 36.6);
+    $('s7title').style.opacity = q; $('s7title').style.transform = `scale(${lerp(1.3, 1, easeOut(q))})`;
+    $('s7tag').style.opacity = r;
+    ['c71', 'c72', 'c73', 'c74'].forEach((c, i) => {
+      const k = seg(t, 36.4 + i * .2, 36.9 + i * .2);
+      $(c).style.opacity = k; $(c).style.display = 'inline-flex';
+      $(c).style.transform = `translateY(${lerp(40, 0, back(k))}px)`;
+    });
+    const b = seg(t, 37.4, 37.9);
+    $('s7btn').style.opacity = b;
+    $('s7btn').style.transform = `scale(${lerp(.6, 1, back(b)) * (1 + Math.sin(t * 5) * 0.025 * b)})`;
+  }
+}
+window.render = render;
+render(0);
+</script>
+</body>
+</html>

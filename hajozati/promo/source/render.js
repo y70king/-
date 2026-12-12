@@ -9,7 +9,7 @@ const path = require('path');
   await page.waitForTimeout(500);
   const fps = 30;
   let times;
-  if (mode === 'stills') times = [3.5, 8.5, 18, 23.5, 29.5, 32.3, 38.5];
+  if (mode === 'stills') times = (process.env.STILLS || '3').split(',').map(Number);
   else { const d = await page.evaluate(() => window.DURATION); times = []; for (let i = 0; i < d * fps; i++) times.push(i / fps); }
   let i = 0;
   for (const t of times) {

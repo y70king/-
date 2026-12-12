@@ -1,5 +1,5 @@
 import numpy as np, wave, sys
-SR = 44100; DUR = 40.0
+SR = 44100; DUR = 53.0
 N = int(SR * DUR); out = np.zeros(N)
 t_all = np.arange(N) / SR
 
@@ -59,13 +59,12 @@ def whoosh(at, dur=.6, amp=.08):
     env = np.sin(np.pi * np.arange(n) / n) ** 2
     out[s:s + n] += amp * noise * env
 
-for i in range(12): pop(5.5 + i * .28, .12, 1200, 1700)
-for a in [11.2, 14.8]: pop(a, .22, 700, 1100)
-for a in [13.0, 16.5]: pop(a, .22, 1000, 1600)
-for a in [4.8, 9.8, 19.3, 25.8, 30.3, 34.8]: whoosh(a)
-whoosh(31.6, 1.4, .07)
-chime(1.3); chime(33.0); chime(37.4, .2)
-
+for i in range(12): pop(4.9 + i * .22, .12, 1200, 1700)
+for a in [8.5, 14.0, 22.0, 30.0, 34.5, 39.0, 43.5, 48.0]: whoosh(a - .2)
+for a in [10.0, 12.1, 25.2, 31.3]: pop(a, .2, 600, 400)      # taps
+for a in [16.6, 19.0]: pop(a, .22, 1000, 1600)               # replies
+whoosh(40.1, 1.4, .07)
+chime(1.2); chime(25.6, .14); chime(41.5); chime(50.4, .2)
 out *= np.minimum(1, t_all / 1.0) * np.minimum(1, (DUR - t_all) / 2.5)
 out = out / np.max(np.abs(out)) * 0.85
 data = (out * 32767).astype(np.int16)

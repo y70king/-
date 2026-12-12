@@ -6,92 +6,64 @@
 @font-face { font-family: Cairo; src: url(fonts/Cairo.ttf); font-weight: 200 1000; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 1080px; height: 1920px; overflow: hidden; }
-body {
-  font-family: Cairo, "Noto Color Emoji", sans-serif;
-  background: linear-gradient(180deg, #F6FAFC 0%, #E7F1F5 100%);
-  color: #1C3A46;
-}
+body { font-family: Cairo, "Noto Color Emoji", sans-serif; background: linear-gradient(180deg, #F6FAFC 0%, #E7F1F5 100%); color: #1C3A46; }
 #stage { position: absolute; inset: 0; perspective: 1800px; overflow: hidden; }
 .blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55; }
-.scene { position: absolute; inset: 0; opacity: 0; }
+.scene { position: absolute; inset: 0; opacity: 0; perspective: 1800px; }
 .center { position: absolute; left: 0; right: 0; text-align: center; }
 .h1 { font-size: 92px; font-weight: 900; color: #0A7A76; letter-spacing: -1px; line-height: 1.15; }
-.h2 { font-size: 64px; font-weight: 800; line-height: 1.35; color: #1C3A46; }
-.h3 { font-size: 40px; font-weight: 600; color: #4E6C76; line-height: 1.5; }
-.accent { color: #0E9F9A; }
-.blue { color: #2F80D1; }
-
-/* 3D medallion */
+.h2 { font-size: 62px; font-weight: 800; line-height: 1.35; color: #1C3A46; }
+.h3 { font-size: 38px; font-weight: 600; color: #4E6C76; line-height: 1.5; }
+.step { display: inline-block; width: 84px; height: 84px; line-height: 80px; border-radius: 50%; margin-left: 14px; vertical-align: middle;
+  background: radial-gradient(circle at 35% 30%, #B9F0EC, #22B3AD 55%, #0A6F6B); color: #fff; font-size: 48px; font-weight: 900;
+  box-shadow: 0 8px 0 #0A6460, 0 16px 24px rgba(14,159,154,.35); }
+.accent { color: #0E9F9A; } .blue { color: #2F80D1; }
 .coin { position: absolute; width: 380px; height: 380px; transform-style: preserve-3d; }
 .coin .slice { position: absolute; inset: 0; border-radius: 50%; }
-.coin .face {
-  position: absolute; inset: 0; border-radius: 50%;
+.coin .face { position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #C4F3EF 0%, #22B3AD 45%, #0A6F6B 100%);
   display: flex; align-items: center; justify-content: center;
   box-shadow: inset 0 0 0 14px rgba(255,255,255,.9), inset 0 0 0 20px rgba(14,159,154,.5);
-  font-size: 190px; color: white; text-shadow: 0 6px 14px rgba(0,60,58,.35);
-  backface-visibility: hidden;
-}
-.coin .face::after {
-  content: ""; position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.55), rgba(255,255,255,0) 45%);
-}
-.shadow { position: absolute; border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(18,67,79,.28), rgba(18,67,79,0) 70%); }
+  color: white; text-shadow: 0 6px 14px rgba(0,60,58,.35); backface-visibility: hidden; }
+.coin .face::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.55), rgba(255,255,255,0) 45%); }
+.shadow { position: absolute; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(18,67,79,.28), rgba(18,67,79,0) 70%); }
 
-/* phone */
-.phone {
-  position: absolute; width: 600px; height: 1230px; border-radius: 80px;
+/* phone with real screenshots */
+.phone { position: absolute; width: 600px; height: 1230px; border-radius: 80px;
   background: linear-gradient(160deg, #FFFFFF, #DDE9EE);
-  box-shadow: 0 60px 90px rgba(18,67,79,.28), 0 18px 30px rgba(18,67,79,.18),
-              inset 0 0 0 3px rgba(255,255,255,.9), inset 0 0 0 12px #CBDCE2;
-  padding: 22px; transform-style: preserve-3d;
-}
+  box-shadow: 0 60px 90px rgba(18,67,79,.28), 0 18px 30px rgba(18,67,79,.18), inset 0 0 0 3px rgba(255,255,255,.9), inset 0 0 0 12px #CBDCE2;
+  padding: 22px; }
 .screen { position: relative; width: 100%; height: 100%; border-radius: 60px; overflow: hidden; background: #F6FAFC; }
-.screen img { position: absolute; left: 0; top: 0; width: 100%; }
-.notch { position: absolute; top: 34px; left: 50%; width: 150px; height: 34px; margin-left: -75px;
-  background: #1C3A46; border-radius: 20px; z-index: 5; }
+.sbar { position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 4; direction: ltr; display: flex; justify-content: space-between;
+  align-items: center; padding: 0 44px; font-size: 21px; font-weight: 800; color: #1C3A46; background: #F6FAFC; }
+.notch { position: absolute; top: 9px; left: 50%; width: 130px; height: 28px; margin-left: -65px; background: #1C3A46; border-radius: 16px; z-index: 5; }
+.shot { position: absolute; top: 44px; left: 0; right: 0; bottom: 0; overflow: hidden; }
+.shot img { position: absolute; left: 0; top: 0; width: 100%; }
+.tap { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; z-index: 6; opacity: 0;
+  background: radial-gradient(circle, rgba(47,128,209,.45) 0%, rgba(47,128,209,.25) 45%, rgba(47,128,209,0) 70%);
+  border: 5px solid rgba(47,128,209,.8); }
+.tag { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); z-index: 7; white-space: nowrap;
+  background: #2F80D1; color: #fff; font-size: 24px; font-weight: 800; padding: 6px 22px 10px; border-radius: 20px;
+  box-shadow: 0 6px 0 #1D5C9B; }
 
-/* chat */
-.chathead { position: absolute; top: 0; left: 0; right: 0; height: 170px; padding: 80px 34px 0;
-  background: linear-gradient(180deg, #2CBFB8, #0B7F7B); color: #fff; display: flex; align-items: center; gap: 18px; }
-.avatar { width: 64px; height: 64px; border-radius: 50%; background: #E6F8F6; color: #0A7A76;
-  display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; }
-.chatbody { position: absolute; top: 170px; left: 0; right: 0; bottom: 0; padding: 26px 22px;
-  background: #EEF5F7; display: flex; flex-direction: column; gap: 18px; }
-.bubble { max-width: 82%; padding: 18px 22px 20px; border-radius: 26px; font-size: 27px; line-height: 1.55;
-  box-shadow: 0 8px 16px rgba(18,67,79,.12), 0 2px 0 rgba(18,67,79,.08); white-space: pre-line; transform-origin: top; }
-.me { align-self: flex-start; background: #FFFFFF; border-top-right-radius: 8px; }
-.bot { align-self: flex-end; background: linear-gradient(180deg, #E3F7F1, #CFEFE6); border-top-left-radius: 8px; }
-.bot .tag { display: block; font-size: 19px; color: #0A7A76; font-weight: 800; margin-bottom: 4px; }
-.typing { align-self: flex-end; background: #D9F1EB; padding: 18px 26px; border-radius: 26px; display: flex; gap: 10px; }
-.typing i { width: 14px; height: 14px; border-radius: 50%; background: #0E9F9A; display: block; }
-
-/* chips & cards */
-.chip { display: inline-flex; align-items: center; gap: 14px; padding: 18px 32px 22px; border-radius: 30px;
-  background: linear-gradient(180deg, #FFFFFF, #EEF6F8); font-size: 36px; font-weight: 800; color: #0A7A76;
+.chip { display: inline-flex; align-items: center; gap: 14px; padding: 16px 30px 20px; border-radius: 30px;
+  background: linear-gradient(180deg, #FFFFFF, #EEF6F8); font-size: 34px; font-weight: 800; color: #0A7A76;
   box-shadow: 0 8px 0 #C7DCE3, 0 18px 30px rgba(18,67,79,.16); }
-.callout { position: absolute; padding: 20px 30px 24px; border-radius: 28px; font-size: 34px; font-weight: 800;
+.callout { position: absolute; padding: 18px 28px 22px; border-radius: 28px; font-size: 32px; font-weight: 800;
   background: linear-gradient(180deg, #FFFFFF, #EEF6F8); color: #1C3A46; white-space: nowrap;
   box-shadow: 0 8px 0 #C7DCE3, 0 20px 34px rgba(18,67,79,.18); }
 .callout b { color: #0E9F9A; margin-left: 10px; }
 .notif { position: absolute; padding: 20px 28px 22px; border-radius: 26px; background: #fff; font-size: 30px; font-weight: 600;
   box-shadow: 0 14px 30px rgba(18,67,79,.16); white-space: nowrap; display: flex; gap: 14px; align-items: center; }
 .notif .dot { width: 18px; height: 18px; border-radius: 50%; background: #D5504B; }
-.tile { position: absolute; width: 220px; height: 200px; border-radius: 34px;
-  background: linear-gradient(180deg, #FFFFFF, #F0F7F9);
-  box-shadow: 0 9px 0 #CFE0E6, 0 22px 34px rgba(18,67,79,.14);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; backface-visibility: hidden; }
-.tile .e { font-size: 76px; line-height: 1.1; }
-.tile .n { font-size: 28px; font-weight: 800; color: #1C3A46; }
-.file { position: absolute; width: 170px; height: 210px; border-radius: 26px;
-  background: linear-gradient(180deg, #5DA8EF, #2F80D1); color: #fff;
-  box-shadow: 0 10px 0 #1D5C9B, 0 30px 40px rgba(18,67,79,.3);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; }
-.file .i { font-size: 80px; }
-.file .t { font-size: 30px; direction: ltr; unicode-bidi: isolate; }
+.file { position: absolute; width: 170px; height: 210px; border-radius: 26px; background: linear-gradient(180deg, #5DA8EF, #2F80D1); color: #fff;
+  box-shadow: 0 10px 0 #1D5C9B, 0 30px 40px rgba(18,67,79,.3); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; z-index: 9; }
+.file .i { font-size: 80px; } .file .t { font-size: 30px; direction: ltr; unicode-bidi: isolate; }
 .btn { display: inline-block; padding: 26px 70px 34px; border-radius: 40px; font-size: 52px; font-weight: 900; color: #fff;
   background: linear-gradient(180deg, #34C3BD, #0E9F9A); box-shadow: 0 12px 0 #0A7470, 0 30px 40px rgba(14,159,154,.35); }
+.badge-real { position: absolute; padding: 10px 26px 14px; border-radius: 24px; background: #fff; color: #0A7A76; font-size: 28px; font-weight: 800;
+  box-shadow: 0 6px 0 #C7DCE3, 0 14px 24px rgba(18,67,79,.14); }
 </style>
 </head>
 <body>
@@ -100,7 +72,6 @@ body {
   <div class="blob" id="b2" style="width:560px;height:560px;background:#B9D7F5;"></div>
   <div class="blob" id="b3" style="width:420px;height:420px;background:#CFF3E3;"></div>
 
-  <!-- S1 intro -->
   <div class="scene" id="s1">
     <div class="shadow" id="s1shadow" style="left:330px;top:1010px;width:420px;height:70px"></div>
     <div class="coin" id="coin1" style="left:350px;top:520px"></div>
@@ -108,92 +79,94 @@ body {
     <div class="center h3" id="s1tag" style="top:1340px">مساعدك الذكي لحجز مواعيد العيادة<br>عبر <span class="accent">واتساب</span> تلقائياً</div>
   </div>
 
-  <!-- S2 problem -->
   <div class="scene" id="s2">
     <div class="center h2" id="s2title" style="top:250px">رسائل كثيرة طوال اليوم؟<br><span class="accent">ومرضى ينتظرون الرد…</span></div>
     <div id="notifs"></div>
-    <div class="center" id="s2count" style="top:1560px"><span class="chip" style="color:#D5504B;font-size:56px">🔔 <span id="cnt">0</span> رسالة جديدة</span></div>
+    <div class="center" id="s2count" style="top:1560px"><span class="chip" style="color:#D5504B;font-size:54px">🔔 <span id="cnt">0</span> رسالة جديدة</span></div>
   </div>
 
-  <!-- S3 chat -->
   <div class="scene" id="s3">
-    <div class="center h2" id="s3title" style="top:120px">حجوزاتي <span class="accent">يرد عنك</span> تلقائياً</div>
-    <div class="phone" id="phone3" style="left:240px;top:330px">
-      <div class="screen">
-        <div class="notch"></div>
-        <div class="chathead"><div class="avatar">أ</div><div><div style="font-size:32px;font-weight:800">أبو حسن</div><div style="font-size:22px;opacity:.85">متصل الآن</div></div></div>
-        <div class="chatbody" id="chat">
-          <div class="bubble me" id="m1">السلام عليكم، أريد موعد 🙏</div>
-          <div class="typing" id="t1"><i></i><i></i><i></i></div>
-          <div class="bubble bot" id="m2"><span class="tag">🤖 رد تلقائي</span>أهلاً وسهلاً بكم في عيادة د. سارة أحمد 🌷
-اختصاص: طبيب أسنان
-
-لطلب حجز موعد اكتب (حجز) ثم اسم المريض</div>
-          <div class="bubble me" id="m3">حجز محمد علي</div>
-          <div class="typing" id="t2"><i></i><i></i><i></i></div>
-          <div class="bubble bot" id="m4"><span class="tag">🤖 رد تلقائي</span>✅ تم حجز موعد باسم: محمد علي
-رقمك في الدور: 3
-في انتظارك 🌷</div>
-        </div>
-      </div>
-    </div>
-    <div class="center" id="s3chips" style="top:1630px">
-      <span class="chip" id="c31">👋 ترحيب مرة واحدة يومياً</span>
-      <div style="height:30px"></div>
-      <span class="chip" id="c32">⚡ حجز فوري برقم الدور</span>
-    </div>
+    <div class="center h2" id="s3title" style="top:90px"><span class="step">١</span>اختر اختصاصك واربط الواتساب</div>
+    <div class="phone" id="ph3" style="left:240px;top:300px"><div class="screen">
+      <div class="sbar"><span>10:30</span><span>📶 🔋</span></div><div class="notch"></div>
+      <div class="shot"><img id="i3a" src="setup_tall.png"><img id="i3b" src="setup2.png" style="opacity:0"></div>
+      <div class="tap" id="tap3a" style="left:407px;top:460px"></div>
+      <div class="tap" id="tap3b" style="left:278px;top:494px"></div>
+    </div></div>
+    <div class="center" id="s3chip" style="top:1600px"><span class="chip">💬 واتساب &nbsp;•&nbsp; 💼 الأعمال &nbsp;•&nbsp; 🔗 الاثنين</span></div>
   </div>
 
-  <!-- S4 queue -->
   <div class="scene" id="s4">
-    <div class="center h2" id="s4title" style="top:110px">قائمة مرضاك… <span class="accent">مرتبة ومنظمة</span></div>
-    <div class="phone" id="phone4" style="left:400px;top:330px">
-      <div class="screen"><div class="notch"></div><img id="img4" src="2_main.png"></div>
+    <div class="center h2" id="s4title" style="top:90px"><span class="step">٢</span>يرد على المرضى <span class="accent">تلقائياً</span></div>
+    <div class="phone" id="ph4" style="left:240px;top:300px"><div class="screen">
+      <div class="sbar"><span>10:31</span><span>📶 🔋</span></div><div class="notch"></div>
+      <div class="shot"><img id="i4a" src="sim1.png"><img id="i4b" src="sim2.png" style="opacity:0"><img id="i4c" src="sim3.png" style="opacity:0"></div>
+    </div></div>
+    <div class="center" id="s4chips" style="top:1590px;line-height:2.5">
+      <span class="chip" id="c41">👋 ترحيب مرة يومياً</span>&nbsp;
+      <span class="chip" id="c42">❓ أسئلة إضافية</span><br>
+      <span class="chip" id="c43">✅ تأكيد الحجز برقم الدور</span>
     </div>
-    <div class="callout" id="k1" style="right:560px;top:620px"><b>✓</b>تم الانتهاء من المريض</div>
-    <div class="callout" id="k2" style="right:560px;top:800px"><b>▲▼</b>رفع وتنزيل الدور</div>
-    <div class="callout" id="k3" style="right:560px;top:980px"><b>✎</b>تعديل الأسماء</div>
-    <div class="callout" id="k4" style="right:560px;top:1160px"><b>＋</b>إضافة مرضى يدوياً</div>
-    <div class="callout" id="k5" style="right:560px;top:1340px"><b>📅</b>قائمة لكل يوم</div>
   </div>
 
-  <!-- S5 specialties -->
   <div class="scene" id="s5">
-    <div class="center h2" id="s5title" style="top:150px">مناسب <span class="accent">لكل الاختصاصات</span></div>
-    <div id="tiles"></div>
-    <div class="center" id="s5wa" style="top:1600px">
-      <span class="chip">💬 واتساب</span>&nbsp;&nbsp;
-      <span class="chip">💼 واتساب الأعمال</span>&nbsp;&nbsp;
-      <span class="chip">🔗 الاثنين</span>
-    </div>
+    <div class="center h2" id="s5title" style="top:90px"><span class="step">٣</span>كل مرضاك في <span class="accent">قائمة منظمة</span></div>
+    <div class="phone" id="ph5" style="left:420px;top:300px"><div class="screen">
+      <div class="sbar"><span>11:15</span><span>📶 🔋</span></div><div class="notch"></div>
+      <div class="shot"><img id="i5a" src="main_tall.png"><img id="i5b" src="main_tall_after.png" style="opacity:0"></div>
+      <div class="tap" id="tap5" style="left:423px;top:464px"><span class="tag">تم ✓</span></div>
+    </div></div>
+    <div class="callout" id="k1" style="right:600px;top:560px"><b>✓</b>انتهى المريض</div>
+    <div class="callout" id="k2" style="right:600px;top:740px"><b>▲▼</b>ترتيب الدور</div>
+    <div class="callout" id="k3" style="right:600px;top:920px"><b>✎</b>تعديل الاسم</div>
+    <div class="callout" id="k4" style="right:600px;top:1100px"><b>🗑</b>حذف</div>
+    <div class="callout" id="k5" style="right:600px;top:1280px"><b>📅</b>قائمة لكل يوم</div>
   </div>
 
-  <!-- S6 backup -->
   <div class="scene" id="s6">
-    <div class="center h2" id="s6title" style="top:130px">انقل قائمتك لجهاز آخر<br><span class="blue">بضغطة واحدة</span></div>
-    <div class="phone" id="p6a" style="left:590px;top:560px;width:440px;height:900px;border-radius:64px;padding:16px">
-      <div class="screen" style="border-radius:50px"><img src="2_main.png" id="img6a"></div>
-    </div>
-    <div class="phone" id="p6b" style="left:50px;top:560px;width:440px;height:900px;border-radius:64px;padding:16px">
-      <div class="screen" style="border-radius:50px"><img src="4_import.png" id="img6b"></div>
-    </div>
-    <div class="file" id="file6"><div class="i">🗂️</div><div class="t">.hjz</div></div>
-    <div class="center h3" id="s6sub" style="top:1560px;font-weight:800;color:#0A7A76">💾 حفظ نسخة &nbsp;•&nbsp; 📤 مشاركة &nbsp;•&nbsp; 📂 فتح مباشرة</div>
+    <div class="center h2" id="s6title" style="top:90px"><span class="step">٤</span>أضف مرضى <span class="accent">يدوياً</span></div>
+    <div class="phone" id="ph6" style="left:240px;top:300px"><div class="screen">
+      <div class="sbar"><span>11:20</span><span>📶 🔋</span></div><div class="notch"></div>
+      <div class="shot"><img id="i6a" src="main_top.png"><img id="i6b" src="main_add.png" style="opacity:0"></div>
+      <div class="tap" id="tap6" style="left:278px;top:752px"></div>
+    </div></div>
+    <div class="center" id="s6chip" style="top:1600px"><span class="chip">📝 الاسم • الهاتف • العمر • اليوم</span></div>
   </div>
 
-  <!-- S7 outro -->
   <div class="scene" id="s7">
-    <div class="shadow" id="s7shadow" style="left:380px;top:780px;width:320px;height:56px"></div>
-    <div class="coin" id="coin7" style="left:390px;top:380px;width:300px;height:300px"></div>
-    <div class="center h1" id="s7title" style="top:840px;font-size:140px">حجوزاتي</div>
-    <div class="center h3" id="s7tag" style="top:1050px">نظّم عيادتك… وارتح من الرسائل</div>
-    <div class="center" id="s7chips" style="top:1230px;line-height:2.6">
-      <span class="chip" id="c71">🤖 رد تلقائي</span>&nbsp;
-      <span class="chip" id="c72">📋 إدارة الدور</span><br>
-      <span class="chip" id="c73">✨ تصميم مريح</span>&nbsp;
-      <span class="chip" id="c74">📤 نسخ ومشاركة</span>
+    <div class="center h2" id="s7title" style="top:90px"><span class="step">٥</span>عدّل الرسائل وأضف أسئلة</div>
+    <div class="phone" id="ph7" style="left:240px;top:300px"><div class="screen">
+      <div class="sbar"><span>11:24</span><span>📶 🔋</span></div><div class="notch"></div>
+      <div class="shot"><img id="i7" src="messages_tall.png"></div>
+    </div></div>
+    <div class="center" id="s7chip" style="top:1600px"><span class="chip">✏️ الترحيب • كلمة الحجز • التأكيد</span></div>
+  </div>
+
+  <div class="scene" id="s8">
+    <div class="center h2" id="s8title" style="top:110px"><span class="step">٦</span>انقل قائمتك لجهاز آخر<br><span class="blue">بضغطة واحدة</span></div>
+    <div class="phone" id="p8a" style="left:590px;top:560px;width:440px;height:900px;border-radius:64px;padding:16px">
+      <div class="screen" style="border-radius:50px"><div class="shot" style="top:0"><img src="main_top.png"></div></div></div>
+    <div class="phone" id="p8b" style="left:50px;top:560px;width:440px;height:900px;border-radius:64px;padding:16px">
+      <div class="screen" style="border-radius:50px"><div class="shot" style="top:0"><img src="import.png" id="i8b"></div></div></div>
+    <div class="file" id="file8"><div class="i">🗂️</div><div class="t">.hjz</div></div>
+    <div class="center h3" id="s8sub" style="top:1560px;font-weight:800;color:#0A7A76">💾 حفظ نسخة &nbsp;•&nbsp; 📤 مشاركة &nbsp;•&nbsp; 📂 فتح مباشرة</div>
+  </div>
+
+  <div class="scene" id="s9">
+    <div class="center h2" id="s9title" style="top:150px">صور حقيقية <span class="accent">من داخل التطبيق</span></div>
+    <div id="gallery" style="position:absolute;left:540px;top:1000px;transform-style:preserve-3d"></div>
+  </div>
+
+  <div class="scene" id="s10">
+    <div class="shadow" id="s10shadow" style="left:380px;top:780px;width:320px;height:56px"></div>
+    <div class="coin" id="coin10" style="left:390px;top:380px;width:300px;height:300px"></div>
+    <div class="center h1" id="s10title" style="top:840px;font-size:140px">حجوزاتي</div>
+    <div class="center h3" id="s10tag" style="top:1050px">نظّم عيادتك… وارتح من الرسائل</div>
+    <div class="center" id="s10chips" style="top:1230px;line-height:2.6">
+      <span class="chip" id="c101">🤖 رد تلقائي</span>&nbsp; <span class="chip" id="c102">📋 إدارة الدور</span><br>
+      <span class="chip" id="c103">✨ تصميم مريح</span>&nbsp; <span class="chip" id="c104">📤 نسخ ومشاركة</span>
     </div>
-    <div class="center" id="s7btn" style="top:1620px"><span class="btn">حمّله الآن ⬇</span></div>
+    <div class="center" id="s10btn" style="top:1620px"><span class="btn">حمّله الآن ⬇</span></div>
   </div>
 </div>
 
@@ -205,216 +178,184 @@ const easeOut = x => 1 - Math.pow(1 - x, 3);
 const easeInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const back = x => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 const lerp = (a, b, x) => a + (b - a) * x;
+const K = 556 / 800; // screenshot px -> phone screen px
 
-const SCENES = [
-  ['s1', 0, 5], ['s2', 5, 10], ['s3', 10, 19.5], ['s4', 19.5, 26],
-  ['s5', 26, 30.5], ['s6', 30.5, 35], ['s7', 35, 40]
-];
-const DURATION = 40;
-window.DURATION = DURATION;
+const SCENES = [['s1', 0, 4.5], ['s2', 4.5, 8.5], ['s3', 8.5, 14], ['s4', 14, 22], ['s5', 22, 30],
+  ['s6', 30, 34.5], ['s7', 34.5, 39], ['s8', 39, 43.5], ['s9', 43.5, 48], ['s10', 48, 53]];
+window.DURATION = 53;
 
-// --- build coins (thick 3D medallion)
 function buildCoin(el, icon) {
-  const n = 22, w = el.offsetWidth;
-  const depth = w * 0.11;
+  const n = 22, w = el.offsetWidth, depth = w * 0.11;
   for (let i = 0; i < n; i++) {
-    const s = document.createElement('div');
-    s.className = 'slice';
-    const k = i / (n - 1);
-    const z = -depth / 2 + k * depth;
-    const c = Math.round(lerp(150, 230, k));
+    const s = document.createElement('div'); s.className = 'slice';
+    const k = i / (n - 1), c = Math.round(lerp(150, 230, k));
     s.style.background = `rgb(${c - 8},${c + 8},${c + 14})`;
-    s.style.transform = `translateZ(${z}px)`;
+    s.style.transform = `translateZ(${-depth / 2 + k * depth}px)`;
     el.appendChild(s);
   }
-  const f = document.createElement('div');
-  f.className = 'face'; f.textContent = icon;
-  f.style.transform = `translateZ(${depth / 2 + 1}px)`;
-  f.style.fontSize = (w * 0.5) + 'px';
-  el.appendChild(f);
-  const b = document.createElement('div');
-  b.className = 'face'; b.textContent = '✚';
-  b.style.transform = `rotateY(180deg) translateZ(${depth / 2 + 1}px)`;
-  b.style.fontSize = (w * 0.5) + 'px';
-  el.appendChild(b);
+  for (const [txt, rot] of [[icon, ''], ['✚', 'rotateY(180deg) ']]) {
+    const f = document.createElement('div'); f.className = 'face'; f.textContent = txt;
+    f.style.transform = `${rot}translateZ(${depth / 2 + 1}px)`; f.style.fontSize = (w * 0.5) + 'px';
+    el.appendChild(f);
+  }
 }
-buildCoin($('coin1'), '🦷');
-buildCoin($('coin7'), '🦷');
+buildCoin($('coin1'), '🦷'); buildCoin($('coin10'), '🦷');
 
-// --- notifications for S2
 const MSGS = ['السلام عليكم', 'متى الدكتور موجود؟', 'أريد حجز لطفلي', 'هل يوجد موعد اليوم؟', 'كم سعر الكشف؟',
-  'حجز باسم علي', 'الدكتور يداوم الخميس؟', 'ممكن موعد بالمساء؟', 'مرحبا دكتور', 'أريد أحجز لأمي',
-  'وين موقع العيادة؟', 'رقم الدور كم؟'];
-const notifs = [];
-MSGS.forEach((m, i) => {
-  const d = document.createElement('div');
-  d.className = 'notif';
-  d.innerHTML = `<span class="dot"></span>💬 ${m}`;
-  $('notifs').appendChild(d);
+  'حجز باسم علي', 'الدكتور يداوم الخميس؟', 'ممكن موعد بالمساء؟', 'مرحبا دكتور', 'أريد أحجز لأمي', 'وين موقع العيادة؟', 'رقم الدور كم؟'];
+const notifs = MSGS.map((m, i) => {
+  const d = document.createElement('div'); d.className = 'notif';
+  d.innerHTML = `<span class="dot"></span>💬 ${m}`; $('notifs').appendChild(d);
   const col = i % 2, row = Math.floor(i / 2);
-  notifs.push({ el: d, x: col ? 90 + (i * 37) % 120 : 500 + (i * 53) % 90, y: 560 + row * 160 + (col ? 40 : 0),
-    at: 5.5 + i * 0.28, rot: ((i * 37) % 9) - 4 });
+  return { el: d, x: col ? 90 + (i * 37) % 120 : 500 + (i * 53) % 90, y: 560 + row * 160 + (col ? 40 : 0), at: 4.9 + i * 0.22, rot: ((i * 37) % 9) - 4 };
 });
 
-// --- tiles for S5
-const SPEC = [['🦷', 'أسنان'], ['👶', 'أطفال'], ['👂', 'أنف وأذن'], ['👁️', 'عيون'], ['❤️', 'قلبية'], ['🧴', 'جلدية'],
-  ['🦴', 'عظام'], ['🤰', 'نسائية'], ['🧠', 'أعصاب'], ['🩺', 'باطنية'], ['🧘', 'نفسية'], ['⚕️', 'عام']];
-const tiles = [];
-SPEC.forEach((s, i) => {
-  const d = document.createElement('div');
-  d.className = 'tile';
-  d.innerHTML = `<div class="e">${s[0]}</div><div class="n">${s[1]}</div>`;
-  const col = i % 3, row = Math.floor(i / 3);
-  d.style.left = (850 - col * 270 - 220 + 110) + 'px';
-  d.style.top = (420 + row * 270) + 'px';
-  $('tiles').appendChild(d);
-  tiles.push({ el: d, at: 26.4 + (row * 3 + col) * 0.12 });
+// gallery of real screens
+const GAL = ['setup2.png', 'sim3.png', 'main_top.png', 'main_add.png', 'import.png', 'main_tall_after.png'];
+const gal = GAL.map(src => {
+  const p = document.createElement('div'); p.className = 'phone';
+  p.style.cssText = 'width:400px;height:820px;border-radius:52px;padding:14px;left:-200px;top:-410px';
+  p.innerHTML = `<div class="screen" style="border-radius:36px"><div class="shot" style="top:0"><img src="${src}"></div></div>`;
+  $('gallery').appendChild(p); return p;
 });
 
-function sceneAlpha(t, a, b) {
-  const fi = seg(t, a, a + 0.5), fo = 1 - seg(t, b - 0.45, b);
-  return Math.min(fi, fo);
+function sceneAlpha(t, a, b) { return Math.min(seg(t, a, a + 0.45), 1 - seg(t, b - 0.4, b)); }
+function title(id, t, at) { const q = seg(t, at, at + .6); $(id).style.opacity = q; $(id).style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`; }
+function tap(el, t, at) {
+  const p = seg(t, at, at + .7);
+  el.style.opacity = p > 0 && p < 1 ? Math.sin(p * Math.PI) : 0;
+  el.style.transform = `scale(${lerp(.4, 1.25, easeOut(p))})`;
 }
-
-function pop(el, t, at, dur = 0.45, from = 0.6) {
-  const p = seg(t, at, at + dur);
-  el.style.opacity = clamp(p * 2.5);
-  el.style.transform = `scale(${lerp(from, 1, back(p))})`;
-  el.style.display = t < at ? 'none' : '';
+function phoneIn(el, t, at, extra = '') {
+  const ph = easeOut(seg(t, at, at + 1));
+  el.style.transform = `translateY(${lerp(520, 0, ph)}px) rotateX(${lerp(25, 3, ph) + Math.sin(t * .8) * 1.5}deg) rotateY(${Math.sin(t * .6) * 5}deg) ${extra}`;
 }
+function chipIn(el, t, at) { const c = seg(t, at, at + .5); el.style.opacity = c; el.style.transform = `translateY(${lerp(40, 0, back(c))}px)`; }
 
 function render(t) {
-  // background blobs drift
   $('b1').style.transform = `translate(${-120 + Math.sin(t * .35) * 120}px, ${-80 + Math.cos(t * .3) * 90}px)`;
   $('b2').style.transform = `translate(${620 + Math.cos(t * .28) * 110}px, ${1250 + Math.sin(t * .33) * 120}px)`;
   $('b3').style.transform = `translate(${560 + Math.sin(t * .4 + 1) * 140}px, ${380 + Math.cos(t * .37) * 100}px)`;
-
   for (const [id, a, b] of SCENES) {
-    const el = $(id);
-    const al = sceneAlpha(t, a, b);
-    el.style.opacity = al;
-    el.style.visibility = al <= 0 ? 'hidden' : 'visible';
+    const al = sceneAlpha(t, a, b); $(id).style.opacity = al; $(id).style.visibility = al <= 0 ? 'hidden' : 'visible';
   }
 
-  // S1
-  if (t < 5.2) {
-    const p = seg(t, 0.2, 1.6);
-    const ang = lerp(-540, 0, easeOut(p)) + Math.sin(t * 1.3) * 22;
-    $('coin1').style.transform = `translateY(${lerp(-500, 0, back(p))}px) rotateX(${8 + Math.sin(t) * 6}deg) rotateY(${ang}deg) scale(${lerp(.5, 1, easeOut(p))})`;
+  if (t < 4.7) {
+    const p = seg(t, 0.2, 1.5);
+    $('coin1').style.transform = `translateY(${lerp(-500, 0, back(p))}px) rotateX(${8 + Math.sin(t) * 6}deg) rotateY(${lerp(-540, 0, easeOut(p)) + Math.sin(t * 1.3) * 22}deg) scale(${lerp(.5, 1, easeOut(p))})`;
     $('s1shadow').style.opacity = easeOut(p);
-    const q = seg(t, 1.3, 2.1), r = seg(t, 2.0, 2.9);
+    const q = seg(t, 1.2, 2.0), r = seg(t, 1.9, 2.7);
     $('s1title').style.opacity = q; $('s1title').style.transform = `translateY(${lerp(60, 0, easeOut(q))}px)`;
     $('s1tag').style.opacity = r; $('s1tag').style.transform = `translateY(${lerp(50, 0, easeOut(r))}px)`;
   }
 
-  // S2
-  if (t > 4.8 && t < 10.2) {
-    const q = seg(t, 5.1, 5.8);
-    $('s2title').style.opacity = q; $('s2title').style.transform = `translateY(${lerp(-50, 0, easeOut(q))}px)`;
-    let count = 0;
-    const sweep = easeInOut(seg(t, 9.0, 9.7));
+  if (t > 4.3 && t < 8.7) {
+    title('s2title', t, 4.6);
+    let count = 0; const sweep = easeInOut(seg(t, 7.6, 8.3));
     notifs.forEach((n, i) => {
-      const p = seg(t, n.at, n.at + .45);
-      if (t >= n.at) count++;
-      n.el.style.opacity = clamp(p * 2) * (1 - sweep);
-      n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px';
-      const wob = Math.sin(t * 6 + i) * 1.5;
-      n.el.style.transform = `translateX(${sweep * (i % 2 ? -900 : 900)}px) rotate(${n.rot + wob}deg) scale(${lerp(.3, 1, back(p))})`;
+      const p = seg(t, n.at, n.at + .4); if (t >= n.at) count++;
+      n.el.style.opacity = clamp(p * 2) * (1 - sweep); n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px';
+      n.el.style.transform = `translateX(${sweep * (i % 2 ? -900 : 900)}px) rotate(${n.rot + Math.sin(t * 6 + i) * 1.5}deg) scale(${lerp(.3, 1, back(p))})`;
     });
-    $('cnt').textContent = Math.round(count * 8.3 + seg(t, 8.5, 9) * 0);
-    const cp = seg(t, 5.6, 6.1);
+    $('cnt').textContent = Math.round(count * 8.3);
+    const cp = seg(t, 5.0, 5.5);
     $('s2count').style.opacity = cp * (1 - sweep);
-    $('s2count').style.transform = `scale(${lerp(.7, 1, back(cp))}) rotate(${Math.sin(t * 9) * (t > 8 ? 2.5 : 0)}deg)`;
+    $('s2count').style.transform = `scale(${lerp(.7, 1, back(cp))}) rotate(${Math.sin(t * 9) * (t > 6.8 ? 2.5 : 0)}deg)`;
   }
 
-  // S3 chat
-  if (t > 9.8 && t < 19.8) {
-    const q = seg(t, 10.1, 10.8);
-    $('s3title').style.opacity = q; $('s3title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
-    const ph = seg(t, 10.0, 11.0);
-    $('phone3').style.transform = `translateY(${lerp(500, 0, easeOut(ph))}px) rotateX(${lerp(25, 4, easeOut(ph)) + Math.sin(t * .8) * 1.5}deg) rotateY(${Math.sin(t * .6) * 5}deg)`;
-    pop($('m1'), t, 11.2);
-    $('t1').style.display = (t >= 12.0 && t < 13.0) ? 'flex' : 'none';
-    pop($('m2'), t, 13.0);
-    pop($('m3'), t, 14.8);
-    $('t2').style.display = (t >= 15.6 && t < 16.5) ? 'flex' : 'none';
-    pop($('m4'), t, 16.5);
-    [$('t1'), $('t2')].forEach(el => [...el.children].forEach((d, i) => {
-      d.style.transform = `translateY(${Math.sin(t * 10 - i * 1.2) * 6}px)`;
-    }));
-    const c1 = seg(t, 13.4, 13.9), c2 = seg(t, 17.0, 17.5);
-    $('c31').style.opacity = c1; $('c31').style.transform = `translateY(${lerp(40, 0, back(c1))}px)`;
-    $('c32').style.opacity = c2; $('c32').style.transform = `translateY(${lerp(40, 0, back(c2))}px)`;
+  // setup (real screens)
+  if (t > 8.3 && t < 14.2) {
+    title('s3title', t, 8.6); phoneIn($('ph3'), t, 8.5);
+    tap($('tap3a'), t, 10.0);
+    const x = easeInOut(seg(t, 11.0, 11.5));
+    $('i3a').style.opacity = 1 - x; $('i3b').style.opacity = x;
+    $('i3b').style.transform = `translateX(${lerp(-120, 0, x)}px)`;
+    tap($('tap3b'), t, 12.1);
+    chipIn($('s3chip'), t, 12.4);
   }
 
-  // S4 queue
-  if (t > 19.3 && t < 26.2) {
-    const q = seg(t, 19.7, 20.4);
-    $('s4title').style.opacity = q; $('s4title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
-    const ph = seg(t, 19.6, 20.6);
-    $('phone4').style.transform = `translateX(${lerp(-600, 0, easeOut(ph))}px) rotateY(${lerp(40, -14, easeOut(ph)) + Math.sin(t * .7) * 2}deg) rotateX(4deg)`;
-    const scroll = easeInOut(seg(t, 20.8, 22.6)) * 980 + easeInOut(seg(t, 24.3, 25.6)) * 1400;
-    $('img4').style.transform = `translateY(${-scroll * 0.7}px)`;
-    $('img4').style.width = '100%';
+  // auto-reply (real simulator screens)
+  if (t > 13.8 && t < 22.2) {
+    title('s4title', t, 14.1); phoneIn($('ph4'), t, 14.0);
+    const b = easeInOut(seg(t, 16.6, 17.0)), c = easeInOut(seg(t, 19.0, 19.4));
+    $('i4a').style.opacity = 1; $('i4b').style.opacity = b; $('i4c').style.opacity = c;
+    chipIn($('c41'), t, 15.2); chipIn($('c42'), t, 17.2); chipIn($('c43'), t, 19.6);
+  }
+
+  // queue (real before/after)
+  if (t > 21.8 && t < 30.2) {
+    title('s5title', t, 22.1);
+    const ph = easeOut(seg(t, 22.0, 23.0));
+    $('ph5').style.transform = `translateX(${lerp(-640, 0, ph)}px) rotateY(${lerp(40, -12, ph) + Math.sin(t * .7) * 2}deg) rotateX(3deg)`;
+    const scroll = easeInOut(seg(t, 23.2, 24.6)) * 1000;
+    $('i5a').style.transform = $('i5b').style.transform = `translateY(${-scroll * K}px)`;
+    tap($('tap5'), t, 25.2);
+    const x = easeInOut(seg(t, 25.6, 26.0));
+    $('i5b').style.opacity = x;
     ['k1', 'k2', 'k3', 'k4', 'k5'].forEach((k, i) => {
-      const p = seg(t, 21.2 + i * 0.5, 21.75 + i * 0.5);
-      const el = $(k);
-      el.style.opacity = p;
-      el.style.transform = `translateX(${lerp(-300, 0, back(p))}px) rotateY(${lerp(-60, 0, easeOut(p))}deg)`;
+      const p = seg(t, 25.9 + i * 0.4, 26.4 + i * 0.4);
+      $(k).style.opacity = p; $(k).style.transform = `translateX(${lerp(-300, 0, back(p))}px) rotateY(${lerp(-60, 0, easeOut(p))}deg)`;
     });
   }
 
-  // S5 tiles
-  if (t > 25.8 && t < 30.7) {
-    const q = seg(t, 26.1, 26.8);
-    $('s5title').style.opacity = q; $('s5title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
-    tiles.forEach((ti, i) => {
-      const p = seg(t, ti.at, ti.at + .7);
-      ti.el.style.opacity = clamp(p * 3);
-      const float = Math.sin(t * 1.4 + i) * 8;
-      ti.el.style.transform = `translateY(${float}px) rotateY(${lerp(-180, 0, easeOut(p))}deg) rotateX(${Math.sin(t + i) * 5}deg)`;
-    });
-    const w = seg(t, 28.3, 28.9);
-    $('s5wa').style.opacity = w; $('s5wa').style.transform = `translateY(${lerp(50, 0, back(w))}px)`;
+  // manual add (real dialog)
+  if (t > 29.8 && t < 34.7) {
+    title('s6title', t, 30.1); phoneIn($('ph6'), t, 30.0);
+    tap($('tap6'), t, 31.3);
+    const x = easeOut(seg(t, 31.8, 32.2));
+    $('i6b').style.opacity = x;
+    chipIn($('s6chip'), t, 32.4);
   }
 
-  // S6 transfer
-  if (t > 30.3 && t < 35.2) {
-    const q = seg(t, 30.6, 31.3);
-    $('s6title').style.opacity = q; $('s6title').style.transform = `translateY(${lerp(-40, 0, easeOut(q))}px)`;
-    const ph = easeOut(seg(t, 30.5, 31.4));
-    $('p6a').style.transform = `translateY(${lerp(400, 0, ph)}px) rotateY(-16deg) rotateZ(-2deg)`;
-    $('p6b').style.transform = `translateY(${lerp(400, 0, ph)}px) rotateY(16deg) rotateZ(2deg)`;
-    $('img6a').style.transform = `translateY(-${0.55 * 1300}px)`;
-    const fl = seg(t, 31.6, 33.0), e = easeInOut(fl);
-    const fx = lerp(730, 180, e), fy = lerp(900, 900, e) - Math.sin(e * Math.PI) * 420;
-    const f = $('file6');
-    f.style.left = fx + 'px'; f.style.top = fy + 'px';
-    f.style.opacity = fl > 0 && fl < 1 ? 1 : (fl >= 1 ? 1 - seg(t, 33.0, 33.3) : 0);
-    f.style.transform = `rotate(${lerp(-15, 15, e)}deg) rotateY(${e * 360}deg) scale(${1 - seg(t, 33.0, 33.3) * .6})`;
-    const arrive = seg(t, 33.0, 33.6);
-    $('img6b').style.opacity = lerp(0.15, 1, arrive);
-    $('p6b').style.boxShadow = `0 60px 90px rgba(18,67,79,.28), 0 0 0 ${arrive * (1 - seg(t, 33.6, 34.2)) * 22}px rgba(14,159,154,.35), inset 0 0 0 12px #CBDCE2`;
-    const s = seg(t, 33.4, 34);
-    $('s6sub').style.opacity = s;
+  // messages editor (real)
+  if (t > 34.3 && t < 39.2) {
+    title('s7title', t, 34.6); phoneIn($('ph7'), t, 34.5);
+    $('i7').style.transform = `translateY(${-easeInOut(seg(t, 35.8, 38.0)) * 1500 * K}px)`;
+    chipIn($('s7chip'), t, 36.0);
   }
 
-  // S7 outro
-  if (t > 34.8) {
-    const p = seg(t, 35.1, 36.3);
-    $('coin7').style.transform = `scale(${lerp(.3, 1, back(p))}) rotateX(10deg) rotateY(${t * 90}deg)`;
-    $('s7shadow').style.opacity = p;
-    const q = seg(t, 35.6, 36.3), r = seg(t, 36.0, 36.6);
-    $('s7title').style.opacity = q; $('s7title').style.transform = `scale(${lerp(1.3, 1, easeOut(q))})`;
-    $('s7tag').style.opacity = r;
-    ['c71', 'c72', 'c73', 'c74'].forEach((c, i) => {
-      const k = seg(t, 36.4 + i * .2, 36.9 + i * .2);
-      $(c).style.opacity = k; $(c).style.display = 'inline-flex';
-      $(c).style.transform = `translateY(${lerp(40, 0, back(k))}px)`;
+  // backup transfer (real)
+  if (t > 38.8 && t < 43.7) {
+    title('s8title', t, 39.1);
+    const ph = easeOut(seg(t, 39.0, 39.9));
+    $('p8a').style.transform = `translateY(${lerp(400, 0, ph)}px) rotateY(-16deg) rotateZ(-2deg)`;
+    $('p8b').style.transform = `translateY(${lerp(400, 0, ph)}px) rotateY(16deg) rotateZ(2deg)`;
+    const fl = seg(t, 40.1, 41.5), e = easeInOut(fl), f = $('file8');
+    f.style.left = lerp(730, 180, e) + 'px'; f.style.top = (900 - Math.sin(e * Math.PI) * 420) + 'px';
+    f.style.opacity = fl > 0 && fl < 1 ? 1 : (fl >= 1 ? 1 - seg(t, 41.5, 41.8) : 0);
+    f.style.transform = `rotate(${lerp(-15, 15, e)}deg) scale(${1 - seg(t, 41.5, 41.8) * .6})`;
+    const arrive = seg(t, 41.5, 42.1);
+    $('i8b').style.opacity = lerp(0.15, 1, arrive);
+    $('p8b').style.boxShadow = `0 60px 90px rgba(18,67,79,.28), 0 0 0 ${arrive * (1 - seg(t, 42.1, 42.7)) * 22}px rgba(14,159,154,.35), inset 0 0 0 12px #CBDCE2`;
+    $('s8sub').style.opacity = seg(t, 41.9, 42.5);
+  }
+
+  // 3D carousel of real screens
+  if (t > 43.3 && t < 48.2) {
+    title('s9title', t, 43.6);
+    const appear = easeOut(seg(t, 43.5, 44.4));
+    const rot = (t - 43.5) * 38;
+    gal.forEach((p, i) => {
+      const a = (i / gal.length) * 360 + rot, r = 560;
+      const rad = a * Math.PI / 180;
+      const x = Math.sin(rad) * r * appear, z = Math.cos(rad) * r - r;
+      p.style.transform = `translate3d(${x}px, ${Math.sin(t + i) * 12}px, ${z}px) rotateY(${a}deg) scale(${lerp(.4, 1, appear)})`;
+      p.style.zIndex = Math.round(1000 + z);
+      p.style.opacity = appear * clamp(0.35 + (Math.cos(rad) + 1) / 2);
     });
-    const b = seg(t, 37.4, 37.9);
-    $('s7btn').style.opacity = b;
-    $('s7btn').style.transform = `scale(${lerp(.6, 1, back(b)) * (1 + Math.sin(t * 5) * 0.025 * b)})`;
+  }
+
+  if (t > 47.8) {
+    const p = seg(t, 48.1, 49.3);
+    $('coin10').style.transform = `scale(${lerp(.3, 1, back(p))}) rotateX(10deg) rotateY(${t * 90}deg)`;
+    $('s10shadow').style.opacity = p;
+    const q = seg(t, 48.6, 49.3), r = seg(t, 49.0, 49.6);
+    $('s10title').style.opacity = q; $('s10title').style.transform = `scale(${lerp(1.3, 1, easeOut(q))})`;
+    $('s10tag').style.opacity = r;
+    ['c101', 'c102', 'c103', 'c104'].forEach((c, i) => chipIn($(c), t, 49.4 + i * .2));
+    const b = seg(t, 50.4, 50.9);
+    $('s10btn').style.opacity = b;
+    $('s10btn').style.transform = `scale(${lerp(.6, 1, back(b)) * (1 + Math.sin(t * 5) * 0.025 * b)})`;
   }
 }
 window.render = render;

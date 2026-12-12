@@ -15,3 +15,5 @@ Font: Cairo (SIL Open Font License).
 - `build_audio.py` — warms/compresses the voice, stretches the scene timeline so every line fits
   (`timeline.json`), regenerates the music on that timeline and ducks it under the voice.
 - Render with the stretched timeline: `TIMELINE=timeline.json node render.js promo.html frames all`
+- `vo_gtts.py` — the current narration (Google Arabic voice): `PLAIN=1 python3 vo_gtts.py vo` then `build_audio.py`.
+  `Hajozati-promo-male-voice.mp4` is the earlier version with the Piper male voice.

@@ -25,9 +25,13 @@ final class VaultServer {
     private ServerSocket server;
     private DatagramSocket udp;
     private int failures;
+    private final Gallery gallery;
 
-    VaultServer(ContentResolver cr, Uri tree, byte[] key) {
-        this.cr = cr; this.tree = tree; this.key = key;
+    /** Tells the phone's gallery about a new file so it shows up right away. */
+    interface Gallery { void added(Uri doc); }
+
+    VaultServer(ContentResolver cr, Uri tree, byte[] key, Gallery gallery) {
+        this.cr = cr; this.tree = tree; this.key = key; this.gallery = gallery;
     }
 
     void start() throws IOException {
@@ -237,7 +241,11 @@ final class VaultServer {
                 }
             }
             String path = android.text.TextUtils.join("/", parts);
-            if (ok) { got++; Hub.log("  • " + path); }
+            if (ok) {
+                got++;
+                Hub.log("  • " + path);
+                try { gallery.added(out); } catch (Exception ignored) {}
+            }
             else { bad++; Hub.log("  ✗ فشل: " + path); }
         }
     }

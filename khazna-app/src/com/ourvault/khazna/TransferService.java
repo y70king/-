@@ -97,7 +97,7 @@ public class TransferService extends Service implements Hub.Listener {
         String dir = prefs.getString("vaultDir", null);
         String code = Proto.normalize(prefs.getString("code", ""));
         if (dir == null || code == null) return;
-        VaultServer v = new VaultServer(getContentResolver(), Uri.parse(dir), Proto.keyFromCode(code));
+        VaultServer v = new VaultServer(getContentResolver(), Uri.parse(dir), Proto.keyFromCode(code), this::scanIntoGallery);
         try {
             v.start();
         } catch (Exception e) {
@@ -117,6 +117,22 @@ public class TransferService extends Service implements Hub.Listener {
         Hub.vaultOn = false;
         Hub.vaultActivity = "";
         Hub.log("⏹ توقف الاستلام");
+    }
+
+    /**
+     * Files land in an ordinary folder the user picked, so they belong to the phone, not
+     * to this app: they stay if the app is removed or updated. This only asks the phone
+     * to index each new file at once so it appears in the gallery without a restart.
+     */
+    private void scanIntoGallery(Uri doc) {
+        String id = android.provider.DocumentsContract.getDocumentId(doc); // e.g. "primary:Pictures/Vault/a.jpg"
+        int colon = id.indexOf(':');
+        if (colon < 0) return;
+        String volume = id.substring(0, colon), rel = id.substring(colon + 1);
+        String base = "primary".equalsIgnoreCase(volume)
+                ? android.os.Environment.getExternalStorageDirectory().getPath()
+                : "/storage/" + volume;
+        android.media.MediaScannerConnection.scanFile(this, new String[] {base + "/" + rel}, null, null);
     }
 
     // ------------------------------------------------------------ sending

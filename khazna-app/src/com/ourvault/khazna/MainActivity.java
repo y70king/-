@@ -192,6 +192,7 @@ public class MainActivity extends Activity implements Hub.Listener {
         String dir = prefs.getString("vaultDir", null);
         label("مكان الحفظ: " + (dir == null ? "ما محدد بعد" : folderLabel(Uri.parse(dir))));
         button("📁 اختار مكان الحفظ", v -> pickFolder(PICK_VAULT_DIR));
+        small("الأفضل تسوي مجلد جديد داخل Pictures أو DCIM (مثلاً «الخزنة») وتختاره. الملفات تنحفظ بذاكرة التلفون نفسها وتطلع بالاستوديو، وتبقى حتى لو انمسح التطبيق أو تحدّث.");
 
         space();
         vaultToggle = button("▶  تشغيل الاستلام", v -> {

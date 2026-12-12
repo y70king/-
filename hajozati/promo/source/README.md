@@ -8,3 +8,10 @@
 - Assemble: `ffmpeg -framerate 30 -i frames/f_%05d.jpg -i music.wav -c:v libx264 -crf 19 -pix_fmt yuv420p -c:a aac -shortest Hajozati-promo.mp4`
 
 Font: Cairo (SIL Open Font License).
+
+## Arabic voice-over
+- `vo_piper.py` — the narration script (fully vowelled Arabic) rendered with the offline Piper TTS
+  voice `ar_JO-kareem-medium`: `python3 vo_piper.py ar_JO-kareem-medium.onnx vo`
+- `build_audio.py` — warms/compresses the voice, stretches the scene timeline so every line fits
+  (`timeline.json`), regenerates the music on that timeline and ducks it under the voice.
+- Render with the stretched timeline: `TIMELINE=timeline.json node render.js promo.html frames all`

@@ -10,7 +10,20 @@ const path = require('path');
   const fps = 30;
   let times;
   if (mode === 'stills') times = (process.env.STILLS || '3').split(',').map(Number);
-  else { const d = await page.evaluate(() => window.DURATION); times = []; for (let i = 0; i < d * fps; i++) times.push(i / fps); }
+  else {
+    let d = await page.evaluate(() => window.DURATION);
+    const tl = process.env.TIMELINE ? JSON.parse(require('fs').readFileSync(process.env.TIMELINE)) : null;
+    if (tl) d = tl.total;
+    const map = t => {
+      if (!tl) return t;
+      for (let k = 0; k < tl.new.length; k++) {
+        const [A, B] = tl.new[k], [a, b] = tl.orig[k];
+        if (t >= A && t <= B) return a + (t - A) * (b - a) / (B - A);
+      }
+      return tl.orig[tl.orig.length - 1][1];
+    };
+    times = []; for (let i = 0; i < Math.round(d * fps); i++) times.push(map(i / fps));
+  }
   let i = 0;
   for (const t of times) {
     await page.evaluate(tt => window.render(tt), t);

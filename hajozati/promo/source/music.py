@@ -1,5 +1,13 @@
 import numpy as np, wave, sys
-SR = 44100; DUR = 53.0
+SR = 44100
+import json
+TL = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else None
+DUR = TL["total"] if TL else 53.0
+def M(t):
+    if not TL: return t
+    for (a, b), (A, B) in zip(TL["orig"], TL["new"]):
+        if a <= t <= b: return A + (t - a) * (B - A) / (b - a)
+    return t
 N = int(SR * DUR); out = np.zeros(N)
 t_all = np.arange(N) / SR
 
@@ -59,12 +67,12 @@ def whoosh(at, dur=.6, amp=.08):
     env = np.sin(np.pi * np.arange(n) / n) ** 2
     out[s:s + n] += amp * noise * env
 
-for i in range(12): pop(4.9 + i * .22, .12, 1200, 1700)
-for a in [8.5, 14.0, 22.0, 30.0, 34.5, 39.0, 43.5, 48.0]: whoosh(a - .2)
-for a in [10.0, 12.1, 25.2, 31.3]: pop(a, .2, 600, 400)      # taps
-for a in [16.6, 19.0]: pop(a, .22, 1000, 1600)               # replies
-whoosh(40.1, 1.4, .07)
-chime(1.2); chime(25.6, .14); chime(41.5); chime(50.4, .2)
+for i in range(12): pop(M(4.9 + i * .22), .12, 1200, 1700)
+for a in [8.5, 14.0, 22.0, 30.0, 34.5, 39.0, 43.5, 48.0]: whoosh(M(a) - .2)
+for a in [10.0, 12.1, 25.2, 31.3]: pop(M(a), .2, 600, 400)      # taps
+for a in [16.6, 19.0]: pop(M(a), .22, 1000, 1600)               # replies
+whoosh(M(40.1), 1.4, .07)
+chime(M(1.2)); chime(M(25.6), .14); chime(M(41.5)); chime(M(50.4), .2)
 out *= np.minimum(1, t_all / 1.0) * np.minimum(1, (DUR - t_all) / 2.5)
 out = out / np.max(np.abs(out)) * 0.85
 data = (out * 32767).astype(np.int16)

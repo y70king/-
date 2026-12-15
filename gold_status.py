@@ -27,7 +27,7 @@ NEWS = [  # (الاسم، الوقت ببغداد، الدقائق)
 ]
 UA = {"User-Agent": "Mozilla/5.0"}
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gold_data.json")
-TRIGGERS = [3635, 3650, 3655, 3705, 3724, 3740, 3760, 3780, 3790, 3800, 3815]
+TRIGGERS = [3635, 3655, 3705, 3724, 3727, 3740, 3748, 3760, 3780, 3790, 3800, 3815]
 
 
 def get(url):
@@ -260,7 +260,7 @@ def main():
         if st["p4"] and (l <= 3615 or c < 3635 or c > 3700):
             st["p4"] = False
         clean = st["p4below"] is None or b["t"] - st["p4below"] >= 24 * 3600
-        if not st["p4"] and clean and 3630 <= l <= 3650 and c > 3635 and bull_rej(b):
+        if not st["p4"] and clean and 3630 <= l <= 3655 and c > 3635 and bull_rej(b):
             st["p4"] = True
             ev.append(f"🔔 الخطة 4 شراء ارتداد: رفض من تحت. دخول قريب {p(c)} | ستوب 3,615 | أهداف 3,700/3,740 | لوت {lot(c - 3615, True)} | الأفضل تنتظر شمعة ساعة تسكّر فوق 3,655")
         if c < 3635:
@@ -270,17 +270,29 @@ def main():
             if c > 3724:
                 ev.append("❌ الخطة 5 تلغت (إغلاق فوق 3,724)")
                 st["p5"] = False
-            elif h >= 3727 or c < 3689:
+            elif h >= 3732 or c < 3689:
                 st["p5"] = False
         if not st["p5"] and 3705 <= h <= 3724 and c < 3705 and bear_rej(b):
             st["p5"] = True
-            ev.append(f"🔔 الخطة 5 بيع ارتداد فاشل: رفض من فوق. دخول 3,705-3,710 | ستوب 3,727 | أهداف 3,689/3,655/3,642 | لوت {lot(22)}")
+            ev.append(f"🔔 الخطة 5 بيع ارتداد فاشل: رفض من فوق. دخول 3,705-3,710 | ستوب 3,732 | أهداف 3,689/3,655/3,642 | لوت {lot(27)}")
         # الإضافية
         if st["x"] and (h >= 3770 or c < 3700):
             st["x"] = False
         if not st["x"] and 3740 <= h <= 3760 and c < 3740 and bear_rej(b):
             st["x"] = True
             ev.append(f"🔔 إشارة إضافية بيع صغير: رفض من فوق. دخول قريب {p(c)} | ستوب 3,770 | أهداف 3,700/3,690 | لوت {lot(3770 - c, True)}")
+        # إنذارات تغيّر الصورة (معلومة، مو دخول)
+        if c <= 3727:
+            st["w1"] = True
+        elif st.get("w1"):
+            st["w1"] = False
+            ev.append("🚦 إنذار: شمعة ساعة سكّرت فوق 3,727 (آخر قمة أوطى). البيع من الخطة 5 صار خطر")
+        if new_h4:
+            if last_h4["c"] <= 3748:
+                st["w2"] = True
+            elif st.get("w2"):
+                st["w2"] = False
+                ev.append(f"🚦 إنذار: شمعة 4 ساعات سكّرت فوق 3,748 (سقف النطاق، إغلاقها {p(last_h4['c'])}). الهدف الجاي 3,780-3,800، والبيع من خ5 والإضافية صار خطر")
         blk = blocked(b)
         if blk:
             ev = [e + f" (⛔ وقت ممنوع: {blk})" if e.startswith("🔔") else e for e in ev]
@@ -311,14 +323,14 @@ def main():
     status["خ2 بيع مقاومة"] = "ملغاة (4س فوق 3,800)" if p2off else "إشارة فعّالة" if st["p2"] else "تنتظر شمعة رفض توصل 3,780-3,815 وتسكّر تحت 3,790"
     status["خ3 شراء اختراق"] = "إشارة فعّالة" if st["p3"] else "صار اختراق، تنتظر رجوع لـ 3,790" if st["p3armed"] else "تنتظر إغلاق 4 ساعات فوق 3,800"
     clean = st["p4below"] is None or last["t"] - st["p4below"] >= 24 * 3600
-    status["خ4 شراء ارتداد"] = "إشارة فعّالة" if st["p4"] else "تنتظر شمعة رفض تنزل لـ 3,630-3,650 وتسكّر فوق 3,635" if clean else "موقوفة (إغلاق تحت 3,635 خلال 24س)"
+    status["خ4 شراء ارتداد"] = "إشارة فعّالة" if st["p4"] else "تنتظر شمعة رفض تنزل لـ 3,630-3,655 وتسكّر فوق 3,635" if clean else "موقوفة (إغلاق تحت 3,635 خلال 24س)"
     status["خ5 بيع ارتداد فاشل"] = "إشارة فعّالة" if st["p5"] else "تنتظر شمعة رفض توصل 3,705-3,724 وتسكّر تحت 3,705"
     status["إضافية بيع صغير"] = "إشارة فعّالة" if st["x"] else "تنتظر شمعة رفض توصل 3,740-3,760 وتسكّر تحت 3,740"
     out.append("\n📋 حالة الخطط:")
     out += [f"• {k}: {v}" for k, v in status.items()]
 
     near, near_keys = [], []
-    for lv, up, nm in [(3635, True, "خ1"), (3650, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
+    for lv, up, nm in [(3635, True, "خ1"), (3655, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
         d = last["c"] - lv if up else lv - last["c"]
         if 0 <= d <= NEAR:
             near.append(f"{p(lv)} ({nm}) على بعد {p(d)}$ {'فوق' if up else 'تحت'}")

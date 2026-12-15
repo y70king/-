@@ -78,7 +78,7 @@ p3MaxH   = input.int(48, "انتظار الرجوع بعد الاختراق (س�
 const string G4 = "4️⃣ شراء ارتداد (عكس الاتجاه، نص الحجم)"
 p4On   = input.bool(true, "تفعيل الخطة 4", group = G4)
 p4ZLo  = input.float(3630, "أدنى الشمعة بين", inline = "p4z", group = G4)
-p4ZHi  = input.float(3650, "و", inline = "p4z", group = G4)
+p4ZHi  = input.float(3655, "و", inline = "p4z", group = G4)
 p4CA   = input.float(3635, "وتسكّر فوق", group = G4)
 p4Hrs  = input.int(24, "وما اكو إغلاق ساعة تحت المستوى بآخر (ساعات)", minval = 1, group = G4)
 p4SL   = input.float(3615, "الستوب", group = G4)
@@ -94,7 +94,7 @@ p5ZHi   = input.float(3724, "و", inline = "p5z", group = G5)
 p5CB    = input.float(3705, "وتسكّر تحت", group = G5)
 p5EntLo = input.float(3705, "الدخول من", inline = "p5e", group = G5)
 p5EntHi = input.float(3710, "إلى", inline = "p5e", group = G5)
-p5SL    = input.float(3727, "الستوب", group = G5)
+p5SL    = input.float(3732, "الستوب", group = G5)
 p5T1    = input.float(3689, "هدف1", inline = "p5tp", group = G5)
 p5T2    = input.float(3655, "هدف2", inline = "p5tp", group = G5)
 p5T3    = input.float(3642, "هدف3", inline = "p5tp", group = G5)
@@ -109,6 +109,12 @@ xCB  = input.float(3740, "وتسكّر تحت", group = GX)
 xSL  = input.float(3770, "الستوب", group = GX)
 xT1  = input.float(3700, "هدف1", inline = "xtp", group = GX)
 xT2  = input.float(3690, "هدف2", inline = "xtp", group = GX)
+
+// ───────────── تنبيهات تغيّر الصورة ─────────────
+const string GW = "🚦 تنبيهات تغيّر الصورة (معلومة، مو دخول)"
+wOn  = input.bool(true, "تفعيل", group = GW)
+w1Lv = input.float(3727, "إغلاق ساعة فوق آخر قمة أوطى", group = GW)
+w2Lv = input.float(3748, "إغلاق 4 ساعات فوق سقف النطاق", group = GW)
 
 // ───────────── تنبيه القرب ─────────────
 const string GN = "📡 تنبيه القرب"
@@ -273,6 +279,8 @@ var bool   xAct     = false
 var bool   xPend    = false
 var string xWhy     = ""
 var array<int> nearLast = array.new<int>(6, na)
+var bool   w1Armed  = false
+var bool   w2Armed  = false
 
 bool p2Off = not na(h4c) and h4c > p2Cxl
 
@@ -287,6 +295,7 @@ bool   mkE  = false
 bool   mkC  = false
 bool   mkB  = false
 bool   mkN  = false
+bool   mkW  = false
 
 // ════════════════════════ الفحص (بس على الشمعة المغلقة) ════════════════════════
 if barstate.isconfirmed
@@ -487,6 +496,22 @@ if barstate.isconfirmed
             else
                 xAct := false
 
+    // ─────────── تنبيهات تغيّر الصورة ───────────
+    if wOn
+        if close <= w1Lv
+            w1Armed := true
+        else if w1Armed
+            w1Armed := false
+            mkW := true
+            msg := f_join(msg, f_info("🚦 إنذار: السعر كسر آخر قمة أوطى", "📌 شمعة ساعة سكّرت فوق " + f_p(w1Lv) + ". فكرة القمم الأوطى انكسرت، والبيع من الخطة 5 صار خطر (وتتلغى إذا الإغلاق فوق " + f_p(p5Cxl) + ")."))
+        if newH4
+            if h4c <= w2Lv
+                w2Armed := true
+            else if w2Armed
+                w2Armed := false
+                mkW := true
+                msg := f_join(msg, f_info("🚦 إنذار: كسر سقف النطاق", "📌 شمعة 4 ساعات سكّرت فوق " + f_p(w2Lv) + " (إغلاقها " + f_p(h4c) + "). الاتجاه النازل القصير انكسر، والهدف الجاي منطقة 3,780-3,800 (الخطة 2 والخطة 3). البيع من الخطة 5 والإضافية صار خطر."))
+
     // ─────────── تنبيه القرب ───────────
     if nearOn and not blocked
         array<float>  nLv = array.from(p1Lvl, p4ZHi, p5CB, xCB, p2ZLo, p3Brk)
@@ -518,11 +543,12 @@ plotshape(mkE,  "إشارة إضافية",  shape.triangledown, location.aboveba
 plotshape(mkC,  "إلغاء خطة",     shape.xcross,       location.abovebar, color.gray,    text = "إلغاء",  textcolor = color.gray,    size = size.tiny)
 plotshape(mkB,  "إشارة بوقت ممنوع", shape.square,    location.belowbar, color.yellow,  text = "⛔",     textcolor = color.yellow,  size = size.tiny)
 plotshape(mkN,  "قريب من مستوى", shape.circle,       location.abovebar, color.yellow,  size = size.tiny)
+plotshape(mkW,  "إنذار تغيّر الصورة", shape.flag,    location.abovebar, color.aqua,    text = "🚦",     textcolor = color.aqua,    size = size.small)
 bgcolor(blocked ? color.new(color.gray, 88) : na, title = "وقت ممنوع")
 
 // خطوط مستويات الشروط
 hline(p1Lvl, "3635 كسر خ1",          i_showLvls ? color.new(color.red, 40)    : color(na), hline.style_dotted)
-hline(p4ZHi, "3650 منطقة خ4",         i_showLvls ? color.new(color.teal, 40)   : color(na), hline.style_dotted)
+hline(p4ZHi, "3655 حد منطقة خ4",         i_showLvls ? color.new(color.teal, 40)   : color(na), hline.style_dotted)
 hline(p1Cxl, "3655 إلغاء خ1",         i_showLvls ? color.new(color.gray, 40)   : color(na), hline.style_dotted)
 hline(p5CB,  "3705 خ5",               i_showLvls ? color.new(color.purple, 40) : color(na), hline.style_dotted)
 hline(p5Cxl, "3724 إلغاء خ5",         i_showLvls ? color.new(color.gray, 40)   : color(na), hline.style_dotted)
@@ -531,6 +557,8 @@ hline(p2ZLo, "3780 مقاومة خ2",        i_showLvls ? color.new(color.maroon
 hline(p2CB,  "3790 إغلاق خ2",         i_showLvls ? color.new(color.maroon, 40) : color(na), hline.style_dotted)
 hline(p3Brk, "3800 اختراق خ3",        i_showLvls ? color.new(color.green, 40)  : color(na), hline.style_dotted)
 hline(p2ZHi, "3815 سقف خ2",           i_showLvls ? color.new(color.maroon, 40) : color(na), hline.style_dotted)
+hline(w1Lv,  "3727 آخر قمة أوطى",     i_showLvls and wOn ? color.new(color.aqua, 40) : color(na), hline.style_dashed)
+hline(w2Lv,  "3748 سقف النطاق",       i_showLvls and wOn ? color.new(color.aqua, 40) : color(na), hline.style_dashed)
 
 // أسماء المستويات يم آخر شمعة
 var array<label> lvLbls = array.new<label>()
@@ -548,6 +576,9 @@ if barstate.islast and i_showLvls
         array.push(lvLbls, f_lvLbl(p2CB, "إغلاق خ2", color.maroon))
         array.push(lvLbls, f_lvLbl(p3Brk, "اختراق خ3 / إلغاء خ2", color.green))
         array.push(lvLbls, f_lvLbl(p2ZHi, "سقف خ2", color.maroon))
+        if wOn
+            array.push(lvLbls, f_lvLbl(w1Lv, "إنذار: آخر قمة أوطى", color.aqua))
+            array.push(lvLbls, f_lvLbl(w2Lv, "إنذار: سقف النطاق (4س)", color.aqua))
     else
         for lb in lvLbls
             label.set_x(lb, bar_index + 3)

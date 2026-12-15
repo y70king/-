@@ -40,6 +40,20 @@ def yahoo(sym, rng="10d"):
     return d["meta"], bars
 
 
+def live_spot():
+    """سعر الذهب الفوري هسه: Swissquote (وسيط فوركس، بدون حساب)، وإذا فشل gold-api."""
+    try:
+        q = get("https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD")
+        pr = q[0]["spreadProfilePrices"][0]
+        return (pr["bid"] + pr["ask"]) / 2, "Swissquote"
+    except Exception:
+        pass
+    try:
+        return get("https://api.gold-api.com/price/XAU")["price"], "gold-api"
+    except Exception:
+        return None, None
+
+
 def p(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
@@ -83,11 +97,8 @@ def h4_key(t):
 
 def main():
     meta, bars = yahoo("GC=F")
-    try:
-        spot = get("https://api.gold-api.com/price/XAU")["price"]
-        basis = meta["regularMarketPrice"] - spot
-    except Exception:
-        spot, basis = None, 0.0
+    spot, src = live_spot()
+    basis = meta["regularMarketPrice"] - spot if spot else 0.0
     now = datetime.now(timezone.utc).timestamp()
     bars = [b for b in bars if b["t"] + 3600 <= now]  # بس الشموع المسكّرة
     for b in bars:
@@ -235,7 +246,7 @@ def main():
         out.append("\n🗂️ أحداث آخر 24 ساعة:")
         for t, ev in recent:
             out.append(f"- {datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: " + " | ".join(ev))
-    out.append(f"\nℹ️ البيانات من عقود الذهب مزاحة بفرق {p(basis)}$ حتى تقرب من السبوت، فممكن تفرق كم دولار عن OANDA.")
+    out.append(f"\nℹ️ الشموع من عقود الذهب GC=F، منزّلة بفرقها عن السعر الفوري من {src or 'ماكو مصدر'} ({p(basis)}$). فممكن يفرق كم دولار عن OANDA.")
     out.append("⚠️ تحليل تعليمي مو توصية، القرار والمخاطرة عليك")
     print("\n".join(out))
 

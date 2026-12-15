@@ -7,6 +7,10 @@
 """
 import json
 import math
+import os
+import statistics
+import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -22,6 +26,8 @@ NEWS = [  # (الاسم، الوقت ببغداد، الدقائق)
     ("بنك اليابان (تقريبي)", datetime(2026, 12, 18, 6, 0, tzinfo=BGD), 30),
 ]
 UA = {"User-Agent": "Mozilla/5.0"}
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gold_data.json")
+TRIGGERS = [3635, 3650, 3655, 3705, 3724, 3740, 3760, 3780, 3790, 3800, 3815]
 
 
 def get(url):
@@ -52,6 +58,37 @@ def live_spot():
         return get("https://api.gold-api.com/price/XAU")["price"], "gold-api"
     except Exception:
         return None, None
+
+
+def load_data():
+    try:
+        with open(DATA) as f:
+            return json.load(f)
+    except Exception:
+        return {"samples": [], "state": {}}
+
+
+def save_data(d):
+    with open(DATA, "w") as f:
+        json.dump(d, f)
+
+
+def stable_basis(spot, data, meta):
+    """فرق العقود عن السبوت. Yahoo متأخر 10 دقايق، فنقارن كل قراءة سبوت قديمة
+    ويه دقيقة العقود بنفس وقتها بالضبط، وناخذ الوسيط (median) لآخر 24 قراءة."""
+    now = time.time()
+    if spot:
+        data["samples"].append([now, spot])
+    data["samples"] = [x for x in data["samples"] if now - x[0] < 72 * 3600]
+    try:
+        r = get("https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=1m&range=5d")["chart"]["result"][0]
+        m = {t: c for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if c is not None}
+        vals = [m[int(t // 60 * 60)] - sp for t, sp in data["samples"] if int(t // 60 * 60) in m]
+        if vals:
+            return statistics.median(vals[-24:]), len(vals[-24:])
+    except Exception:
+        pass
+    return (meta["regularMarketPrice"] - spot if spot else 0.0), 0
 
 
 def p(x):
@@ -97,8 +134,9 @@ def h4_key(t):
 
 def main():
     meta, bars = yahoo("GC=F")
+    data = load_data()
     spot, src = live_spot()
-    basis = meta["regularMarketPrice"] - spot if spot else 0.0
+    basis, nmatch = stable_basis(spot, data, meta)
     now = datetime.now(timezone.utc).timestamp()
     bars = [b for b in bars if b["t"] + 3600 <= now]  # بس الشموع المسكّرة
     for b in bars:
@@ -222,33 +260,53 @@ def main():
     if blk:
         out.append(f"⛔ آخر شمعة بوقت ممنوع: {blk}")
 
-    out.append("\n📋 حالة الخطط:")
-    out.append("• خ1 بيع كسر: " + ("صار كسر، فعّالة" + (" (لمس الارتداد)" if st["p1rt"] else "") if st["p1brk"] else "تنتظر إغلاق تحت 3,635"))
+    status = {}
+    status["خ1 بيع كسر"] = ("صار كسر، فعّالة" + (" (لمس الارتداد)" if st["p1rt"] else "")) if st["p1brk"] else "تنتظر إغلاق ساعة تحت 3,635"
     p2off = last_h4 is not None and last_h4["c"] > 3800
-    out.append("• خ2 بيع مقاومة: " + ("ملغاة (4س فوق 3,800)" if p2off else "إشارة فعّالة" if st["p2"] else "تنتظر رفض 3,780-3,815"))
-    out.append("• خ3 شراء اختراق: " + ("إشارة فعّالة" if st["p3"] else "صار اختراق، تنتظر رجوع" if st["p3armed"] else "تنتظر إغلاق 4س فوق 3,800"))
+    status["خ2 بيع مقاومة"] = "ملغاة (4س فوق 3,800)" if p2off else "إشارة فعّالة" if st["p2"] else "تنتظر شمعة رفض توصل 3,780-3,815 وتسكّر تحت 3,790"
+    status["خ3 شراء اختراق"] = "إشارة فعّالة" if st["p3"] else "صار اختراق، تنتظر رجوع لـ 3,790" if st["p3armed"] else "تنتظر إغلاق 4 ساعات فوق 3,800"
     clean = st["p4below"] is None or last["t"] - st["p4below"] >= 24 * 3600
-    out.append("• خ4 شراء ارتداد: " + ("إشارة فعّالة" if st["p4"] else "تنتظر رفض 3,630-3,650" if clean else "موقوفة (إغلاق تحت 3,635 خلال 24س)"))
-    out.append("• خ5 بيع ارتداد فاشل: " + ("إشارة فعّالة" if st["p5"] else "تنتظر رفض 3,705-3,724"))
-    out.append("• إضافية بيع صغير: " + ("إشارة فعّالة" if st["x"] else "تنتظر رفض 3,740-3,760"))
+    status["خ4 شراء ارتداد"] = "إشارة فعّالة" if st["p4"] else "تنتظر شمعة رفض تنزل لـ 3,630-3,650 وتسكّر فوق 3,635" if clean else "موقوفة (إغلاق تحت 3,635 خلال 24س)"
+    status["خ5 بيع ارتداد فاشل"] = "إشارة فعّالة" if st["p5"] else "تنتظر شمعة رفض توصل 3,705-3,724 وتسكّر تحت 3,705"
+    status["إضافية بيع صغير"] = "إشارة فعّالة" if st["x"] else "تنتظر شمعة رفض توصل 3,740-3,760 وتسكّر تحت 3,740"
+    out.append("\n📋 حالة الخطط:")
+    out += [f"• {k}: {v}" for k, v in status.items()]
 
-    near = []
+    near, near_keys = [], []
     for lv, up, nm in [(3635, True, "خ1"), (3650, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
         d = last["c"] - lv if up else lv - last["c"]
         if 0 <= d <= NEAR:
             near.append(f"{p(lv)} ({nm}) على بعد {p(d)}$ {'فوق' if up else 'تحت'}")
+            near_keys.append(lv)
     out.append("\n📡 قريب من: " + ("، ".join(near) if near else "ماكو مستوى ضمن 10$"))
+    edge = [lv for lv in TRIGGERS if abs(last["c"] - lv) <= 3]
+    if edge:
+        out.append("⚠️ الإغلاق على حافة " + "، ".join(p(x) for x in edge) + " (ضمن 3$)، تأكد من شارت OANDA لأن أرقامي تقريبية")
 
-    now_ev = [e for t, ev in events if t == last["t"] for e in ev]
-    out.append("\n🚨 إشارات آخر شمعة: " + ("\n" + "\n".join(now_ev) if now_ev else "ماكو"))
-    recent = [(t, ev) for t, ev in events if last["t"] - t < 24 * 3600 and t != last["t"]]
-    if recent:
-        out.append("\n🗂️ أحداث آخر 24 ساعة:")
-        for t, ev in recent:
-            out.append(f"- {datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: " + " | ".join(ev))
-    out.append(f"\nℹ️ الشموع من عقود الذهب GC=F، منزّلة بفرقها عن السعر الفوري من {src or 'ماكو مصدر'} ({p(basis)}$). فممكن يفرق كم دولار عن OANDA.")
+    # شنو الجديد من آخر تشغيل
+    prev = data.get("state", {})
+    last_seen = prev.get("last_bar_t", last["t"] - 1)
+    new = []
+    for t, ev in events:
+        if t > last_seen:
+            new += [f"{datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: {e}" for e in ev]
+    for k, v in status.items():
+        if prev.get("status", {}).get(k) not in (None, v):
+            new.append(f"تغيّرت حالة {k}: {v}")
+    for lv in near_keys:
+        if lv not in prev.get("near", []):
+            new.append(f"📡 السعر صار قريب من {p(lv)}")
+    data["state"] = {"last_bar_t": last["t"], "status": status, "near": near_keys}
+    save_data(data)
+
+    if new:
+        out.insert(0, "🆕 الجديد:\n" + "\n".join(new) + "\n")
+    out.append(f"\nℹ️ الشموع من عقود الذهب GC=F، منزّلة بفرق {p(basis)}$ عن السعر الفوري ({src or 'ماكو مصدر'}، وسيط {nmatch} قراءة). ممكن تفرق كم دولار عن OANDA.")
     out.append("⚠️ تحليل تعليمي مو توصية، القرار والمخاطرة عليك")
-    print("\n".join(out))
+    if not new and "--full" not in sys.argv:
+        print(f"NO_CHANGE | {datetime.now(BGD).strftime('%H:%M')} | السبوت {p(spot) if spot else '?'} | آخر إغلاق {p(last['c'])}")
+    else:
+        print("\n".join(out))
 
 
 if __name__ == "__main__":

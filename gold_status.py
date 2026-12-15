@@ -137,7 +137,8 @@ def main():
     data = load_data()
     spot, src = live_spot()
     basis, nmatch = stable_basis(spot, data, meta)
-    now = datetime.now(timezone.utc).timestamp()
+    # Yahoo متأخر ~10 دقايق، فالشمعة تعتبر مسكّرة بس إذا البيانات غطّت نهايتها
+    now = min(datetime.now(timezone.utc).timestamp(), meta.get("regularMarketTime") or 1e12)
     bars = [b for b in bars if b["t"] + 3600 <= now]  # بس الشموع المسكّرة
     for b in bars:
         for k in "ohlc":
@@ -249,6 +250,8 @@ def main():
     out = [f"🕐 آخر شمعة ساعة مسكّرة: {t_last} بغداد"]
     out.append(f"💰 الذهب (تقريبي XAUUSD): إغلاق {p(last['c'])} | أعلى {p(last['h'])} | أدنى {p(last['l'])}"
                + (f" | السبوت هسه {p(spot)}" if spot else ""))
+    if h4_closed:
+        last_h4 = h4_closed[-1]
     if last_h4:
         out.append(f"🕓 آخر شمعة 4 ساعات مسكّرة: إغلاق {p(last_h4['c'])}")
     try:

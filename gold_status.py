@@ -105,18 +105,23 @@ def oanda_bars(ybars):
     except Exception:
         return None
     best = None
-    for k in range(4):
-        n = min(len(ob), len(ybars) - k, 48)
-        if n < 24:
-            continue
-        diffs = [ybars[-1 - k - i]["c"] - ob[-1 - i][3] for i in range(n)]
-        med = statistics.median(diffs)
-        mad = statistics.mean(abs(x - med) for x in diffs)
-        if best is None or mad < best[0]:
-            best = (mad, k)
+    # Yahoo متأخر ~10 دقايق، فبأول دقايق الساعة شارت TradingView يكون عنده شمعة
+    # جديدة (مفتوحة) ما موجودة بـ Yahoo: j يشيل هالشموع الزايدة من آخر OANDA.
+    for j in range(3):
+        for k in range(4):
+            n = min(len(ob) - j, len(ybars) - k, 48)
+            if n < 24:
+                continue
+            diffs = [ybars[-1 - k - i]["c"] - ob[-1 - j - i][3] for i in range(n)]
+            med = statistics.median(diffs)
+            mad = statistics.mean(abs(x - med) for x in diffs)
+            if best is None or mad < best[0]:
+                best = (mad, k, j)
     if best is None or best[0] > 3:
         return None
-    k = best[1]
+    k, j = best[1], best[2]
+    if j:
+        ob = ob[:-j]
     out = []
     for i in range(1, min(len(ob), len(ybars) - k) + 1):
         y, o = ybars[-k - i], ob[-i]

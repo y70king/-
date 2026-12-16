@@ -25,7 +25,7 @@ NEWS = [  # (الاسم، الوقت ببغداد، الدقائق)
     ("بنك اليابان (تقريبي)", datetime(2026, 12, 18, 6, 0, tzinfo=BGD), 30),
 ]
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gold_data.json")
-TRIGGERS = [3635, 3655, 3705, 3724, 3727, 3740, 3748, 3760, 3780, 3790, 3800, 3815]
+TRIGGERS = [3595, 3612, 3635, 3655, 3705, 3724, 3727, 3740, 3748, 3760, 3780, 3790, 3800, 3815]
 
 
 def tv_run(sym="OANDA:XAUUSD", only_last=False):
@@ -166,7 +166,8 @@ def main():
     events = []  # (وقت الشمعة، نص)
     trades = []
     st = dict(p1armed=False, p1brk=False, p1brkt=None, p1rt=False, p2=False, p3armed=False, p3t=None,
-              p3=False, p4=False, p4below=None, p5=False, x=False, p6armed=False, p6t=None, p6=False)
+              p3=False, p4=False, p4below=None, p5=False, x=False, p6armed=False, p6t=None, p6=False,
+              p7armed=False, p7=False, p7t=None, p7rt=False, p8=False)
     h4i = 0
     last_h4 = None
     prev_h4 = None
@@ -278,6 +279,27 @@ def main():
                 st.update(p6armed=False, p6=True)
                 ev.append(f"🔔 الخطة 6 شراء بعد كسر كاذب: رجوع لـ 3,645-3,655 ورفض من تحت، و4 ساعات فوق 3,642. دخول 3,650-3,655 (قريب {p(c)}) | ستوب 3,628 | أهداف 3,690/3,705 | لوت {lot(c - 3628, True)} | عكس الاتجاه")
                 new_trades.append(dict(name="الخطة 6", sell=False, sl=3628, tps=[3690, 3705], hits=[]))
+        # الخطة 7: بيع إذا كسر قاع اليوم (ويه الاتجاه): إغلاق ساعة تحت 3,612
+        if st["p7"] and (c > 3635 or l <= 3560 or h >= 3642):
+            if c > 3635:
+                ev.append("❌ الخطة 7 تلغت (إغلاق فوق 3,635)")
+            st["p7"] = False
+        if not st["p7"] and c >= 3612:
+            st["p7armed"] = True
+        if st["p7armed"] and not st["p7"] and c < 3612:
+            st.update(p7armed=False, p7=True, p7t=b["t"], p7rt=False)
+            ev.append(f"🔔 الخطة 7 بيع كسر قاع اليوم: إغلاق ساعة تحت 3,612 ({p(c)}). الأفضل دخول على ارتداد 3,615-3,625 | ستوب 3,642 | أهداف 3,590/3,560 | لوت {lot(22)}")
+            new_trades.append(dict(name="الخطة 7", sell=True, sl=3642, tps=[3590, 3560], hits=[]))
+        elif st["p7"] and not st["p7rt"] and b["t"] > st["p7t"] and h >= 3615:
+            st["p7rt"] = True
+            ev.append(f"🔔 الخطة 7 ارتداد بعد الكسر: لمس 3,615. منطقة الدخول 3,615-3,625 | ستوب 3,642 | أهداف 3,590/3,560 | لوت {lot(22)}")
+        # الخطة 8: شراء من دعم اليومي 3,585-3,595 (عكس الاتجاه، نص الحجم)
+        if st["p8"] and (l <= 3568 or c > 3655):
+            st["p8"] = False
+        if not st["p8"] and 3585 <= l <= 3595 and c > 3595 and bull_rej(b):
+            st["p8"] = True
+            ev.append(f"🔔 الخطة 8 شراء من دعم اليومي: رفض من تحت على 3,585-3,595. دخول قريب {p(c)} | ستوب 3,568 | أهداف 3,625/3,655 | لوت {lot(c - 3568, True)} | عكس الاتجاه")
+            new_trades.append(dict(name="الخطة 8", sell=False, sl=3568, tps=[3625, 3655], hits=[]))
         # الإضافية
         if st["x"] and (h >= 3770 or c < 3700):
             st["x"] = False
@@ -329,6 +351,8 @@ def main():
     status["خ4 شراء ارتداد"] = "إشارة فعّالة" if st["p4"] else "تنتظر شمعة رفض تنزل لـ 3,630-3,655 وتسكّر فوق 3,635" if clean else "موقوفة (إغلاق تحت 3,635 خلال 24س)"
     status["خ5 بيع ارتداد فاشل"] = "إشارة فعّالة" if st["p5"] else "تنتظر شمعة رفض توصل 3,705-3,724 وتسكّر تحت 3,705"
     status["خ6 شراء كسر كاذب"] = "إشارة فعّالة" if st["p6"] else "صار كسر كاذب، تنتظر رجوع لـ 3,645-3,655 بشمعة رفض" if st["p6armed"] else "تنتظر إغلاق ساعة فوق 3,655 (إلغاء خ1)"
+    status["خ7 بيع كسر قاع اليوم"] = ("صار كسر، فعّالة" + (" (لمس الارتداد)" if st["p7rt"] else "")) if st["p7"] else "تنتظر إغلاق ساعة تحت 3,612"
+    status["خ8 شراء دعم اليومي"] = "إشارة فعّالة" if st["p8"] else "تنتظر شمعة رفض تنزل لـ 3,585-3,595 وتسكّر فوق 3,595"
     status["إضافية بيع صغير"] = "إشارة فعّالة" if st["x"] else "تنتظر شمعة رفض توصل 3,740-3,760 وتسكّر تحت 3,740"
     if trades:
         out.append("\n📈 إشارات بعدها مفتوحة: " + "، ".join(f"{t['name']} (وصلت {len(t['hits'])} من {len(t['tps'])} أهداف، الستوب {p(t['sl'])})" for t in trades))
@@ -336,7 +360,7 @@ def main():
     out += [f"• {k}: {v}" for k, v in status.items()]
 
     near, near_keys = [], []
-    for lv, up, nm in [(3635, True, "خ1"), (3655, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
+    for lv, up, nm in [(3612, True, "خ7"), (3595, True, "خ8"), (3635, True, "خ1"), (3655, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
         d = last["c"] - lv if up else lv - last["c"]
         if 0 <= d <= NEAR:
             near.append(f"{p(lv)} ({nm}) على بعد {p(d)}$ {'فوق' if up else 'تحت'}")

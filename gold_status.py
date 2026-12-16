@@ -62,22 +62,43 @@ def is_open(t):
     return True
 
 
-def chart_bars():
-    """شموع OANDA من الشارت، وكل شمعة ياخذ وقتها بالعد لورا من الساعة الحالية
-    (آخر شمعة بالشارت هي الشمعة المفتوحة هسه، أو آخر شمعة قبل ما يسكّر السوق)."""
+def next_open(t, step):
+    t += step
+    while not is_open(t):
+        t += step
+    return t
+
+
+def chart_bars(anchors=None):
+    """شموع OANDA من الشارت ويه أوقاتها. الشارت ما يعطي الوقت، فنثبّت الأوقات على شمعة
+    مسكّرة نعرف وقتها من فحص سابق (نفس الأرقام بالضبط)، ونعد منها لقدام ولورا بساعات التداول.
+    إذا ما لگينا وحدة، نعد لورا من الساعة الحالية (آخر شمعة = الشمعة المفتوحة)."""
     d = tv_run()
     ob = d["bars"]
-    t = int(time.time() // 3600 * 3600)
-    while not is_open(t):
-        t -= 3600
-    times = []
-    while len(times) < len(ob):
-        times.append(t)
-        t -= 3600
-        while not is_open(t):
-            t -= 3600
-    times.reverse()
-    return [{"t": tt, "o": o[0], "h": o[1], "l": o[2], "c": o[3]} for tt, o in zip(times, ob)], d["last"][3]
+    j = tj = None
+    for at, aohlc in (anchors or []):
+        for i in range(len(ob) - 1, -1, -1):
+            if [round(x, 3) for x in ob[i]] == [round(x, 3) for x in aohlc]:
+                j, tj = i, at
+                break
+        if j is not None:
+            break
+    if j is None:
+        j = len(ob) - 1
+        tj = int(time.time() // 3600 * 3600)
+        while not is_open(tj):
+            tj -= 3600
+    times = [0] * len(ob)
+    times[j] = tj
+    for i in range(j + 1, len(ob)):
+        times[i] = next_open(times[i - 1], 3600)
+    for i in range(j - 1, -1, -1):
+        times[i] = next_open(times[i + 1], -3600)
+    bars = [{"t": tt, "o": o[0], "h": o[1], "l": o[2], "c": o[3]} for tt, o in zip(times, ob)]
+    # الشمعة المفتوحة ما تنحسب ولا يصير وقتها بالمستقبل
+    now = time.time()
+    bars = [b for b in bars if b["t"] <= now]
+    return bars, d["last"][3]
 
 
 def load_data():
@@ -175,7 +196,7 @@ def main():
     data = load_data()
     data.pop("samples", None)
     try:
-        allbars, spot = chart_bars()
+        allbars, spot = chart_bars(data.get("state", {}).get("anchors"))
     except Exception as e:
         print(f"ERROR | ما گدرت أفتح شارت TradingView: {e}")
         return
@@ -423,7 +444,9 @@ def main():
     for lv in near_keys:
         if lv not in prev.get("near", []):
             new.append(f"📡 السعر صار قريب من {p(lv)}")
+    closed = [b for b in bars if b["t"] + 3600 <= time.time()]
     data["state"] = {"last_bar_t": last["t"], "status": status, "near": near_keys,
+                     "anchors": [[b["t"], [b["o"], b["h"], b["l"], b["c"]]] for b in closed[-1:-6:-1]],
                      "reported": sorted(k for k in reported if int(k.split("|")[0]) >= cutoff)}
     save_data(data)
 

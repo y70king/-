@@ -349,17 +349,24 @@ def main():
     # شنو الجديد من آخر تشغيل
     prev = data.get("state", {})
     last_seen = prev.get("last_bar_t", last["t"] - 1)
+    # كل حدث نتذكر إذا انذكر قبل (بوقته ونصه)، حتى ما يضيع حدث ولا يتكرر
+    reported = set(prev.get("reported", [f"{t}|{e}" for t, ev in events if t <= last_seen for e in ev]))
     new = []
     for t, ev in events:
-        if t > last_seen:
-            new += [f"{datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: {e}" for e in ev]
+        for e in ev:
+            key = f"{t}|{e}"
+            if key not in reported:
+                reported.add(key)
+                new.append(f"{datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: {e}")
+    cutoff = last["t"] - 10 * 24 * 3600
     for k, v in status.items():
         if prev.get("status", {}).get(k) not in (None, v):
             new.append(f"تغيّرت حالة {k}: {v}")
     for lv in near_keys:
         if lv not in prev.get("near", []):
             new.append(f"📡 السعر صار قريب من {p(lv)}")
-    data["state"] = {"last_bar_t": last["t"], "status": status, "near": near_keys}
+    data["state"] = {"last_bar_t": last["t"], "status": status, "near": near_keys,
+                     "reported": sorted(k for k in reported if int(k.split("|")[0]) >= cutoff)}
     save_data(data)
 
     if new:

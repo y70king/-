@@ -46,7 +46,10 @@ theme:"dark",style:"1",locale:"en",width:1200,height:700,hide_side_toolbar:true,
     for (let x = 1118; x >= 5; x -= 1) {
       await page.mouse.move(x, 350);
       const v = await read();
-      if (v && (!prev || v.join() !== prev.join())) { bars.push(v); prev = v; }
+      if (!v || (prev && v.join() === prev.join())) continue;
+      // الشمعة المفتوحة تتغير وإحنا نمر عليها (السعر يتحرك)، فنفس الفتح = نفس الشمعة: نحدّثها بدل ما نضيف وحدة جديدة
+      if (prev && v[0] === prev[0]) bars[bars.length - 1] = v; else bars.push(v);
+      prev = v;
     }
     await page.mouse.move(1150, 690);
     bars.reverse();

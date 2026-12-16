@@ -1,16 +1,19 @@
 // يفتح شارت TradingView الحقيقي (OANDA:XAUUSD فريم ساعة) بمتصفح مخفي،
 // ويصوّره، ويقرا OHLC لكل شمعة من خانة المعلومات بأعلى الشارت (بالمرور على الشموع).
-// الاستخدام: node tv_bars.js <مسار الصورة>   → يطبع JSON: {bars:[[o,h,l,c],...], last:[...]}
+// الاستخدام: node tv_bars.js <مسار الصورة> [الرمز] [last]   → يطبع JSON: {bars:[[o,h,l,c],...], last:[...]}
+// ويه last: يقرا الشمعة الأخيرة بس، بدون صورة وبدون مرور على الشموع (للدولار مثلاً).
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
 (async () => {
   const shot = process.argv[2] || path.join(__dirname, 'tv_chart.png');
+  const symbol = process.argv[3] || 'OANDA:XAUUSD';
+  const onlyLast = process.argv[4] === 'last';
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#131722">
 <div id="tv" style="width:1200px;height:700px"></div>
 <script src="https://s3.tradingview.com/tv.js"></script>
-<script>new TradingView.widget({container_id:"tv",symbol:"OANDA:XAUUSD",interval:"60",timezone:"Asia/Baghdad",
+<script>new TradingView.widget({container_id:"tv",symbol:"${symbol}",interval:"60",timezone:"Asia/Baghdad",
 theme:"dark",style:"1",locale:"en",width:1200,height:700,hide_side_toolbar:true,allow_symbol_change:false,save_image:false});</script>
 </body></html>`;
   const tmp = path.join(require('os').tmpdir(), 'tv_widget_' + process.pid + '.html');
@@ -34,6 +37,7 @@ theme:"dark",style:"1",locale:"en",width:1200,height:700,hide_side_toolbar:true,
     let last = null;
     for (let i = 0; i < 40 && !last; i++) { await page.waitForTimeout(500); last = await read(); }
     if (!last) throw new Error('legend not found');
+    if (onlyLast) { console.log(JSON.stringify({ bars: [], last })); return; }
     await page.waitForTimeout(2000);
     await page.screenshot({ path: shot });
     // نمشي بالماوس من اليمين لليسار ونجمع الشموع المختلفة بالترتيب

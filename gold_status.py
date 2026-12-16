@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """تقرير حالة الذهب بالعراقي، نفس منطق مؤشر gold_plans_alerts.pine (تقريبي).
 
-مصدر البيانات: شموع ساعة لعقود الذهب GC=F من Yahoo، مزاحة بفرق السعر
-(العقود − السبوت) حتى تقرب من XAUUSD. الفرق ويه OANDA ممكن يكون كم دولار،
-فالتنبيه الدقيق هو تنبيه TradingView. تحليل تعليمي مو توصية.
+مصدر البيانات: شارت TradingView الحقيقي (OANDA:XAUUSD فريم ساعة) بس. السكربت يفتح
+الشارت بمتصفح مخفي ويقرا كل شمعة منه، ويقرا الدولار من شارت CAPITALCOM:DXY.
+تحليل تعليمي مو توصية.
 """
 import json
 import math
 import os
-import statistics
 import sys
 import time
-import urllib.request
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 BALANCE = 1000.0
 RISK_PCT = 1.0
@@ -25,39 +24,60 @@ NEWS = [  # (الاسم، الوقت ببغداد، الدقائق)
     ("المؤتمر الصحفي", datetime(2026, 12, 17, 16, 45, tzinfo=BGD), 30),
     ("بنك اليابان (تقريبي)", datetime(2026, 12, 18, 6, 0, tzinfo=BGD), 30),
 ]
-UA = {"User-Agent": "Mozilla/5.0"}
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gold_data.json")
 TRIGGERS = [3635, 3655, 3705, 3724, 3727, 3740, 3748, 3760, 3780, 3790, 3800, 3815]
 
 
-def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
-        return json.load(r)
+def tv_run(sym="OANDA:XAUUSD", only_last=False):
+    """يفتح شارت TradingView بمتصفح مخفي (tv_bars.js) ويرجع {bars, last}. يحاول مرتين."""
+    import subprocess
+    cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "tv_bars.js"), SHOT, sym]
+    if only_last:
+        cmd.append("last")
+    err = "?"
+    for _ in range(2):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+            d = json.loads(r.stdout.strip().splitlines()[-1])
+            if d.get("last"):
+                return d
+            err = d.get("error", "ماكو بيانات")
+        except Exception as e:
+            err = str(e)
+    raise RuntimeError(err)
 
 
-def yahoo(sym, rng="10d"):
-    d = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?interval=1h&range={rng}")["chart"]["result"][0]
-    q = d["indicators"]["quote"][0]
-    bars = []
-    for i, t in enumerate(d["timestamp"]):
-        o, h, l, c = q["open"][i], q["high"][i], q["low"][i], q["close"][i]
-        if None not in (o, h, l, c):
-            bars.append({"t": t, "o": o, "h": h, "l": l, "c": c})
-    return d["meta"], bars
+NY = ZoneInfo("America/New_York")
 
 
-def live_spot():
-    """سعر الذهب الفوري هسه: Swissquote (وسيط فوركس، بدون حساب)، وإذا فشل gold-api."""
-    try:
-        q = get("https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD")
-        pr = q[0]["spreadProfilePrices"][0]
-        return (pr["bid"] + pr["ask"]) / 2, "Swissquote"
-    except Exception:
-        pass
-    try:
-        return get("https://api.gold-api.com/price/XAU")["price"], "gold-api"
-    except Exception:
-        return None, None
+def is_open(t):
+    """هل شمعة الساعة اللي تبدي بـ t موجودة بـ OANDA؟ الذهب مسكّر يومياً 17:00-18:00
+    بتوقيت نيويورك، وبالأسبوع من الجمعة 17:00 للأحد 18:00 (نيويورك)."""
+    n = datetime.fromtimestamp(t, NY)
+    wd, h = n.weekday(), n.hour  # الاثنين = 0
+    if h == 17:
+        return False
+    if wd == 5 or (wd == 4 and h >= 17) or (wd == 6 and h < 18):
+        return False
+    return True
+
+
+def chart_bars():
+    """شموع OANDA من الشارت، وكل شمعة ياخذ وقتها بالعد لورا من الساعة الحالية
+    (آخر شمعة بالشارت هي الشمعة المفتوحة هسه، أو آخر شمعة قبل ما يسكّر السوق)."""
+    d = tv_run()
+    ob = d["bars"]
+    t = int(time.time() // 3600 * 3600)
+    while not is_open(t):
+        t -= 3600
+    times = []
+    while len(times) < len(ob):
+        times.append(t)
+        t -= 3600
+        while not is_open(t):
+            t -= 3600
+    times.reverse()
+    return [{"t": tt, "o": o[0], "h": o[1], "l": o[2], "c": o[3]} for tt, o in zip(times, ob)], d["last"][3]
 
 
 def load_data():
@@ -73,61 +93,7 @@ def save_data(d):
         json.dump(d, f)
 
 
-def stable_basis(spot, data, meta):
-    """فرق العقود عن السبوت. Yahoo متأخر 10 دقايق، فنقارن كل قراءة سبوت قديمة
-    ويه دقيقة العقود بنفس وقتها بالضبط، وناخذ الوسيط (median) لآخر 24 قراءة."""
-    now = time.time()
-    if spot:
-        data["samples"].append([now, spot])
-    data["samples"] = [x for x in data["samples"] if now - x[0] < 72 * 3600]
-    try:
-        r = get("https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=1m&range=5d")["chart"]["result"][0]
-        m = {t: c for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if c is not None}
-        vals = [m[int(t // 60 * 60)] - sp for t, sp in data["samples"] if int(t // 60 * 60) in m]
-        if vals:
-            return statistics.median(vals[-24:]), len(vals[-24:])
-    except Exception:
-        pass
-    return (meta["regularMarketPrice"] - spot if spot else 0.0), 0
-
-
 SHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tv_chart.png")
-
-
-def oanda_bars(ybars):
-    """يقرا شموع OANDA:XAUUSD من شارت TradingView (tv_bars.js)، ويعطيها أوقات
-    من شموع Yahoo (نفس أوقات التداول) بعد ما يطابق الإغلاقات. يرجع None إذا فشل."""
-    import subprocess
-    try:
-        r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "tv_bars.js"), SHOT],
-                           capture_output=True, text=True, timeout=240)
-        ob = json.loads(r.stdout.strip().splitlines()[-1])["bars"]
-    except Exception:
-        return None
-    best = None
-    # Yahoo متأخر ~10 دقايق، فبأول دقايق الساعة شارت TradingView يكون عنده شمعة
-    # جديدة (مفتوحة) ما موجودة بـ Yahoo: j يشيل هالشموع الزايدة من آخر OANDA.
-    for j in range(3):
-        for k in range(4):
-            n = min(len(ob) - j, len(ybars) - k, 48)
-            if n < 24:
-                continue
-            diffs = [ybars[-1 - k - i]["c"] - ob[-1 - j - i][3] for i in range(n)]
-            med = statistics.median(diffs)
-            mad = statistics.mean(abs(x - med) for x in diffs)
-            if best is None or mad < best[0]:
-                best = (mad, k, j)
-    if best is None or best[0] > 3:
-        return None
-    k, j = best[1], best[2]
-    if j:
-        ob = ob[:-j]
-    out = []
-    for i in range(1, min(len(ob), len(ybars) - k) + 1):
-        y, o = ybars[-k - i], ob[-i]
-        out.append({"t": y["t"], "o": o[0], "h": o[1], "l": o[2], "c": o[3]})
-    out.reverse()
-    return out
 
 
 def p(x):
@@ -172,24 +138,14 @@ def h4_key(t):
 
 
 def main():
-    meta, bars = yahoo("GC=F")
     data = load_data()
-    spot, src = live_spot()
-    basis, nmatch = stable_basis(spot, data, meta)
-    ob = oanda_bars(bars)
-    if ob:
-        # شموع OANDA الحقيقية من شارت TradingView
-        real_now = datetime.now(timezone.utc).timestamp()
-        bars = [b for b in ob if b["t"] + 3600 <= real_now]
-        data_src = "OANDA"
-    else:
-        # Yahoo متأخر ~10 دقايق، فالشمعة تعتبر مسكّرة بس إذا البيانات غطّت نهايتها
-        now = min(datetime.now(timezone.utc).timestamp(), meta.get("regularMarketTime") or 1e12)
-        bars = [b for b in bars if b["t"] + 3600 <= now]  # بس الشموع المسكّرة
-        for b in bars:
-            for k in "ohlc":
-                b[k] -= basis
-        data_src = "GC=F"
+    data.pop("samples", None)
+    try:
+        allbars, spot = chart_bars()
+    except Exception as e:
+        print(f"ERROR | ما گدرت أفتح شارت TradingView: {e}")
+        return
+    bars = [b for b in allbars if b["t"] + 3600 <= time.time()]  # بس الشموع المسكّرة
     for i, b in enumerate(bars):
         b["week_open"] = i > 0 and b["t"] - bars[i - 1]["t"] > 24 * 3600
 
@@ -332,15 +288,13 @@ def main():
     last = bars[-1]
     t_last = datetime.fromtimestamp(last["t"] + 3600, BGD).strftime("%Y-%m-%d %H:%M")
     out = [f"🕐 آخر شمعة ساعة مسكّرة: {t_last} بغداد"]
-    out.append(f"💰 الذهب ({'OANDA' if data_src == 'OANDA' else 'تقريبي XAUUSD'}): إغلاق {p(last['c'])} | أعلى {p(last['h'])} | أدنى {p(last['l'])}"
-               + (f" | السبوت هسه {p(spot)}" if spot else ""))
+    out.append(f"💰 الذهب (OANDA): إغلاق {p(last['c'])} | أعلى {p(last['h'])} | أدنى {p(last['l'])} | السعر هسه {p(spot)}")
     if h4_closed:
         last_h4 = h4_closed[-1]
     if last_h4:
         out.append(f"🕓 آخر شمعة 4 ساعات مسكّرة: إغلاق {p(last_h4['c'])}")
     try:
-        dmeta, _ = yahoo("DX-Y.NYB", "2d")
-        out.append(f"💵 DXY: {p(dmeta['regularMarketPrice'])}")
+        out.append(f"💵 DXY: {p(tv_run('CAPITALCOM:DXY', only_last=True)['last'][3])}")
     except Exception:
         pass
     blk = blocked(last)
@@ -370,7 +324,7 @@ def main():
     out.append("\n📡 قريب من: " + ("، ".join(near) if near else "ماكو مستوى ضمن 10$"))
     edge = [lv for lv in TRIGGERS if abs(last["c"] - lv) <= 3]
     if edge:
-        out.append("⚠️ الإغلاق على حافة " + "، ".join(p(x) for x in edge) + " (ضمن 3$)" + ("، تأكد من الشارت قبل أي قرار" if data_src == "OANDA" else "، تأكد من شارت OANDA لأن أرقامي تقريبية"))
+        out.append("⚠️ الإغلاق على حافة " + "، ".join(p(x) for x in edge) + " (ضمن 3$)" + "، تأكد من الشارت قبل أي قرار")
 
     # شنو الجديد من آخر تشغيل
     prev = data.get("state", {})
@@ -390,13 +344,10 @@ def main():
 
     if new:
         out.insert(0, "🆕 الجديد:\n" + "\n".join(new) + "\n")
-    if data_src == "OANDA":
-        out.append(f"\nℹ️ الشموع من شارت TradingView الحقيقي (OANDA:XAUUSD)، وصورة الشارت محفوظة بـ {SHOT}.")
-    else:
-        out.append(f"\nℹ️ ما گدرت أقرا شارت OANDA، فالشموع من عقود الذهب GC=F منزّلة بفرق {p(basis)}$ عن السعر الفوري ({src or 'ماكو مصدر'}، وسيط {nmatch} قراءة). ممكن تفرق كم دولار عن OANDA.")
+    out.append(f"\nℹ️ كلشي من شارت TradingView الحقيقي (OANDA:XAUUSD)، وصورة الشارت محفوظة بـ {SHOT}.")
     out.append("⚠️ تحليل تعليمي مو توصية، القرار والمخاطرة عليك")
     if not new and "--full" not in sys.argv:
-        print(f"NO_CHANGE | {datetime.now(BGD).strftime('%H:%M')} | السبوت {p(spot) if spot else '?'} | آخر إغلاق {p(last['c'])}")
+        print(f"NO_CHANGE | {datetime.now(BGD).strftime('%H:%M')} | السعر {p(spot)} | آخر إغلاق {p(last['c'])}")
     else:
         print("\n".join(out))
 

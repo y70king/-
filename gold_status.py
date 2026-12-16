@@ -203,6 +203,7 @@ def main():
         h4_closed = h4
 
     events = []  # (وقت الشمعة، نص)
+    trades = []
     st = dict(p1armed=False, p1brk=False, p1brkt=None, p1rt=False, p2=False, p3armed=False, p3t=None,
               p3=False, p4=False, p4below=None, p5=False, x=False)
     h4i = 0
@@ -210,6 +211,19 @@ def main():
     prev_h4 = None
     for b in bars:
         ev = []
+        new_trades = []
+        # متابعة الصفقات اللي طلعت إشاراتها: وصول الأهداف أو ضرب الستوب
+        for tr in trades:
+            for i, tp in enumerate(tr["tps"]):
+                if i not in tr["hits"] and (b["l"] <= tp if tr["sell"] else b["h"] >= tp):
+                    tr["hits"].append(i)
+                    ev.append(f"🎯 {tr['name']} وصلت الهدف {i + 1} ({p(tp)})" + (" وهذا آخر هدف" if i == len(tr["tps"]) - 1 else ""))
+            if b["h"] >= tr["sl"] if tr["sell"] else b["l"] <= tr["sl"]:
+                ev.append(f"🛑 {tr['name']} ضربت الستوب ({p(tr['sl'])})" + (f" بعد ما وصلت {len(tr['hits'])} هدف" if tr["hits"] else ""))
+                tr["done"] = True
+            if len(tr["hits"]) == len(tr["tps"]):
+                tr["done"] = True
+        trades = [t for t in trades if not t.get("done")]
         new_h4 = False
         while h4i < len(h4_closed) and h4_closed[h4i]["end"] <= b["t"]:
             prev_h4, last_h4 = last_h4, h4_closed[h4i]
@@ -227,9 +241,11 @@ def main():
         if st["p1armed"] and not st["p1brk"] and c < 3635:
             st.update(p1armed=False, p1brk=True, p1brkt=b["t"], p1rt=False)
             ev.append(f"🔔 الخطة 1 بيع كسر: إغلاق ساعة تحت 3,635. دخول 3,630-3,635 أو ارتداد 3,635-3,645 | ستوب 3,672 (أو 3,665) | أهداف 3,600/3,560/3,510 | لوت {lot(42)}")
+            new_trades.append(dict(name="الخطة 1", sell=True, sl=3672, tps=[3600, 3560, 3510], hits=[]))
         elif st["p1brk"] and not st["p1rt"] and b["t"] > st["p1brkt"] and h >= 3635 and l <= 3650:
             st["p1rt"] = True
             ev.append(f"🔔 الخطة 1 ارتداد بعد الكسر: لمس 3,635-3,650. دخول 3,635-3,645 | ستوب 3,665 | لوت {lot(30)}")
+            new_trades.append(dict(name="الخطة 1 (ارتداد)", sell=True, sl=3665, tps=[3600, 3560, 3510], hits=[]))
         # الخطة 2
         p2off = last_h4 is not None and last_h4["c"] > 3800
         if st["p2"]:
@@ -243,6 +259,7 @@ def main():
         if not st["p2"] and not p2off and (p2h1 or p2h4):
             st["p2"] = True
             ev.append(f"🔔 الخطة 2 بيع من المقاومة ({'ساعة' if p2h1 else '4 ساعات'}): رفض من فوق. دخول قريب {p(c)} | ستوب 3,825 | أهداف 3,740/3,690/3,645 | لوت {lot(3825 - c)}")
+            new_trades.append(dict(name="الخطة 2", sell=True, sl=3825, tps=[3740, 3690, 3645], hits=[]))
         # الخطة 3
         if st["p3"] and (l <= 3748 or c > 3830):
             st["p3"] = False
@@ -256,6 +273,7 @@ def main():
         if st["p3armed"] and not st["p3"] and l <= 3790 and c >= 3780:
             st.update(p3armed=False, p3=True)
             ev.append(f"🔔 الخطة 3 شراء اختراق: رجوع لـ 3,790 بعد إغلاق 4 ساعات فوق 3,800. دخول 3,780-3,790 | ستوب 3,748 | أهداف 3,830/3,852/3,870 | لوت {lot(42, True)}")
+            new_trades.append(dict(name="الخطة 3", sell=False, sl=3748, tps=[3830, 3852, 3870], hits=[]))
         # الخطة 4
         if st["p4"] and (l <= 3615 or c < 3635 or c > 3700):
             st["p4"] = False
@@ -263,6 +281,7 @@ def main():
         if not st["p4"] and clean and 3630 <= l <= 3655 and c > 3635 and bull_rej(b):
             st["p4"] = True
             ev.append(f"🔔 الخطة 4 شراء ارتداد: رفض من تحت. دخول قريب {p(c)} | ستوب 3,615 | أهداف 3,700/3,740 | لوت {lot(c - 3615, True)} | الأفضل تنتظر شمعة ساعة تسكّر فوق 3,655")
+            new_trades.append(dict(name="الخطة 4", sell=False, sl=3615, tps=[3700, 3740], hits=[]))
         if c < 3635:
             st["p4below"] = b["t"]
         # الخطة 5
@@ -275,12 +294,14 @@ def main():
         if not st["p5"] and 3705 <= h <= 3724 and c < 3705 and bear_rej(b):
             st["p5"] = True
             ev.append(f"🔔 الخطة 5 بيع ارتداد فاشل: رفض من فوق. دخول 3,705-3,710 | ستوب 3,732 | أهداف 3,689/3,655/3,642 | لوت {lot(27)}")
+            new_trades.append(dict(name="الخطة 5", sell=True, sl=3732, tps=[3689, 3655, 3642], hits=[]))
         # الإضافية
         if st["x"] and (h >= 3770 or c < 3700):
             st["x"] = False
         if not st["x"] and 3740 <= h <= 3760 and c < 3740 and bear_rej(b):
             st["x"] = True
             ev.append(f"🔔 إشارة إضافية بيع صغير: رفض من فوق. دخول قريب {p(c)} | ستوب 3,770 | أهداف 3,700/3,690 | لوت {lot(3770 - c, True)}")
+            new_trades.append(dict(name="الإشارة الإضافية", sell=True, sl=3770, tps=[3700, 3690], hits=[]))
         # إنذارات تغيّر الصورة (معلومة، مو دخول)
         if c <= 3727:
             st["w1"] = True
@@ -293,6 +314,7 @@ def main():
             elif st.get("w2"):
                 st["w2"] = False
                 ev.append(f"🚦 إنذار: شمعة 4 ساعات سكّرت فوق 3,748 (سقف النطاق، إغلاقها {p(last_h4['c'])}). الهدف الجاي 3,780-3,800، والبيع من خ5 والإضافية صار خطر")
+        trades += new_trades
         blk = blocked(b)
         if blk:
             ev = [e + f" (⛔ وقت ممنوع: {blk})" if e.startswith("🔔") else e for e in ev]
@@ -326,6 +348,8 @@ def main():
     status["خ4 شراء ارتداد"] = "إشارة فعّالة" if st["p4"] else "تنتظر شمعة رفض تنزل لـ 3,630-3,655 وتسكّر فوق 3,635" if clean else "موقوفة (إغلاق تحت 3,635 خلال 24س)"
     status["خ5 بيع ارتداد فاشل"] = "إشارة فعّالة" if st["p5"] else "تنتظر شمعة رفض توصل 3,705-3,724 وتسكّر تحت 3,705"
     status["إضافية بيع صغير"] = "إشارة فعّالة" if st["x"] else "تنتظر شمعة رفض توصل 3,740-3,760 وتسكّر تحت 3,740"
+    if trades:
+        out.append("\n📈 إشارات بعدها مفتوحة: " + "، ".join(f"{t['name']} (وصلت {len(t['hits'])} من {len(t['tps'])} أهداف، الستوب {p(t['sl'])})" for t in trades))
     out.append("\n📋 حالة الخطط:")
     out += [f"• {k}: {v}" for k, v in status.items()]
 

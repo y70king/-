@@ -214,6 +214,9 @@ def main():
         new_trades = []
         # متابعة الصفقات اللي طلعت إشاراتها: وصول الأهداف أو ضرب الستوب
         for tr in trades:
+            if tr.get("confirm") and not tr.get("confirmed") and b["c"] > tr["confirm"]:
+                tr["confirmed"] = True
+                ev.append(f"✅ تأكيد {tr['name']}: شمعة ساعة سكّرت فوق {p(tr['confirm'])} (إغلاقها {p(b['c'])})")
             for i, tp in enumerate(tr["tps"]):
                 if i not in tr["hits"] and (b["l"] <= tp if tr["sell"] else b["h"] >= tp):
                     tr["hits"].append(i)
@@ -281,7 +284,7 @@ def main():
         if not st["p4"] and clean and 3630 <= l <= 3655 and c > 3635 and bull_rej(b):
             st["p4"] = True
             ev.append(f"🔔 الخطة 4 شراء ارتداد: رفض من تحت. دخول قريب {p(c)} | ستوب 3,615 | أهداف 3,700/3,740 | لوت {lot(c - 3615, True)} | الأفضل تنتظر شمعة ساعة تسكّر فوق 3,655")
-            new_trades.append(dict(name="الخطة 4", sell=False, sl=3615, tps=[3700, 3740], hits=[]))
+            new_trades.append(dict(name="الخطة 4", sell=False, sl=3615, tps=[3700, 3740], hits=[], confirm=3655))
         if c < 3635:
             st["p4below"] = b["t"]
         # الخطة 5

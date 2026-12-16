@@ -166,7 +166,7 @@ def main():
     events = []  # (وقت الشمعة، نص)
     trades = []
     st = dict(p1armed=False, p1brk=False, p1brkt=None, p1rt=False, p2=False, p3armed=False, p3t=None,
-              p3=False, p4=False, p4below=None, p5=False, x=False)
+              p3=False, p4=False, p4below=None, p5=False, x=False, p6armed=False, p6t=None, p6=False)
     h4i = 0
     last_h4 = None
     prev_h4 = None
@@ -196,8 +196,9 @@ def main():
         c, h, l = b["c"], b["h"], b["l"]
         # الخطة 1
         if st["p1brk"] and c > 3655:
-            ev.append("❌ الخطة 1 تلغت (إغلاق فوق 3,655)")
+            ev.append("❌ الخطة 1 تلغت (إغلاق فوق 3,655). هذا كسر كاذب، والخطة 6 (شراء) تنتظر رجوع لـ 3,645-3,655")
             st["p1brk"] = False
+            st.update(p6armed=True, p6t=b["t"], p6=False)
         elif st["p1brk"] and l <= 3510:
             st["p1brk"] = False
         if not st["p1brk"] and c >= 3635:
@@ -259,6 +260,24 @@ def main():
             st["p5"] = True
             ev.append(f"🔔 الخطة 5 بيع ارتداد فاشل: رفض من فوق. دخول 3,705-3,710 | ستوب 3,732 | أهداف 3,689/3,655/3,642 | لوت {lot(27)}")
             new_trades.append(dict(name="الخطة 5", sell=True, sl=3732, tps=[3689, 3655, 3642], hits=[]))
+        # الخطة 6: شراء بعد كسر كاذب (عكس الاتجاه، نص الحجم)، بفلاتر قوية:
+        # 1) الخطة 1 تلغت بإغلاق فوق 3,655  2) خلال 24 ساعة شمعة ساعة ترجع لـ 3,645-3,655
+        # وتسكّر فوق 3,652، وتكون شمعة رفض من تحت (أو خضرة ذيلها السفلي ≥ جسمها وتسكّر بأعلى 40% من مداها)
+        # 3) آخر شمعة 4 ساعات مسكّرة فوق 3,642 (رجع لداخل النطاق).
+        if st["p6"] and (l <= 3628 or c < 3635 or h >= 3705):
+            st["p6"] = False
+        if st["p6armed"] and (c < 3635 or b["t"] - st["p6t"] > 24 * 3600):
+            if c < 3635:
+                ev.append("❌ الخطة 6 تلغت (إغلاق تحت 3,635)")
+            st["p6armed"] = False
+        if st["p6armed"] and b["t"] > st["p6t"]:
+            rng, body = h - l, abs(c - b["o"])
+            strong = bull_rej(b) or (c > b["o"] and min(b["o"], c) - l >= body and rng > 0 and c - l >= 0.6 * rng)
+            h4ok = last_h4 is not None and last_h4["c"] > 3642
+            if 3645 <= l <= 3655 and c > 3652 and strong and h4ok:
+                st.update(p6armed=False, p6=True)
+                ev.append(f"🔔 الخطة 6 شراء بعد كسر كاذب: رجوع لـ 3,645-3,655 ورفض من تحت، و4 ساعات فوق 3,642. دخول 3,650-3,655 (قريب {p(c)}) | ستوب 3,628 | أهداف 3,690/3,705 | لوت {lot(c - 3628, True)} | عكس الاتجاه")
+                new_trades.append(dict(name="الخطة 6", sell=False, sl=3628, tps=[3690, 3705], hits=[]))
         # الإضافية
         if st["x"] and (h >= 3770 or c < 3700):
             st["x"] = False
@@ -309,6 +328,7 @@ def main():
     clean = st["p4below"] is None or last["t"] - st["p4below"] >= 24 * 3600
     status["خ4 شراء ارتداد"] = "إشارة فعّالة" if st["p4"] else "تنتظر شمعة رفض تنزل لـ 3,630-3,655 وتسكّر فوق 3,635" if clean else "موقوفة (إغلاق تحت 3,635 خلال 24س)"
     status["خ5 بيع ارتداد فاشل"] = "إشارة فعّالة" if st["p5"] else "تنتظر شمعة رفض توصل 3,705-3,724 وتسكّر تحت 3,705"
+    status["خ6 شراء كسر كاذب"] = "إشارة فعّالة" if st["p6"] else "صار كسر كاذب، تنتظر رجوع لـ 3,645-3,655 بشمعة رفض" if st["p6armed"] else "تنتظر إغلاق ساعة فوق 3,655 (إلغاء خ1)"
     status["إضافية بيع صغير"] = "إشارة فعّالة" if st["x"] else "تنتظر شمعة رفض توصل 3,740-3,760 وتسكّر تحت 3,740"
     if trades:
         out.append("\n📈 إشارات بعدها مفتوحة: " + "، ".join(f"{t['name']} (وصلت {len(t['hits'])} من {len(t['tps'])} أهداف، الستوب {p(t['sl'])})" for t in trades))

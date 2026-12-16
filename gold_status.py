@@ -96,6 +96,40 @@ def save_data(d):
 SHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tv_chart.png")
 
 
+def fmt_signal(e):
+    """إشارة 🔔 بسطور واضحة: النوع، والسبب، والدخول، والستوب، والأهداف، واللوت."""
+    if not e.startswith("🔔") or " | " not in e:
+        return e
+    parts = e.split(" | ")
+    head = parts[0]
+    # نفصل الدخول عن السبب (الدخول يبدي بعد آخر ". " بالجزء الأول)
+    entry = None
+    for key in (". الأفضل دخول", ". دخول", ". منطقة الدخول"):
+        i = head.rfind(key)
+        if i != -1:
+            head, entry = head[:i], head[i + 2:]
+            break
+    name, _, reason = head.partition(": ")
+    side = "🔴 بيع" if "بيع" in name else "🟢 شراء" if "شراء" in name else ""
+    out = [f"🔔 {name[2:].strip()}" + (f"  ({side})" if side else "")]
+    if reason:
+        out.append(f"   📌 السبب: {reason}")
+    rest = parts[1:]
+    if entry:
+        rest = [entry] + rest
+    labels = [("الأفضل دخول", "▶️ الدخول:"), ("منطقة الدخول", "▶️ الدخول:"), ("دخول", "▶️ الدخول:"),
+              ("ستوب", "🛑 الستوب:"), ("أهداف", "🎯 الأهداف:"), ("لوت", "📦 اللوت:")]
+    for x in rest:
+        for pre, lab in labels:
+            if x.startswith(pre + " "):
+                v = x[len(pre) + 1:]
+                out.append(f"   {lab} {v.replace('/', ' ← ') if pre == 'أهداف' else v}")
+                break
+        else:
+            out.append(f"   📝 {x}")
+    return "\n".join(out)
+
+
 def p(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
@@ -210,7 +244,7 @@ def main():
             new_trades.append(dict(name="الخطة 1", sell=True, sl=3672, tps=[3600, 3560, 3510], hits=[]))
         elif st["p1brk"] and not st["p1rt"] and b["t"] > st["p1brkt"] and h >= 3635 and l <= 3650:
             st["p1rt"] = True
-            ev.append(f"🔔 الخطة 1 ارتداد بعد الكسر: لمس 3,635-3,650. دخول 3,635-3,645 | ستوب 3,665 | لوت {lot(30)}")
+            ev.append(f"🔔 الخطة 1 بيع ارتداد بعد الكسر: لمس 3,635-3,650. دخول 3,635-3,645 | ستوب 3,665 | أهداف 3,600/3,560/3,510 | لوت {lot(30)}")
             new_trades.append(dict(name="الخطة 1 (ارتداد)", sell=True, sl=3665, tps=[3600, 3560, 3510], hits=[]))
         # الخطة 2
         p2off = last_h4 is not None and last_h4["c"] > 3800
@@ -292,7 +326,7 @@ def main():
             new_trades.append(dict(name="الخطة 7", sell=True, sl=3642, tps=[3590, 3560], hits=[]))
         elif st["p7"] and not st["p7rt"] and b["t"] > st["p7t"] and h >= 3615:
             st["p7rt"] = True
-            ev.append(f"🔔 الخطة 7 ارتداد بعد الكسر: لمس 3,615. منطقة الدخول 3,615-3,625 | ستوب 3,642 | أهداف 3,590/3,560 | لوت {lot(22)}")
+            ev.append(f"🔔 الخطة 7 بيع ارتداد بعد الكسر: لمس 3,615. منطقة الدخول 3,615-3,625 | ستوب 3,642 | أهداف 3,590/3,560 | لوت {lot(22)}")
         # الخطة 8: شراء من دعم اليومي 3,585-3,595 (عكس الاتجاه، نص الحجم)
         if st["p8"] and (l <= 3568 or c > 3655):
             st["p8"] = False
@@ -381,7 +415,7 @@ def main():
             key = f"{t}|{e}"
             if key not in reported:
                 reported.add(key)
-                new.append(f"{datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: {e}")
+                new.append(f"{datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: {fmt_signal(e)}")
     cutoff = last["t"] - 10 * 24 * 3600
     for k, v in status.items():
         if prev.get("status", {}).get(k) not in (None, v):

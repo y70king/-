@@ -26,6 +26,8 @@ NEWS = [  # (الاسم، الوقت ببغداد، الدقائق)
 ]
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gold_data.json")
 RETIRE_FROM = 1797451200  # 17/12 00:00 بغداد (شمعة إلغاء الخطة 1)
+BOX_FROM = 1797465600  # 17/12 03:00 بغداد
+BOX_TO = 1797548400    # 18/12 02:00 بغداد
 TRIGGERS = [3595, 3612, 3635, 3655, 3705, 3724, 3727, 3740, 3748, 3760, 3780, 3790, 3800, 3815]
 
 
@@ -404,6 +406,18 @@ def main():
             elif st.get("w2"):
                 st["w2"] = False
                 ev.append(f"🚦 إنذار: شمعة 4 ساعات سكّرت فوق 3,748 (سقف النطاق، إغلاقها {p(last_h4['c'])}). الهدف الجاي 3,780-3,800، والبيع من خ5 والإضافية صار خطر")
+        # 🚦 صندوق 17/12 (3,667-3,690): السعر محصور بيه من الفجر قبل الأخبار. معلومة عن الاتجاه، مو دخول
+        if BOX_FROM <= b["t"] < BOX_TO:
+            if c <= 3690:
+                st["bxu"] = True
+            elif st.get("bxu"):
+                st["bxu"] = False
+                ev.append(f"🚦⬆️ الذهب كسر الصندوق لفوق: إغلاق ساعة فوق 3,690 ({p(c)}). الهدف الجاي 3,705-3,710، وهناك انتظر إشارة خ5 (بيع)")
+            if c >= 3667:
+                st["bxd"] = True
+            elif st.get("bxd"):
+                st["bxd"] = False
+                ev.append(f"🚦⬇️ الذهب كسر الصندوق لتحت: إغلاق ساعة تحت 3,667 ({p(c)}). الهدف الجاي 3,645-3,655، وهناك انتظر إشارة خ6 (شراء)")
         trades += new_trades
         if dropped:
             trades = [t for t in trades if not any(t["name"] == n or t["name"].startswith(n + " ") for n in dropped)]

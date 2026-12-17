@@ -470,6 +470,10 @@ def main():
     for t, ev in events:
         for e in ev:
             key = f"{t}|{e}"
+            # أحداث قديمة (أقدم من 6 ساعات قبل آخر فحص) ما تنعرض: هاي تطلع من بداية نافذة الشموع لما تتزحزح
+            if t < last_seen - 6 * 3600:
+                reported.add(key)
+                continue
             if key not in reported:
                 reported.add(key)
                 new.append(f"{datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: {fmt_signal(e)}")

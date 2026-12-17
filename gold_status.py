@@ -164,6 +164,12 @@ def bull_rej(b):
     return rng > 0 and w >= 2 * body and w >= 0.45 * rng and b["c"] - b["l"] >= 0.55 * rng
 
 
+def strong_bull(b):
+    """شمعة رفض من تحت، أو خضرة ذيلها السفلي ≥ جسمها وتسكّر بأعلى 40% من مداها."""
+    rng, body = b["h"] - b["l"], abs(b["c"] - b["o"])
+    return bull_rej(b) or (b["c"] > b["o"] and min(b["o"], b["c"]) - b["l"] >= body and rng > 0 and b["c"] - b["l"] >= 0.6 * rng)
+
+
 def bear_rej(b):
     rng, body = b["h"] - b["l"], abs(b["c"] - b["o"])
     w = b["h"] - max(b["o"], b["c"])
@@ -225,11 +231,13 @@ def main():
     trades = []
     st = dict(p1armed=False, p1brk=False, p1brkt=None, p1rt=False, p2=False, p3armed=False, p3t=None,
               p3=False, p4=False, p4below=None, p5=False, x=False, p6armed=False, p6t=None, p6=False,
-              p7armed=False, p7=False, p7t=None, p7rt=False, p8=False)
+              p7armed=False, p7=False, p7t=None, p7rt=False, p8=False,
+              p9armed=False, p9t=None, p9=False, p10armed=False, p10t=None, p10=False)
     # الخطط اللي تلغت تنحذف نهائياً: ما تنفحص بعد ولا تنعرض، وإشاراتها المفتوحة تنشال
     retired = dict(data.get("state", {}).get("retired", {}))
     PLAN_NAME = {"p1": "الخطة 1", "p2": "الخطة 2", "p3": "الخطة 3", "p4": "الخطة 4", "p5": "الخطة 5",
-                 "p6": "الخطة 6", "p7": "الخطة 7", "p8": "الخطة 8", "x": "الإشارة الإضافية"}
+                 "p6": "الخطة 6", "p7": "الخطة 7", "p8": "الخطة 8", "p9": "الخطة 9", "p10": "الخطة 10",
+                 "x": "الإشارة الإضافية"}
 
     def on(k, b):
         return not (k in retired and b["t"] > retired[k])
@@ -338,6 +346,9 @@ def main():
                     st["p5"] = False
                 elif h >= 3732 or c < 3689:
                     st["p5"] = False
+            elif c > 3724 and b["t"] >= RETIRE_FROM:
+                ev.append("❌ الخطة 5 تلغت (إغلاق ساعة فوق 3,724 قبل ما تطلع إشارة رفض)")
+                retire("p5", b)
             if not st["p5"] and 3705 <= h <= 3724 and c < 3705 and bear_rej(b):
                 st["p5"] = True
                 ev.append(f"🔔 الخطة 5 بيع ارتداد فاشل: رفض من فوق. دخول 3,705-3,710 | ستوب 3,732 | أهداف 3,689/3,655/3,642 | لوت {lot(27)}")
@@ -386,6 +397,44 @@ def main():
                 st["p8"] = True
                 ev.append(f"🔔 الخطة 8 شراء من دعم اليومي: رفض من تحت على 3,585-3,595. دخول قريب {p(c)} | ستوب 3,568 | أهداف 3,625/3,655 | لوت {lot(c - 3568, True)} | عكس الاتجاه")
                 new_trades.append(dict(name="الخطة 8", sell=False, sl=3568, tps=[3625, 3655], hits=[]))
+        # الخطة 9: شراء ارتداد لسقف الصندوق المكسور 3,690 (نص الحجم، عكس الاتجاه الكبير)
+        if on("p9", b) and b["t"] >= BOX_FROM:
+            if st["p9"] and (l <= 3678 or h >= 3724):
+                st["p9"] = False
+            if st["p9armed"]:
+                if c < 3680:
+                    ev.append("❌ الخطة 9 تلغت (إغلاق تحت 3,680)")
+                    st["p9armed"] = False
+                    retire("p9", b)
+                elif b["t"] - st["p9t"] > 24 * 3600:
+                    ev.append("❌ الخطة 9 انتهى وقتها (24 ساعة بدون رجوع لـ 3,688-3,695)")
+                    st["p9armed"] = False
+                    retire("p9", b)
+                elif b["t"] > st["p9t"] and 3688 <= l <= 3695 and c > 3695 and strong_bull(b):
+                    st.update(p9armed=False, p9=True)
+                    ev.append(f"🔔 الخطة 9 شراء ارتداد لسقف الصندوق: رجوع لـ 3,688-3,695 ورفض من تحت. دخول 3,693-3,697 (قريب {p(c)}) | ستوب 3,678 | أهداف 3,712/3,724 | لوت {lot(c - 3678, True)} | عكس الاتجاه الكبير، نص الحجم")
+                    new_trades.append(dict(name="الخطة 9", sell=False, sl=3678, tps=[3712, 3724], hits=[]))
+            elif not st["p9"] and "p9" not in retired and c > 3690 and st.get("p9seen") is None:
+                st.update(p9armed=True, p9t=b["t"], p9seen=True)
+        # الخطة 10: شراء اختراق القمة الأوطى 3,726.7 (نص الحجم، عكس الاتجاه الكبير)
+        if on("p10", b) and b["t"] >= BOX_FROM:
+            if st["p10"] and (l <= 3705 or h >= 3760):
+                st["p10"] = False
+            if st["p10armed"]:
+                if c < 3710:
+                    ev.append("❌ الخطة 10 تلغت (إغلاق تحت 3,710)")
+                    st["p10armed"] = False
+                    retire("p10", b)
+                elif b["t"] - st["p10t"] > 48 * 3600:
+                    ev.append("❌ الخطة 10 انتهى وقتها (48 ساعة بدون رجوع لـ 3,720-3,728)")
+                    st["p10armed"] = False
+                    retire("p10", b)
+                elif b["t"] > st["p10t"] and 3720 <= l <= 3728 and c > 3720:
+                    st.update(p10armed=False, p10=True)
+                    ev.append(f"🔔 الخطة 10 شراء بعد اختراق القمة الأوطى: رجوع لـ 3,720-3,728 بعد إغلاق فوق 3,728. دخول 3,722-3,728 (قريب {p(c)}) | ستوب 3,705 | أهداف 3,745/3,760 | لوت {lot(c - 3705, True)} | عكس الاتجاه الكبير، نص الحجم")
+                    new_trades.append(dict(name="الخطة 10", sell=False, sl=3705, tps=[3745, 3760], hits=[]))
+            elif not st["p10"] and c > 3728 and st.get("p10seen") is None:
+                st.update(p10armed=True, p10t=b["t"], p10seen=True)
         # الإضافية
         if on("x", b):
             if st["x"] and (h >= 3770 or c < 3700):
@@ -454,8 +503,10 @@ def main():
     status["خ6 شراء كسر كاذب"] = "إشارة فعّالة" if st["p6"] else "صار كسر كاذب، تنتظر رجوع لـ 3,645-3,655 بشمعة رفض" if st["p6armed"] else "تنتظر إغلاق ساعة فوق 3,655 (إلغاء خ1)"
     status["خ7 بيع كسر قاع اليوم"] = ("صار كسر، فعّالة" + (" (لمس الارتداد)" if st["p7rt"] else "")) if st["p7"] else "تنتظر إغلاق ساعة تحت 3,612"
     status["خ8 شراء دعم اليومي"] = "إشارة فعّالة" if st["p8"] else "تنتظر شمعة رفض تنزل لـ 3,585-3,595 وتسكّر فوق 3,595"
+    status["خ9 شراء سقف الصندوق"] = "إشارة فعّالة" if st["p9"] else "الصندوق انكسر، تنتظر رجوع لـ 3,688-3,695 بشمعة رفض" if st["p9armed"] else "تنتظر إغلاق ساعة فوق 3,690"
+    status["خ10 شراء اختراق القمة"] = "إشارة فعّالة" if st["p10"] else "صار اختراق، تنتظر رجوع لـ 3,720-3,728" if st["p10armed"] else "تنتظر إغلاق ساعة فوق 3,728"
     status["إضافية بيع صغير"] = "إشارة فعّالة" if st["x"] else "تنتظر شمعة رفض توصل 3,740-3,760 وتسكّر تحت 3,740"
-    SKEY = {"خ1": "p1", "خ2": "p2", "خ3": "p3", "خ4": "p4", "خ5": "p5", "خ6": "p6", "خ7": "p7", "خ8": "p8", "إضافية": "x", "الإضافية": "x"}
+    SKEY = {"خ1": "p1", "خ2": "p2", "خ3": "p3", "خ4": "p4", "خ5": "p5", "خ6": "p6", "خ7": "p7", "خ8": "p8", "خ9": "p9", "خ10": "p10", "إضافية": "x", "الإضافية": "x"}
     status = {k: v for k, v in status.items() if on(SKEY[k.split()[0]], last)}
     if trades:
         out.append("\n📈 إشارات بعدها مفتوحة: " + "، ".join(f"{t['name']} (وصلت {len(t['hits'])} من {len(t['tps'])} أهداف، الستوب {p(t['sl'])})" for t in trades))
@@ -463,7 +514,7 @@ def main():
     out += [f"• {k}: {v}" for k, v in status.items()]
 
     near, near_keys = [], []
-    for lv, up, nm in [(3612, True, "خ7"), (3595, True, "خ8"), (3635, True, "خ1"), (3655, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
+    for lv, up, nm in [(3695, True, "خ9"), (3728, False, "خ10"), (3612, True, "خ7"), (3595, True, "خ8"), (3635, True, "خ1"), (3655, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
         if not on(SKEY[nm], last):
             continue
         d = last["c"] - lv if up else lv - last["c"]

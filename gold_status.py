@@ -278,7 +278,7 @@ def main():
                 tr["done"] = True
         trades = [t for t in trades if not t.get("done")]
         new_h4 = False
-        while h4i < len(h4_closed) and h4_closed[h4i]["end"] <= b["t"]:
+        while h4i < len(h4_closed) and h4_closed[h4i]["end"] <= b["t"] + 3600:  # الـ 4 ساعات تنحسب أول ما تسكّر آخر شمعة ساعة بيها
             prev_h4, last_h4 = last_h4, h4_closed[h4i]
             h4i += 1
             new_h4 = True

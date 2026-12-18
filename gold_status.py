@@ -401,6 +401,8 @@ def main():
         if on("p9", b) and b["t"] >= BOX_FROM:
             if st["p9"] and (l <= 3678 or h >= 3724):
                 st["p9"] = False
+                if l <= 3678:  # ضربت الستوب: الخطة خلصت وتنحذف
+                    retire("p9", b)
             if st["p9armed"]:
                 if c < 3680:
                     ev.append("❌ الخطة 9 تلغت (إغلاق تحت 3,680)")
@@ -507,7 +509,7 @@ def main():
     status["خ10 شراء اختراق القمة"] = "إشارة فعّالة" if st["p10"] else "صار اختراق، تنتظر رجوع لـ 3,720-3,728" if st["p10armed"] else "تنتظر إغلاق ساعة فوق 3,728"
     status["إضافية بيع صغير"] = "إشارة فعّالة" if st["x"] else "تنتظر شمعة رفض توصل 3,740-3,760 وتسكّر تحت 3,740"
     SKEY = {"خ1": "p1", "خ2": "p2", "خ3": "p3", "خ4": "p4", "خ5": "p5", "خ6": "p6", "خ7": "p7", "خ8": "p8", "خ9": "p9", "خ10": "p10", "إضافية": "x", "الإضافية": "x"}
-    status = {k: v for k, v in status.items() if on(SKEY[k.split()[0]], last)}
+    status = {k: v for k, v in status.items() if SKEY[k.split()[0]] not in retired}
     if trades:
         out.append("\n📈 إشارات بعدها مفتوحة: " + "، ".join(f"{t['name']} (وصلت {len(t['hits'])} من {len(t['tps'])} أهداف، الستوب {p(t['sl'])})" for t in trades))
     out.append("\n📋 حالة الخطط:")
@@ -515,7 +517,7 @@ def main():
 
     near, near_keys = [], []
     for lv, up, nm in [(3695, True, "خ9"), (3728, False, "خ10"), (3612, True, "خ7"), (3595, True, "خ8"), (3635, True, "خ1"), (3655, True, "خ4"), (3705, False, "خ5"), (3740, False, "الإضافية"), (3780, False, "خ2"), (3800, False, "خ3")]:
-        if not on(SKEY[nm], last):
+        if SKEY[nm] in retired:
             continue
         d = last["c"] - lv if up else lv - last["c"]
         if 0 <= d <= NEAR:

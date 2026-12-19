@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة خطط الذهب</title>
+<meta name="claude:search" content="لوحة متابعة للذهب XAUUSD بشارت شموع الساعة، ومرسوم عليها مناطق الدخول والستوب والأهداف لكل خطة تداول. تختار خطة فتظهر خطوطها على الشارت، وتحت الشارت بطاقات الخطط وحالتها وسجل الإشارات. تشبه شاشة منصة تداول مبسطة بالعربي.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f8);--mute:light-dark(#3f6170,#8fb1bf);
+--card:light-dark(#ffffff,#0b2f3e);--line:light-dark(#b9d6e1,#1d4a5c);
+--sell:light-dark(#e0115f,#ff2e7e);--buy:light-dark(#08806f,#3fd2bd);--gold:light-dark(#9a6a00,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-family:"Space Grotesk","IBM Plex Sans Arabic",sans-serif;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700}
+.sub{color:var(--mute);margin:0}
+.price{display:flex;gap:20px;align-items:end;flex-wrap:wrap}
+.big{font-size:clamp(34px,6vw,56px);line-height:1;font-weight:700}
+.chg{font-size:18px;font-weight:700}
+.meta{color:var(--mute);font-size:14px}
+.finding{font-size:clamp(19px,2.4vw,24px);font-weight:700;margin:0 0 12px;line-height:1.35}
+.finding b{color:var(--accent,var(--ink))}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.chips button{flex:none;font:inherit;font-size:15px;min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{border-color:currentColor;font-weight:700}
+.chips .sell{color:var(--sell)}.chips .buy{color:var(--buy)}
+.chips button:focus-visible,.plan:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.chart{background:var(--card);border-radius:14px;padding:8px 0 0;position:relative}
+#read{direction:ltr;text-align:left;font-size:13px;color:var(--mute);padding:0 14px;min-height:22px}
+svg{display:block;width:100%;height:clamp(320px,58vh,560px);direction:ltr}
+svg text{font:12px "Space Grotesk","IBM Plex Sans Arabic",sans-serif;fill:var(--mute)}
+svg .lab{font-weight:700}
+h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 16px}
+.plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
+.plan{background:var(--card);border-radius:14px;padding:16px;border:2px solid transparent;cursor:pointer;text-align:start;font:inherit;color:inherit;width:100%}
+.plan[aria-pressed=true]{border-color:var(--c)}
+.plan.sell{--c:var(--sell)}.plan.buy{--c:var(--buy)}
+.ph{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
+.ph strong{font-size:20px}
+.side{color:var(--c);font-weight:700}
+.st{margin:0 0 10px;font-weight:500}
+.st.live{color:var(--c)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0}
+.dist{color:var(--mute);font-size:14px;margin-top:8px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol li{background:var(--card);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+ol time{color:var(--mute);font-size:14px}
+footer{color:var(--mute);font-size:14px}
+footer p{margin:4px 0}
+.empty{color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<header>
+ <div><h1>لوحة خطط الذهب</h1><p class="sub">XAUUSD من شارت OANDA الحقيقي، شموع الساعة بتوقيت بغداد</p></div>
+ <div class="price"><span class="big num" id="px">…</span><span class="chg num" id="chg"></span>
+  <span class="meta" id="mt"></span></div>
+</header>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <p class="finding" id="find">…</p>
+ <div class="chips" id="chips" role="group" aria-label="اختار الخطة"></div>
+ <div class="chart"><div id="read"></div><svg id="cv" role="img" aria-label="شارت الذهب ويه مناطق الخطط"></svg></div>
+</div></div>
+
+<div class="band"><div class="wrap">
+ <h2>الخطط وحالتها</h2>
+ <div class="plans" id="plans"></div>
+</div></div>
+
+<div class="band"><div class="wrap">
+ <h2>آخر الإشارات</h2>
+ <ol id="log"></ol>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap"><footer>
+ <p id="upd"></p>
+ <p>اللوحة تتحدث ويه التقرير كل ساعة من المحادثة. الإشارات على شموع ساعة مسكّرة بس.</p>
+ <p>تحليل تعليمي مو توصية، القرار والمخاطرة عليك.</p>
+</footer></div></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = i => document.getElementById(i);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// أرقام داخل نص عربي: كل رقم أو مدى (3,645-3,658) يبقى من اليسار لليمين
+const nx = s => esc(s).replace(/\$?\d[\d,.]*(?:-\d[\d,.]*)*\$?/g, m => '<span class="num">' + m + '</span>');
+const f2 = x => Number(x).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const f0 = x => Number(x).toLocaleString('en-US', {maximumFractionDigits: 2});
+const tz = 'Asia/Baghdad';
+const hm = t => new Date(t * 1000).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'});
+const dm = t => new Date(t * 1000).toLocaleDateString('en-GB', {timeZone: tz, day: '2-digit', month: '2-digit'});
+const sideAr = s => s === 'sell' ? 'بيع' : 'شراء';
+const col = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+const bars = D.bars.map(b => ({t: b[0], o: b[1], h: b[2], l: b[3], c: b[4]}));
+const last = bars[bars.length - 1], prevC = bars.length > 1 ? bars[bars.length - 2].c : last.o;
+const px = D.spot ?? last.c;
+const plans = D.plans;
+const dist = p => px > p.z[1] ? px - p.z[1] : px < p.z[0] ? p.z[0] - px : 0;
+plans.sort((a, b) => dist(a) - dist(b));
+const live = p => /فعّالة|انكسر|اختراق|كسر كاذب/.test(D.status[p.k] || '');
+let sel;
+try { sel = localStorage.getItem('gold-plan'); } catch (e) {}
+if (!plans.some(p => p.k === sel)) sel = plans[0]?.k;
+
+// السعر
+$('px').textContent = f2(px);
+const ch = px - prevC;
+$('chg').textContent = (ch >= 0 ? '+' : '') + f2(ch);
+$('chg').style.color = ch >= 0 ? 'var(--buy)' : 'var(--sell)';
+const age = Date.now() / 1000 - D.updated;
+const shut = Date.now() / 1000 - last.t > 2 * 3600;
+$('mt').innerHTML = (D.dxy ? 'الدولار DXY <span class="num">' + esc(f2(D.dxy)) + '</span><br>' : '') +
+  (shut ? 'السوق مسكّر، آخر سعر' : 'آخر تحديث') + ' <span class="num">' + esc(dm(D.updated) + ' ' + hm(D.updated)) + '</span>';
+$('upd').innerHTML = 'آخر شمعة ساعة مسكّرة: <span class="num">' + esc(dm(D.last_t + 3600) + ' ' + hm(D.last_t + 3600)) + '</span>';
+
+function finding() {
+  const p = plans.find(q => q.k === sel) || plans[0];
+  if (!p) { $('find').textContent = 'ماكو خطط فعّالة هسه.'; return; }
+  const d = dist(p), c = p.s === 'sell' ? 'var(--sell)' : 'var(--buy)';
+  $('find').style.setProperty('--accent', c);
+  $('find').innerHTML = '<b>' + esc(p.n + ' ' + sideAr(p.s)) + '</b>: ' + (d === 0
+    ? 'السعر هسه داخل المنطقة <span class="num">' + esc(f0(p.z[0]) + '-' + f0(p.z[1])) + '</span>. ' + nx(D.status[p.k] || '')
+    : 'المنطقة <span class="num">' + esc(f0(p.z[0]) + '-' + f0(p.z[1])) + '</span> على بعد <span class="num">' + esc(f2(d)) + '$</span> ' + (px > p.z[1] ? 'تحت' : 'فوق') + ' السعر.');
+}
+
+// الأزرار والبطاقات
+function cards() {
+  $('chips').innerHTML = plans.map(p => '<button class="' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
+    esc(p.n + ' ' + sideAr(p.s)) + '</button>').join('');
+  $('plans').innerHTML = plans.map(p => {
+    const st = D.status[p.k] || '';
+    const d = dist(p);
+    return '<button class="plan ' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
+      '<div class="ph"><strong>' + esc(p.n) + ' · ' + esc(p.t) + '</strong><span class="side">' + sideAr(p.s) + '</span></div>' +
+      '<p class="st' + (live(p) ? ' live' : '') + '">' + nx(st) + '</p><dl>' +
+      '<dt>الشرط</dt><dd>' + nx(p.w) + '</dd>' +
+      '<dt>الدخول</dt><dd>' + nx(p.e) + '</dd>' +
+      '<dt>الستوب</dt><dd style="color:var(--sell)"><span class="num">' + esc(f0(p.sl)) + '</span>' + '</dd>' +
+      '<dt>الأهداف</dt><dd style="color:var(--buy)">' + p.tp.map(v => '<span class="num">' + esc(f0(v)) + '</span>').join(' ← ') + '</dd>' +
+      (p.c ? '<dt>تنلغي</dt><dd>' + nx(p.c) + '</dd>' : '') +
+      '<dt>الحجم</dt><dd>' + esc(p.f) + '</dd></dl>' +
+      '<div class="dist">' + (d === 0 ? 'السعر داخل المنطقة' : 'على بعد <span class="num">' + esc(f2(d)) + '$</span>') + '</div></button>';
+  }).join('');
+}
+function pick(k) {
+  sel = k;
+  try { localStorage.setItem('gold-plan', k); } catch (e) {}
+  cards(); finding(); draw();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pick(b.dataset.k); });
+
+// الشارت
+const svg = $('cv');
+let geo = null;
+function draw() {
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const padR = 62, padB = 24, padT = 10;
+  const n = Math.max(24, Math.min(bars.length, Math.floor((W - padR) / 9)));
+  const vis = bars.slice(-n);
+  const p = plans.find(q => q.k === sel);
+  let lo = Math.min(...vis.map(b => b.l)), hi = Math.max(...vis.map(b => b.h));
+  if (p) { lo = Math.min(lo, p.z[0], p.sl, ...p.tp); hi = Math.max(hi, p.z[1], p.sl, ...p.tp); }
+  for (const t of D.trades) { lo = Math.min(lo, t.sl, ...t.tps); hi = Math.max(hi, t.sl, ...t.tps); }
+  const m = (hi - lo) * 0.06; lo -= m; hi += m;
+  const cw = (W - padR) / n, y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB), x = i => i * cw + cw / 2;
+  const S = col('--sell'), B = col('--buy'), I = col('--ink'), L = col('--line'), G = col('--gold'), M = col('--mute');
+  let s = '';
+  // شبكة الأسعار
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find(k => (hi - lo) / k <= 8) || 100;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step)
+    s += '<line x1="0" x2="' + (W - padR) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + L + '" stroke-width="1"/>' +
+         (Math.abs(y(v) - y(px)) < 14 ? '' : '<text x="' + (W - padR + 6) + '" y="' + (y(v) + 4) + '">' + f0(v) + '</text>');
+  // الوقت
+  let lastDay = '';
+  vis.forEach((b, i) => {
+    const h = hm(b.t), d = dm(b.t);
+    if (i % Math.max(1, Math.round(80 / cw)) === 0 && x(i) > 24 && x(i) < W - padR - 20) {
+      s += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle">' + (d !== lastDay ? d : h) + '</text>';
+      lastDay = d;
+    }
+  });
+  // مناطق كل الخطط
+  for (const q of plans) {
+    const a = Math.max(q.z[0], lo), b2 = Math.min(q.z[1], hi);
+    if (a >= b2 && q.z[0] !== q.z[1]) continue;
+    const c = q.s === 'sell' ? S : B, on = q.k === sel;
+    const top = y(Math.min(q.z[1], hi)), h = Math.max(3, y(Math.max(q.z[0], lo)) - top);
+    s += '<rect x="0" y="' + top + '" width="' + (W - padR) + '" height="' + h + '" fill="' + c + '" opacity="' + (on ? .22 : .08) + '"/>';
+    s += '<text class="lab" x="6" y="' + (top + 14) + '" style="fill:' + c + '">' + esc(q.n + ' ' + sideAr(q.s)) + '</text>';
+  }
+  // خطوط الخطة المختارة
+  const hl = (v, c, txt, dash) => {
+    if (v < lo || v > hi) return;
+    s += '<line x1="0" x2="' + (W - padR) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + c + '" stroke-width="1.6" stroke-dasharray="' + dash + '"/>' +
+         '<text class="lab" x="' + (W - padR - 6) + '" y="' + (y(v) - 5) + '" text-anchor="end" style="fill:' + c + '">' + esc(txt) + '</text>';
+  };
+  if (p) {
+    hl(p.sl, S, 'ستوب ' + f0(p.sl), '6 4');
+    p.tp.forEach((v, i) => hl(v, B, 'هدف ' + (i + 1) + ' ' + f0(v), '2 4'));
+  }
+  for (const t of D.trades) {
+    hl(t.sl, S, t.name + ' ستوب ' + f0(t.sl), '6 4');
+    t.tps.forEach((v, i) => hl(v, B, t.name + ' هدف ' + (i + 1), '2 4'));
+  }
+  // الشموع
+  const bw = Math.max(2, cw * 0.62);
+  vis.forEach((b, i) => {
+    const c = b.c >= b.o ? B : S, t = y(Math.max(b.o, b.c)), h = Math.max(1, Math.abs(y(b.o) - y(b.c)));
+    s += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + y(b.h) + '" y2="' + y(b.l) + '" stroke="' + c + '" stroke-width="1.2"/>' +
+         '<rect x="' + (x(i) - bw / 2) + '" y="' + t + '" width="' + bw + '" height="' + h + '" fill="' + c + '"/>';
+  });
+  // علامات الإشارات
+  for (const [t, e] of D.events) {
+    const i = vis.findIndex(b => b.t === t - 3600);
+    if (i < 0) continue;
+    const b = vis[i], k = e.slice(0, 2), up = /شراء/.test(e);
+    const mk = k.includes('🔔') ? (up ? B : S) : k.includes('🛑') ? S : G;
+    const yy = up ? y(b.l) + 12 : y(b.h) - 12;
+    s += '<circle cx="' + x(i) + '" cy="' + yy + '" r="5" fill="' + mk + '" stroke="' + col('--card') + '" stroke-width="2"><title>' + esc(e) + '</title></circle>';
+  }
+  // السعر الحالي
+  s += '<line x1="0" x2="' + (W - padR) + '" y1="' + y(px) + '" y2="' + y(px) + '" stroke="' + I + '" stroke-width="1" stroke-dasharray="1 3"/>' +
+       '<rect x="' + (W - padR + 1) + '" y="' + (y(px) - 10) + '" width="' + (padR - 2) + '" height="20" rx="4" fill="' + I + '"/>' +
+       '<text x="' + (W - padR + 6) + '" y="' + (y(px) + 4) + '" style="fill:' + col('--card') + ';font-weight:700">' + f0(px) + '</text>';
+  s += '<line id="xh" x1="-9" x2="-9" y1="0" y2="' + (H - padB) + '" stroke="' + M + '" stroke-width="1" stroke-dasharray="3 3"/>';
+  svg.innerHTML = s;
+  geo = {vis, cw, padR, W};
+  readout(vis.length - 1);
+}
+function readout(i) {
+  const b = geo.vis[i];
+  if (!b) return;
+  $('read').textContent = dm(b.t) + ' ' + hm(b.t) + '   O ' + f2(b.o) + '   H ' + f2(b.h) + '   L ' + f2(b.l) + '   C ' + f2(b.c);
+}
+svg.addEventListener('pointermove', e => {
+  if (!geo) return;
+  const r = svg.getBoundingClientRect(), i = Math.floor((e.clientX - r.left) / geo.cw);
+  if (i < 0 || i >= geo.vis.length) return;
+  const l = $('xh'); l.setAttribute('x1', i * geo.cw + geo.cw / 2); l.setAttribute('x2', i * geo.cw + geo.cw / 2);
+  readout(i);
+});
+svg.addEventListener('pointerleave', () => { if (geo) { const l = $('xh'); l.setAttribute('x1', -9); l.setAttribute('x2', -9); readout(geo.vis.length - 1); } });
+
+// السجل
+const ev = D.events.slice().reverse();
+$('log').innerHTML = ev.length ? ev.map(([t, e]) => '<li><time class="num">' + esc(dm(t) + ' ' + hm(t)) + '</time><span>' + nx(e) + '</span></li>').join('')
+  : '<li class="empty">ماكو إشارات بعد.</li>';
+
+cards(); finding();
+const ro = new ResizeObserver(draw); ro.observe(svg);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+const mo = new MutationObserver(draw); mo.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+}
+</script>
+</body>
+</html>

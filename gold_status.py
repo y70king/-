@@ -534,9 +534,11 @@ def main():
     if last_h4:
         out.append(f"🕓 آخر شمعة 4 ساعات مسكّرة: إغلاق {p(last_h4['c'])}")
     try:
-        out.append(f"💵 DXY: {p(tv_run('CAPITALCOM:DXY', only_last=True)['last'][3])}")
+        dxy = tv_run('CAPITALCOM:DXY', only_last=True)['last'][3]
+        out.append(f"💵 DXY: {p(dxy)}")
     except Exception:
         pass
+    dxy = locals().get("dxy")
     blk = blocked(last)
     if blk:
         out.append(f"⛔ آخر شمعة بوقت ممنوع: {blk}")
@@ -581,6 +583,7 @@ def main():
     prev = data.get("state", {})
     last_seen = prev.get("last_bar_t", last["t"] - 1)
     # كل حدث نتذكر إذا انذكر قبل (بوقته ونصه)، حتى ما يضيع حدث ولا يتكرر
+    log = list(data.get("log", []))
     reported = set(prev.get("reported", [f"{t}|{e}" for t, ev in events if t <= last_seen for e in ev]))
     new = []
     for t, ev in events:
@@ -593,6 +596,7 @@ def main():
             if key not in reported:
                 reported.add(key)
                 new.append(f"{datetime.fromtimestamp(t + 3600, BGD).strftime('%d/%m %H:%M')}: {fmt_signal(e)}")
+                log.append([t + 3600, e])
     cutoff = last["t"] - 10 * 24 * 3600
     for k, v in status.items():
         if prev.get("status", {}).get(k) not in (None, v):
@@ -604,7 +608,20 @@ def main():
     data["state"] = {"last_bar_t": last["t"], "status": status, "near": near_keys, "retired": retired,
                      "anchors": [[b["t"], [b["o"], b["h"], b["l"], b["c"]]] for b in closed[-1:-6:-1]],
                      "reported": sorted(k for k in reported if int(k.split("|")[0]) >= cutoff)}
+    data["log"] = log[-60:]
     save_data(data)
+
+    # بيانات لوحة الخطط (gold_dashboard.py يبني منها الصفحة)
+    try:
+        dash = {"updated": int(time.time()), "spot": spot, "dxy": dxy, "last_t": last["t"],
+                "bars": [[b["t"], b["o"], b["h"], b["l"], b["c"]] for b in allbars[-96:]],
+                "status": {SKEY[k.split()[0]]: v for k, v in status.items()},
+                "trades": [{"name": t["name"], "sell": t["sell"], "sl": t["sl"], "tps": t["tps"], "hits": t["hits"]} for t in trades],
+                "events": log[-40:]}
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gold_dash.json"), "w") as f:
+            json.dump(dash, f, ensure_ascii=False)
+    except Exception as e:
+        print(f"(ما گدرت أحفظ بيانات اللوحة: {e})", file=sys.stderr)
 
     if new:
         out.insert(0, "🆕 الجديد:\n" + "\n".join(new) + "\n")

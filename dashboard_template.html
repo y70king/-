@@ -33,6 +33,11 @@ h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:70
 .chips button[aria-pressed=true]{border-color:currentColor;font-weight:700}
 .chips .sell{color:var(--sell)}.chips .buy{color:var(--buy)}
 .chips button:focus-visible,.plan:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.near{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:var(--card);border-radius:14px;padding:12px 16px;margin-bottom:10px;border-inline-start:6px solid var(--nc)}
+.near strong{font-size:20px;color:var(--nc)}
+.near .nx{color:var(--mute);font-size:14px;flex-basis:100%}
+.chips .tag{font-size:12px;font-weight:700;margin-inline-start:6px;padding:1px 7px;border-radius:9px;background:currentColor}
+.chips .tag span{color:var(--card)}
 .chart{background:var(--card);border-radius:14px;padding:8px 0 0;position:relative}
 #read{direction:ltr;text-align:left;font-size:13px;color:var(--mute);padding:0 14px;min-height:22px}
 svg{display:block;width:100%;height:clamp(320px,58vh,560px);direction:ltr}
@@ -70,6 +75,7 @@ footer p{margin:4px 0}
 
 <div class="band" style="padding-top:0"><div class="wrap">
  <p class="finding" id="find">…</p>
+ <div class="near" id="near"></div>
  <div class="chips" id="chips" role="group" aria-label="اختار الخطة"></div>
  <div class="chart"><div id="read"></div><svg id="cv" role="img" aria-label="شارت الذهب ويه مناطق الخطط"></svg></div>
 </div></div>
@@ -127,6 +133,15 @@ $('mt').innerHTML = (D.dxy ? 'الدولار DXY <span class="num">' + esc(f2(D.
   (shut ? 'السوق مسكّر، آخر سعر' : 'آخر تحديث') + ' <span class="num">' + esc(dm(D.updated) + ' ' + hm(D.updated)) + '</span>';
 $('upd').innerHTML = 'آخر شمعة ساعة مسكّرة: <span class="num">' + esc(dm(D.last_t + 3600) + ' ' + hm(D.last_t + 3600)) + '</span>';
 
+function nearest() {
+  const p = plans[0];
+  if (!p) { $('near').textContent = 'ماكو خطط فعّالة هسه.'; return; }
+  const where = q => { const d = dist(q); return d === 0 ? 'السعر داخل منطقتها' : (px > q.z[1] ? 'تحت السعر بـ ' : 'فوق السعر بـ ') + '<span class="num">' + esc(f2(d)) + '$</span>'; };
+  $('near').style.setProperty('--nc', p.s === 'sell' ? 'var(--sell)' : 'var(--buy)');
+  $('near').innerHTML = '<span>الخطة الأقرب:</span><strong>' + esc(p.n + ' ' + sideAr(p.s)) + '</strong><span>' + where(p) +
+    ' · منطقة <span class="num">' + esc(f0(p.z[0]) + '-' + f0(p.z[1])) + '</span></span>' +
+    (plans.length > 1 ? '<span class="nx">وبعدها: ' + plans.slice(1, 3).map(q => esc(q.n + ' ' + sideAr(q.s)) + ' (' + where(q) + ')').join('، ') + '</span>' : '');
+}
 function finding() {
   const p = plans.find(q => q.k === sel) || plans[0];
   if (!p) { $('find').textContent = 'ماكو خطط فعّالة هسه.'; return; }
@@ -140,7 +155,7 @@ function finding() {
 // الأزرار والبطاقات
 function cards() {
   $('chips').innerHTML = plans.map(p => '<button class="' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
-    esc(p.n + ' ' + sideAr(p.s)) + '</button>').join('');
+    esc(p.n + ' ' + sideAr(p.s)) + (p === plans[0] ? '<span class="tag"><span>الأقرب</span></span>' : '') + '</button>').join('');
   $('plans').innerHTML = plans.map(p => {
     const st = D.status[p.k] || '';
     const d = dist(p);
@@ -261,7 +276,7 @@ const ev = D.events.slice().reverse();
 $('log').innerHTML = ev.length ? ev.map(([t, e]) => '<li><time class="num">' + esc(dm(t) + ' ' + hm(t)) + '</time><span>' + nx(e) + '</span></li>').join('')
   : '<li class="empty">ماكو إشارات بعد.</li>';
 
-cards(); finding();
+nearest(); cards(); finding();
 const ro = new ResizeObserver(draw); ro.observe(svg);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
 const mo = new MutationObserver(draw); mo.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});

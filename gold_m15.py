@@ -85,7 +85,8 @@ def main():
             break
     if j is None:
         cur = int(now // M * M)
-        j, tj = len(ob) - 1, cur if g.is_open(cur) else step(cur, -1)
+        # بعد فتح السوق مباشرة الشارت ما يكون بيه شمعة جديدة بعد، فآخر شمعة تكون المسكّرة
+        j, tj = len(ob) - 1, cur if g.is_open(cur) and g.is_open(cur - M) else step(cur, -1)
     times = [0] * len(ob)
     times[j] = tj
     for i in range(j + 1, len(ob)):

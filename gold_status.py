@@ -23,6 +23,9 @@ NEWS = [  # (الاسم، الوقت ببغداد، الدقائق)
     ("المركزي الأوروبي", datetime(2026, 12, 17, 16, 15, tzinfo=BGD), 30),
     ("المؤتمر الصحفي", datetime(2026, 12, 17, 16, 45, tzinfo=BGD), 30),
     ("بنك اليابان (تقريبي)", datetime(2026, 12, 18, 6, 0, tzinfo=BGD), 30),
+    ("PCE والناتج المحلي GDP والسلع المعمرة", datetime(2026, 12, 23, 16, 30, tzinfo=BGD), 60),
+    ("مبيعات المنازل الجديدة", datetime(2026, 12, 23, 18, 0, tzinfo=BGD), 30),
+    ("طلبات إعانة البطالة", datetime(2026, 12, 24, 16, 30, tzinfo=BGD), 30),
 ]
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gold_data.json")
 RETIRE_FROM = 1797451200  # 17/12 00:00 بغداد (شمعة إلغاء الخطة 1)

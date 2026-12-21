@@ -58,6 +58,12 @@ svg .lab{font-weight:700;font-size:13px;paint-order:stroke;stroke:var(--card);st
 .ph{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .tf{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--bg);color:var(--mute);white-space:nowrap;margin-inline-start:6px}
 .tf.q{color:var(--wait)}
+.pa{background:var(--card);border-radius:16px;padding:16px 18px;margin-bottom:12px;border-inline-start:6px solid var(--c)}
+.pa h4{margin:0 0 4px;font-size:20px;color:var(--c)}
+.pa .do{font-size:18px;font-weight:700;margin:8px 0;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.pa ul{margin:6px 0 0;padding-inline-start:20px}
+.pa li{margin:3px 0}
+.pa small{color:var(--mute)}
 .tfsw{display:flex;gap:8px;padding:6px 14px 0}
 .tfsw button{font:inherit;font-size:15px;min-height:40px;padding:4px 14px;border-radius:20px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 .tfsw button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
@@ -95,6 +101,7 @@ footer p{margin:4px 0}
 <div class="band" style="padding-top:0"><div class="wrap">
  <h3>الشارت</h3>
  <div class="chips" id="chips" role="group" aria-label="اختار خطة حتى تشوفها على الشارت"></div>
+ <section class="pa" id="pa" aria-live="polite"></section>
  <div class="chart">
   <div class="key"><span><i class="z" id="kz"></i>منطقة الدخول</span><span><i style="border-color:var(--sell);border-top-style:dashed"></i>الستوب</span><span><i style="border-color:var(--buy);border-top-style:dotted"></i>الأهداف</span><span><i style="border-color:var(--ink);border-top-style:dotted"></i>السعر هسه</span></div>
   <svg id="cv" role="img" aria-label="شارت الذهب ويه منطقة الخطة المختارة"></svg>
@@ -135,7 +142,7 @@ footer p{margin:4px 0}
 const D = JSON.parse(document.getElementById('data').textContent);
 const $ = i => document.getElementById(i);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nx = s => esc(s).replace(/\$?\d[\d,.]*(?:-\d[\d,.]*)*\$?/g, m => '<span class="num">' + m + '</span>');
+const nx = s => esc(s).replace(/\$?\d[\d,.:]*(?:-\d[\d,.]*)*\$?/g, m => '<span class="num">' + m + '</span>');
 const f2 = x => Number(x).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const f0 = x => Number(x).toLocaleString('en-US', {maximumFractionDigits: 2});
 const N = v => '<span class="num">' + esc(v) + '</span>';
@@ -209,6 +216,48 @@ $('upd').innerHTML = 'آخر شمعة ساعة مسكّرة: ' + N(dm(D.last_t +
 }
 
 // الأزرار والبطاقات
+// تحليل الخطة المختارة: وضعها هسه وشنو تسوي
+const atr = src => { const b = src.slice(-15); let s = 0; for (let i = 1; i < b.length; i++) s += Math.max(b[i].h - b[i].l, Math.abs(b[i].h - b[i - 1].c), Math.abs(b[i].l - b[i - 1].c)); return b.length > 1 ? s / (b.length - 1) : 0; };
+const emaL = (x, n) => { const k = 2 / (n + 1); let e = x[0]; for (const v of x) e = v * k + e * (1 - k); return e; };
+const trendDown = (() => { const c = bars.map(b => b.c); return c.length > 50 ? emaL(c, 20) < emaL(c, 50) : true; })();
+const entryOf = p => { const m = String(p.e).match(/\d[\d,]*(?:\.\d+)?/g); if (!m) return p.s === 'sell' ? p.z[0] : p.z[1]; const v = m.map(x => +x.replace(/,/g, '')); return v.length > 1 ? (v[0] + v[1]) / 2 : v[0]; };
+function analyze(p) {
+  const q = p.tf === '15', src = q && bars15.length ? bars15 : bars, step = q ? 900 : 3600;
+  const a = atr(src) || 1, d = dist(p), tr = openTrade(p), st = D.status[p.k] || '';
+  const lastT = q && bars15.length ? bars15[bars15.length - 1].t : D.last_t;
+  const nextClose = hm(Math.max(lastT + step, Math.ceil(Date.now() / 1000 / step) * step));
+  const en = entryOf(p), risk = Math.abs(en - p.sl), rr = risk ? Math.abs(p.tp[0] - en) / risk : 0;
+  const withT = (p.s === 'sell') === trendDown;
+  const frame = q ? 'الربع ساعة' : 'الساعة';
+  let doTxt, info = [];
+  if (tr) {
+    const hits = tr.hits.length, pl = p.s === 'sell' ? en - px : px - en;
+    doTxt = 'الإشارة شغالة. إذا دخلت: الستوب ' + N(f0(tr.sl)) + ' والأهداف ' + tr.tps.map(v => N(f0(v))).join(' ← ') + '.';
+    info.push('وصلت ' + hits + ' من ' + tr.tps.length + ' أهداف. السعر هسه ' + (pl >= 0 ? 'بربح ~' : 'بخسارة ~') + N(f2(Math.abs(pl)) + '$') + ' عن نص منطقة الدخول.');
+    info.push(hits ? 'وصل الهدف الأول: حرّك الستوب لنقطة دخولك، حتى ما تخسر.' : 'إذا وصل الهدف الأول (' + N(f0(tr.tps[0])) + ')، حرّك الستوب لنقطة دخولك.');
+    if (!hits && Math.abs(px - en) > risk * 0.6) info.push('السعر بعّد عن منطقة الدخول: إذا ما دخلت بعد، لا تلحقه.');
+  } else if (/انكسر|صار الكسر|صار اختراق|انكسر لفوق/.test(st)) {
+    doTxt = 'الكسر صار. انتظر رجوع السعر لـ ' + N(f0(p.z[0]) + '-' + f0(p.z[1])) + ' وشمعة ' + frame + ' تحقق الشرط. لا تدخل قبلها.';
+  } else if (d === 0) {
+    doTxt = 'السعر داخل المنطقة. لا تدخل هسه: راقب إغلاق شمعة ' + frame + ' الجاية (' + N(nextClose) + ').';
+    info.push('ندخل بس إذا: ' + nx(p.w) + '.');
+    info.push('إذا الشمعة سكّرت عكس الشرط، ننتظر الشمعة اللي بعدها، أو يطلع السعر من المنطقة.');
+  } else {
+    const n = Math.max(1, Math.round(d / a));
+    doTxt = d < a * 2 ? 'قريبة: السعر يحتاج ' + N(f2(d) + '$') + ' بس. جهّز نفسك وراقب، بس لا تدخل قبل الإشارة.' : 'بعيدة هسه. ماكو شي تسويه، انتظر الإشعار.';
+    info.push('السعر ' + (px > p.z[1] ? 'فوق' : 'تحت') + ' المنطقة بـ ' + N(f2(d) + '$') + '، يعني تقريباً ' + N(String(n)) + ' شمعة ' + frame + ' بحركتها الطبيعية (~' + N(f2(a) + '$') + ' للشمعة).');
+    info.push('الشرط: ' + nx(p.w) + '.');
+  }
+  info.push((withT ? 'ويه الاتجاه (' : 'عكس الاتجاه (') + 'شموع الساعة ' + (trendDown ? 'نازلة' : 'صاعدة') + ')' + (withT ? '، فهي أقوى.' : '، فخليها نص الحجم أو تجاوزها.'));
+  info.push('المخاطرة: الستوب يبعد ~' + N(f2(risk) + '$') + ' عن الدخول، يعني 0.01 لوت يخسر ~' + N(f0(risk) + '$') + '. والهدف الأول يربح ' + N(rr.toFixed(1)) + ' مرات الخسارة' + (rr < 1 ? '، وهذا ضعيف.' : '.'));
+  if (p.c) info.push('تنلغي: ' + nx(p.c) + '.');
+  const over = plans.filter(o => o !== p && o.z[0] <= p.z[1] && o.z[1] >= p.z[0]);
+  if (over.length) info.push('نفس المنطقة بيها: ' + over.map(o => esc(o.n + ' ' + sideAr(o.s)) + ' ' + tfTag(o)).join('، ') + (over.some(o => o.s !== p.s) ? '. وحدة بيع ووحدة شراء: الإشارة اللي تطلع أول هي اللي نمشي وياها.' : '.'));
+  const el = $('pa');
+  el.style.setProperty('--c', p.s === 'sell' ? 'var(--sell)' : 'var(--buy)');
+  el.innerHTML = '<h4>' + esc(p.n + ' · ' + sideAr(p.s)) + ' ' + tfTag(p) + '</h4><small>' + esc(p.t) + ' · ' + where(p) + '</small>' +
+    '<p class="do">👈 ' + doTxt + '</p>' + lvls(p) + '<ul>' + info.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+}
 function cards() {
   $('chips').innerHTML = plans.map((p, i) => '<button class="' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
     esc(p.n + ' ' + sideAr(p.s)) + ' ' + tfTag(p) + (i === 0 ? '<small>الأقرب</small>' : '') + '</button>').join('');
@@ -217,6 +266,7 @@ function cards() {
     (D.status[p.k] && !/^تنتظر/.test(D.status[p.k]) ? '<p class="why"><b>الحالة هسه:</b> ' + nx(D.status[p.k]) + '</p>' : '') + '<p class="why"><b>متى ندخل:</b> ' + nx(p.w) + '</p>' + lvls(p) +
     '<div class="d">' + where(p) + (p.c ? ' · تنلغي: ' + nx(p.c) : '') + ' · ' + esc(p.f) + '</div></button>').join('');
   const p = plans.find(q => q.k === sel);
+  if (p) analyze(p);
   $('kz').style.background = p && p.s === 'buy' ? 'var(--buy)' : 'var(--sell)';
 }
 function setTf(t) {
@@ -233,7 +283,7 @@ function pick(k) {
   try { localStorage.setItem('gold-plan', k); } catch (e) {}
   cards(); draw();
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pick(b.dataset.k); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { pick(b.dataset.k); if (b.classList.contains('plan')) $('pa').scrollIntoView({behavior: 'smooth', block: 'start'}); } });
 $('all').addEventListener('change', e => { all = e.target.checked; try { localStorage.setItem('gold-all', all ? '1' : '0'); } catch (x) {} draw(); });
 
 // الشارت

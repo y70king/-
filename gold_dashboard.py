@@ -60,6 +60,9 @@ def main():
             for k in gold_m15.PLANS:
                 d["status"][k] = ("إشارة فعّالة" if k in open_k else
                                   "صار الكسر، تنتظر الارتداد للمنطقة" if k in m.get("armed", {}) else "تنتظر")
+            d["bars15"] = m.get("bars", [])
+            if m.get("updated", 0) > d.get("updated", 0):
+                d["updated"], d["spot"] = m["updated"], m.get("spot", d.get("spot"))
             d["trades"] += [{"name": t["name"], "sell": t["sell"], "sl": t["sl"], "tps": t["tps"], "hits": t["hits"]}
                             for t in m.get("trades", [])]
     except Exception:  # noqa: BLE001

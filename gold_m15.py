@@ -179,6 +179,9 @@ def main():
         st["last_t"] = b["t"]
 
     st["log"] = st["log"][-40:]
+    st["bars"] = [[b["t"], b["o"], b["h"], b["l"], b["c"]] for b in bars[-96:]]
+    st["spot"] = d["last"][3] if d.get("last") else last["c"]
+    st["updated"] = int(now)
     st["anchors"] = [[b["t"], [b["o"], b["h"], b["l"], b["c"]]] for b in closed[-1:-6:-1]]
     with open(STATE, "w") as f:
         json.dump(st, f)

@@ -58,6 +58,9 @@ svg .lab{font-weight:700;font-size:13px;paint-order:stroke;stroke:var(--card);st
 .ph{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .tf{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--bg);color:var(--mute);white-space:nowrap;margin-inline-start:6px}
 .tf.q{color:var(--wait)}
+.tfsw{display:flex;gap:8px;padding:6px 14px 0}
+.tfsw button{font:inherit;font-size:15px;min-height:40px;padding:4px 14px;border-radius:20px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tfsw button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
 .ph strong{font-size:21px;color:var(--c)}
 .pill{font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;background:var(--bg);color:var(--mute);white-space:nowrap}
 .pill.in{color:var(--wait)}.pill.go{background:var(--c);color:var(--card)}
@@ -95,6 +98,7 @@ footer p{margin:4px 0}
  <div class="chart">
   <div class="key"><span><i class="z" id="kz"></i>منطقة الدخول</span><span><i style="border-color:var(--sell);border-top-style:dashed"></i>الستوب</span><span><i style="border-color:var(--buy);border-top-style:dotted"></i>الأهداف</span><span><i style="border-color:var(--ink);border-top-style:dotted"></i>السعر هسه</span></div>
   <svg id="cv" role="img" aria-label="شارت الذهب ويه منطقة الخطة المختارة"></svg>
+  <div class="tfsw" role="group" aria-label="فريم الشارت"><button data-tf="60">🕐 شموع الساعة</button><button data-tf="15">⏱️ شموع الربع ساعة</button></div>
   <label class="tog"><input type="checkbox" id="all"> أظهر مناطق كل الخطط</label>
  </div>
 </div></div>
@@ -141,6 +145,10 @@ const dm = t => new Date(t * 1000).toLocaleDateString('en-GB', {timeZone: tz, da
 const sideAr = s => s === 'sell' ? 'بيع' : 'شراء';
 const col = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 const bars = D.bars.map(b => ({t: b[0], o: b[1], h: b[2], l: b[3], c: b[4]}));
+const bars15 = (D.bars15 || []).map(b => ({t: b[0], o: b[1], h: b[2], l: b[3], c: b[4]}));
+let ctf = '60';
+try { ctf = localStorage.getItem('gold-tf') || '60'; } catch (e) {}
+if (!bars15.length) ctf = '60';
 const last = bars[bars.length - 1], prevC = bars.length > 1 ? bars[bars.length - 2].c : last.o;
 const px = D.spot ?? last.c;
 const plans = D.plans;
@@ -211,8 +219,17 @@ function cards() {
   const p = plans.find(q => q.k === sel);
   $('kz').style.background = p && p.s === 'buy' ? 'var(--buy)' : 'var(--sell)';
 }
+function setTf(t) {
+  ctf = bars15.length ? t : '60';
+  try { localStorage.setItem('gold-tf', ctf); } catch (e) {}
+  document.querySelectorAll('.tfsw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === ctf)));
+  draw();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-tf]'); if (b) setTf(b.dataset.tf); });
 function pick(k) {
   sel = k;
+  const pp = plans.find(q => q.k === k);
+  if (pp && bars15.length) { ctf = pp.tf === '15' ? '15' : '60'; try { localStorage.setItem('gold-tf', ctf); } catch (e) {} document.querySelectorAll('.tfsw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === ctf))); }
   try { localStorage.setItem('gold-plan', k); } catch (e) {}
   cards(); draw();
 }
@@ -226,7 +243,8 @@ function draw() {
   if (!W || !H) return;
   const padR = 62, padB = 24, padT = 10;
   const n = Math.max(24, Math.min(bars.length, Math.floor((W - padR) / 10)));
-  const vis = bars.slice(-n);
+  const src = ctf === '15' && bars15.length ? bars15 : bars;
+  const vis = src.slice(-n);
   const p = plans.find(q => q.k === sel);
   let lo = Math.min(...vis.map(b => b.l)), hi = Math.max(...vis.map(b => b.h));
   if (p) { lo = Math.min(lo, p.z[0], p.sl, ...p.tp); hi = Math.max(hi, p.z[1], p.sl, ...p.tp); }
@@ -281,6 +299,8 @@ const ev = D.events.slice().reverse().slice(0, 8);
 $('log').innerHTML = ev.length ? ev.map(([t, e]) => '<li><time class="num">' + esc(dm(t) + ' ' + hm(t)) + '</time>' + nx(e) + '</li>').join('')
   : '<li>ماكو إشارات بعد.</li>';
 
+document.querySelectorAll('.tfsw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === ctf)));
+if (!bars15.length) document.querySelector('.tfsw').hidden = true;
 cards();
 const ro = new ResizeObserver(draw); ro.observe(svg);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);

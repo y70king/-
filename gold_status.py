@@ -144,7 +144,7 @@ def fmt_signal(e):
             break
     name, _, reason = head.partition(": ")
     side = "🔴 بيع" if "بيع" in name else "🟢 شراء" if "شراء" in name else ""
-    out = [f"🔔 {name[2:].strip()}" + (f"  ({side})" if side else "")]
+    out = [f"🔔 🕐 فريم الساعة | {name[2:].strip()}" + (f"  ({side})" if side else "")]
     if reason:
         out.append(f"   📌 السبب: {reason}")
     rest = parts[1:]
@@ -700,7 +700,7 @@ def main():
         print(f"(ما گدرت أحفظ بيانات اللوحة: {e})", file=sys.stderr)
 
     if new:
-        out.insert(0, "🆕 الجديد:\n" + "\n".join(new) + "\n")
+        out.insert(0, "🆕 الجديد (🕐 فريم الساعة):\n" + "\n".join(new) + "\n")
     out.append(f"\nℹ️ كلشي من شارت TradingView الحقيقي (OANDA:XAUUSD)، وصورة الشارت محفوظة بـ {SHOT}.")
     out.append("⚠️ تحليل تعليمي مو توصية، القرار والمخاطرة عليك")
     if not new and "--full" not in sys.argv:

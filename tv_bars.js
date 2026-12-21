@@ -13,7 +13,7 @@ const fs = require('fs');
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#131722">
 <div id="tv" style="width:1200px;height:700px"></div>
 <script src="https://s3.tradingview.com/tv.js"></script>
-<script>new TradingView.widget({container_id:"tv",symbol:"${symbol}",interval:"60",timezone:"Asia/Baghdad",
+<script>new TradingView.widget({container_id:"tv",symbol:"${symbol}",interval:"${process.env.TV_INTERVAL || "60"}",timezone:"Asia/Baghdad",
 theme:"dark",style:"1",locale:"en",width:1200,height:700,hide_side_toolbar:true,allow_symbol_change:false,save_image:false});</script>
 </body></html>`;
   const tmp = path.join(require('os').tmpdir(), 'tv_widget_' + process.pid + '.html');

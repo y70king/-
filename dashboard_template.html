@@ -56,6 +56,8 @@ svg .lab{font-weight:700;font-size:13px;paint-order:stroke;stroke:var(--card);st
 .plan[aria-pressed=true]{border-color:var(--c)}
 .sell{--c:var(--sell)}.buy{--c:var(--buy)}
 .ph{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tf{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--bg);color:var(--mute);white-space:nowrap;margin-inline-start:6px}
+.tf.q{color:var(--wait)}
 .ph strong{font-size:21px;color:var(--c)}
 .pill{font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;background:var(--bg);color:var(--mute);white-space:nowrap}
 .pill.in{color:var(--wait)}.pill.go{background:var(--c);color:var(--card)}
@@ -145,7 +147,9 @@ const plans = D.plans;
 const dist = p => px > p.z[1] ? px - p.z[1] : px < p.z[0] ? p.z[0] - px : 0;
 plans.sort((a, b) => dist(a) - dist(b));
 const shut = Date.now() / 1000 - last.t > 2 * 3600;
-const openTrade = p => D.trades.find(t => t.name === 'الخطة ' + p.n.replace('خ', '')) || null;
+const openTrade = p => D.trades.find(t => t.name === 'الخطة ' + p.n.replace('خ', '') || t.name === p.n) || null;
+const tf = p => p.tf === '15' ? 'ربع ساعة' : 'ساعة';
+const tfTag = p => '<span class="tf' + (p.tf === '15' ? ' q' : '') + '">' + (p.tf === '15' ? '⏱️ ربع' : '🕐 ساعة') + '</span>';
 const state = p => openTrade(p) ? 'go' : dist(p) === 0 ? 'in' : '';
 const pillTxt = p => ({go: 'إشارة شغالة', in: 'السعر بالمنطقة'}[state(p)] || 'تنتظر');
 const where = p => { const d = dist(p); return d === 0 ? 'السعر داخل المنطقة' : (px > p.z[1] ? 'تحت السعر بـ ' : 'فوق السعر بـ ') + N(f2(d) + '$'); };
@@ -174,21 +178,21 @@ $('upd').innerHTML = 'آخر شمعة ساعة مسكّرة: ' + N(dm(D.last_t +
   let c = 'var(--wait)', h, x = '';
   if (go) {
     c = go.s === 'sell' ? 'var(--sell)' : 'var(--buy)';
-    h = 'اكو إشارة ' + sideAr(go.s) + ': ' + go.n;
+    h = 'اكو إشارة ' + sideAr(go.s) + ': ' + go.n + ' (' + tf(go) + ')';
     x = '<p>' + nx(go.t) + '. إذا دخلت، خلي الستوب والهدف مثل ما تحت بالضبط.</p>' + lvls(go);
   } else if (!p0) {
     h = 'ماكو خطط هسه'; x = '<p>انتظر التقرير الجاي.</p>';
   } else if (dist(p0) === 0) {
     c = p0.s === 'sell' ? 'var(--sell)' : 'var(--buy)';
-    h = 'انتظر. السعر داخل منطقة ' + p0.n + ' (' + sideAr(p0.s) + ')';
-    x = '<p><b>لا تدخل بعد.</b> ندخل بس إذا صار هذا: ' + nx(p0.w) + '. ساعتها يوصلك إشعار.</p><p>إذا صارت الإشارة، هاي الأرقام:</p>' + lvls(p0);
+    h = 'انتظر. السعر داخل منطقة ' + p0.n + ' (' + sideAr(p0.s) + '، ' + tf(p0) + ')';
+    x = '<p><b>لا تدخل بعد.</b> ندخل بس إذا صار هذا: ' + nx(p0.w) + '. ندخل على إغلاق شمعة ال' + tf(p0) + '. ساعتها يوصلك إشعار.</p><p>إذا صارت الإشارة، هاي الأرقام:</p>' + lvls(p0);
   } else {
     const up = plans.filter(p => p.z[0] > px)[0], dn = plans.filter(p => p.z[1] < px)[0];
     h = 'ماكو دخول هسه. انتظر';
     x = '<p>السعر بين خطتين، وبعيد عن مناطق الدخول:</p><p>' +
-      (up ? 'فوق: <b>' + esc(up.n + ' ' + sideAr(up.s)) + '</b> من ' + N(f0(up.z[0])) + ' (بعد ' + N(f2(up.z[0] - px) + '$') + ')' : '') +
+      (up ? 'فوق: <b>' + esc(up.n + ' ' + sideAr(up.s)) + '</b> ' + tfTag(up) + ' من ' + N(f0(up.z[0])) + ' (بعد ' + N(f2(up.z[0] - px) + '$') + ')' : '') +
       (up && dn ? '<br>' : '') +
-      (dn ? 'تحت: <b>' + esc(dn.n + ' ' + sideAr(dn.s)) + '</b> من ' + N(f0(dn.z[1])) + ' (بعد ' + N(f2(px - dn.z[1]) + '$') + ')' : '') + '</p>';
+      (dn ? 'تحت: <b>' + esc(dn.n + ' ' + sideAr(dn.s)) + '</b> ' + tfTag(dn) + ' من ' + N(f0(dn.z[1])) + ' (بعد ' + N(f2(px - dn.z[1]) + '$') + ')' : '') + '</p>';
   }
   if (shut) x = '<p><b>السوق مسكّر هسه</b>، يفتح ليلة الاثنين. لا تفتح صفقات.</p>' + x;
   $('now').style.setProperty('--c', c);
@@ -199,10 +203,10 @@ $('upd').innerHTML = 'آخر شمعة ساعة مسكّرة: ' + N(dm(D.last_t +
 // الأزرار والبطاقات
 function cards() {
   $('chips').innerHTML = plans.map((p, i) => '<button class="' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
-    esc(p.n + ' ' + sideAr(p.s)) + (i === 0 ? '<small>الأقرب</small>' : '') + '</button>').join('');
+    esc(p.n + ' ' + sideAr(p.s)) + ' ' + tfTag(p) + (i === 0 ? '<small>الأقرب</small>' : '') + '</button>').join('');
   $('plans').innerHTML = plans.map(p => '<button class="plan ' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
-    '<div class="ph"><strong>' + esc(p.n + ' · ' + sideAr(p.s)) + '</strong><span class="pill ' + state(p) + '">' + pillTxt(p) + '</span></div>' +
-    '<p class="why"><b>متى ندخل:</b> ' + nx(p.w) + '</p>' + lvls(p) +
+    '<div class="ph"><strong>' + esc(p.n + ' · ' + sideAr(p.s)) + '</strong> ' + tfTag(p) + '<span class="pill ' + state(p) + '">' + pillTxt(p) + '</span></div>' +
+    (D.status[p.k] && !/^تنتظر/.test(D.status[p.k]) ? '<p class="why"><b>الحالة هسه:</b> ' + nx(D.status[p.k]) + '</p>' : '') + '<p class="why"><b>متى ندخل:</b> ' + nx(p.w) + '</p>' + lvls(p) +
     '<div class="d">' + where(p) + (p.c ? ' · تنلغي: ' + nx(p.c) : '') + ' · ' + esc(p.f) + '</div></button>').join('');
   const p = plans.find(q => q.k === sel);
   $('kz').style.background = p && p.s === 'buy' ? 'var(--buy)' : 'var(--sell)';
@@ -247,7 +251,7 @@ function draw() {
     const c = q.s === 'sell' ? S : B;
     const top = y(Math.min(q.z[1], hi)), h = Math.max(4, y(Math.max(q.z[0], lo)) - top);
     s += '<rect x="0" y="' + top + '" width="' + (W - padR) + '" height="' + h + '" fill="' + c + '" opacity="' + (on ? .25 : .08) + '"/>';
-    s += '<text class="lab" x="6" y="' + (top + 15) + '" style="fill:' + c + '">' + esc((on ? 'منطقة الدخول · ' : '') + q.n + ' ' + sideAr(q.s)) + '</text>';
+    s += '<text class="lab" x="6" y="' + (top + 15) + '" style="fill:' + c + '">' + esc((on ? 'منطقة الدخول · ' : '') + q.n + ' ' + sideAr(q.s) + (q.tf === '15' ? ' · ربع' : '')) + '</text>';
   };
   if (all) for (const q of plans) if (q !== p) zone(q, false);
   if (p) zone(p, true);

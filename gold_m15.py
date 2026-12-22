@@ -126,17 +126,8 @@ def main():
         ev = []
         # متابعة الصفقات المفتوحة
         for tr in list(st["trades"]):
-            if (tr["sell"] and h >= tr["sl"]) or (not tr["sell"] and l <= tr["sl"]):
-                ev.append(f"🛑 {tr['name']} ضربت الستوب {g.p(tr['sl'])}")
-                st["trades"].remove(tr)
-                continue
-            for i, tp in enumerate(tr["tps"]):
-                if i in tr["hits"]:
-                    continue
-                if (tr["sell"] and l <= tp) or (not tr["sell"] and h >= tp):
-                    tr["hits"].append(i)
-                    ev.append(f"🎯 {tr['name']} وصلت الهدف {i + 1} ({g.p(tp)})")
-            if len(tr["hits"]) == len(tr["tps"]):
+            ev += g.advance(tr, b)
+            if tr.get("done"):
                 st["trades"].remove(tr)
         active = {tr["k"] for tr in st["trades"]}
         blocked = g.blocked({"t": b["t"] - (b["t"] % 3600)})
@@ -152,12 +143,13 @@ def main():
                       f"   📌 السبب: {why}\n   ▶️ الدخول: {entry} (الإغلاق {g.p(c)})\n"
                       f"   🛑 الستوب: {g.p(sl)}\n   🎯 الأهداف: {' ← '.join(g.p(x) for x in tps)}\n"
                       f"   📦 اللوت: 0.01 بس (سكالبنك)")
-            st["trades"].append({"k": k, "name": PLANS[k].split()[0], "sell": sell, "sl": sl, "tps": tps, "hits": []})
+            zone = tuple(float(x.replace(",", "")) for x in entry.split("-"))
+            st["trades"].append(g.open_trade({"k": k, "name": PLANS[k].split()[0], "sell": sell, "sl": sl, "tps": tps, "hits": []}, c, zone))
 
         if valid:
             # ر8: رفض من 3,615-3,625 (قيعان الأسبوع المكسورة + قمة الارتداد 3,622)، إغلاق تحت 3,612 بذيل من فوق
             if "r8" not in active and "r8" not in st.get("used", []) and 3615 <= h <= 3627 and 3602 <= c < 3612 and upper(b) >= max(1.5 * body(b), 3):
-                signal("r8", True, "3,610-3,614", 3628, [3600, 3592], "ارتد لمقاومة 3,615-3,625 وانرفض بذيل من فوق")
+                signal("r8", True, "3,610-3,614", 3627, [3590, 3570], "ارتد لمقاومة 3,615-3,625 وانرفض بذيل من فوق")
                 st.setdefault("used", []).append("r8")
             # ر7: إغلاق ربع تحت 3,566 (قاع اليوم 3,568) يسلّح، وبعدها ارتداد لـ 3,566-3,572 ورفض
             a7 = st["armed"].get("r7")
@@ -203,7 +195,7 @@ def main():
     out = ["🆕 الجديد (⏱️ فريم الربع ساعة):"] + new
     out.append(f"\n⏱️ آخر شمعة ربع ساعة مسكّرة: {tm} | فتح {g.p(last['o'])} | أعلى {g.p(last['h'])} | أدنى {g.p(last['l'])} | إغلاق {g.p(last['c'])}")
     if st["trades"]:
-        out.append("📈 مفتوحة: " + "، ".join(f"{t['name']} (ستوب {g.p(t['sl'])})" for t in st["trades"]))
+        out.append("📈 مفتوحة: " + "، ".join(f"{t['name']} (ستوب {g.p(t['sl'])}" + ("" if t["fill"] is not None else f"، بعدها تنتظر الدخول {g.p(t['limit'])}") + ")" for t in st["trades"]))
     if st["armed"]:
         out.append("🚦 تنتظر ارتداد: " + "، ".join(PLANS[k] for k in st["armed"]))
     if last["t"] >= VALID_UNTIL:

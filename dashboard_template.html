@@ -165,8 +165,9 @@ const shut = Date.now() / 1000 - last.t > 2 * 3600;
 const openTrade = p => D.trades.find(t => t.name === 'الخطة ' + p.n.replace('خ', '') || t.name === p.n) || null;
 const tf = p => p.tf === '15' ? 'ربع ساعة' : 'ساعة';
 const tfTag = p => '<span class="tf' + (p.tf === '15' ? ' q' : '') + '">' + (p.tf === '15' ? '⏱️ ربع' : '🕐 ساعة') + '</span>';
+const wait = p => { const t = openTrade(p); return !!t && t.fill == null; };
 const state = p => openTrade(p) ? 'go' : dist(p) === 0 ? 'in' : '';
-const pillTxt = p => ({go: 'إشارة شغالة', in: 'السعر بالمنطقة'}[state(p)] || 'تنتظر');
+const pillTxt = p => wait(p) ? 'إشارة، تنتظر الدخول' : ({go: 'إشارة شغالة', in: 'السعر بالمنطقة'}[state(p)] || 'تنتظر');
 const where = p => { const d = dist(p); return d === 0 ? 'السعر داخل المنطقة' : (px > p.z[1] ? 'تحت السعر بـ ' : 'فوق السعر بـ ') + N(f2(d) + '$'); };
 const lvls = p => '<div class="lv"><div class="e"><span>الدخول</span><b>' + nx(p.e) + '</b></div>' +
   '<div class="s"><span>الستوب</span><b>' + N(f0(p.sl)) + '</b></div>' +
@@ -194,7 +195,7 @@ $('upd').innerHTML = 'آخر شمعة ساعة مسكّرة: ' + N(dm(D.last_t +
   if (go) {
     c = go.s === 'sell' ? 'var(--sell)' : 'var(--buy)';
     h = 'اكو إشارة ' + sideAr(go.s) + ': ' + go.n + ' (' + tf(go) + ')';
-    x = '<p>' + nx(go.t) + '. إذا دخلت، خلي الستوب والهدف مثل ما تحت بالضبط.</p>' + lvls(go);
+    x = '<p>' + nx(go.t) + (wait(go) ? '. السعر بعده ما وصل الدخول: أمر معلّق، ولا تلحق السعر.' : '. إذا دخلت، خلي الستوب والهدف مثل ما تحت بالضبط.') + '</p>' + lvls(go);
   } else if (!p0) {
     h = 'ماكو خطط هسه'; x = '<p>انتظر التقرير الجاي.</p>';
   } else if (dist(p0) === 0) {
@@ -230,10 +231,13 @@ function analyze(p) {
   const withT = (p.s === 'sell') === trendDown;
   const frame = q ? 'الربع ساعة' : 'الساعة';
   let doTxt, info = [];
-  if (tr) {
-    const hits = tr.hits.length, pl = p.s === 'sell' ? en - px : px - en;
+  if (tr && tr.fill == null) {
+    doTxt = 'الإشارة طلعت، بس السعر بعده ما وصل الدخول. أمر معلّق على ' + N(f0(tr.limit)) + '، ولا تلحق السعر.';
+    info.push('إذا السعر راح للهدف بدون ما يرجع للدخول، الإشارة تنلغي وما تنحسب ربح.');
+  } else if (tr) {
+    const hits = tr.hits.length, pl = p.s === 'sell' ? tr.fill - px : px - tr.fill;
     doTxt = 'الإشارة شغالة. إذا دخلت: الستوب ' + N(f0(tr.sl)) + ' والأهداف ' + tr.tps.map(v => N(f0(v))).join(' ← ') + '.';
-    info.push('وصلت ' + hits + ' من ' + tr.tps.length + ' أهداف. السعر هسه ' + (pl >= 0 ? 'بربح ~' : 'بخسارة ~') + N(f2(Math.abs(pl)) + '$') + ' عن نص منطقة الدخول.');
+    info.push('وصلت ' + hits + ' من ' + tr.tps.length + ' أهداف. السعر هسه ' + (pl >= 0 ? 'بربح ~' : 'بخسارة ~') + N(f2(Math.abs(pl)) + '$') + ' من دخول ' + N(f0(tr.fill)) + '.');
     info.push(hits ? 'وصل الهدف الأول: حرّك الستوب لنقطة دخولك، حتى ما تخسر.' : 'إذا وصل الهدف الأول (' + N(f0(tr.tps[0])) + ')، حرّك الستوب لنقطة دخولك.');
     if (!hits && Math.abs(px - en) > risk * 0.6) info.push('السعر بعّد عن منطقة الدخول: إذا ما دخلت بعد، لا تلحقه.');
   } else if (/انكسر|صار الكسر|صار اختراق|انكسر لفوق/.test(st)) {

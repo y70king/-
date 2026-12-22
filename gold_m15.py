@@ -134,7 +134,7 @@ def main():
         blocked = g.blocked({"t": b["t"] - (b["t"] % 3600)})
         valid = b["t"] < VALID_UNTIL
 
-        def signal(k, sell, entry, sl, tps, why):
+        def signal(k, sell, entry, sl, tps, why, strong):
             if k in active:
                 return
             if blocked:
@@ -143,14 +143,14 @@ def main():
             ev.append(f"🔔 ⏱️ فريم الربع ساعة | {PLANS[k]} ({'🔴 بيع' if sell else '🟢 شراء'})\n"
                       f"   📌 السبب: {why}\n   ▶️ الدخول: {entry} (الإغلاق {g.p(c)})\n"
                       f"   🛑 الستوب: {g.p(sl)}\n   🎯 الأهداف: {' ← '.join(g.p(x) for x in tps)}\n"
-                      f"   📦 اللوت: 0.01 بس (سكالبنك)")
+                      f"   📦 اللوت: 0.01 بس (سكالبنك)\n   {g.power(strong)}")
             zone = tuple(float(x.replace(",", "")) for x in entry.split("-"))
             st["trades"].append(g.open_trade({"k": k, "name": PLANS[k].split()[0], "sell": sell, "sl": sl, "tps": tps, "hits": []}, c, zone))
 
         if valid:
             # ر8: رفض من 3,615-3,625 (قيعان الأسبوع المكسورة + قمة الارتداد 3,622)، إغلاق تحت 3,612 بذيل من فوق
-            if "r8" not in active and "r8" not in st.get("used", []) and 3615 <= h <= 3627 and 3602 <= c < 3612 and upper(b) >= max(1.5 * body(b), 3):
-                signal("r8", True, "3,610-3,614", 3627, [3590, 3570], "ارتد لمقاومة 3,615-3,625 وانرفض بذيل من فوق")
+            if "r8" not in active and "r8" not in st.get("used", []) and 3612 <= h < 3627 and 3600 <= c < 3612 and (c < o or upper(b) >= max(1.5 * body(b), 3)):
+                signal("r8", True, "3,610-3,614", 3627, [3590, 3570], "ارتد لمقاومة 3,612-3,625 وانرفض", upper(b) >= max(1.5 * body(b), 3))
                 st.setdefault("used", []).append("r8")
             # ر7: إغلاق ربع تحت 3,566 (قاع اليوم 3,568) يسلّح، وبعدها ارتداد لـ 3,566-3,572 ورفض
             a7 = st["armed"].get("r7")
@@ -158,8 +158,8 @@ def main():
                 ev.append("❌ ر7 تلغت (رجع سكّر فوق 3,576، الكسر طلع كاذب)")
                 st["armed"].pop("r7")
                 st.setdefault("used", []).append("r7")
-            elif a7 and b["t"] > a7 and 3566 <= h <= 3573 and 3558 <= c < 3567 and c <= o:
-                signal("r7", True, "3,566-3,570", 3576, [3554, 3548], "انكسر قاع اليوم 3,568 ورجع يختبره وانرفض")
+            elif a7 and b["t"] > a7 and 3564 <= h < 3576 and 3556 <= c < 3567:
+                signal("r7", True, "3,566-3,570", 3576, [3554, 3548], "انكسر قاع اليوم 3,568 ورجع يختبره وانرفض", h >= 3566 and c <= o)
                 st["armed"].pop("r7")
                 st.setdefault("used", []).append("r7")
             elif not a7 and c < 3566 and "r7" not in active and "r7" not in st.get("used", []):
@@ -171,8 +171,8 @@ def main():
                 ev.append("❌ ر9 تلغت (رجع سكّر فوق 3,595، الكسر طلع كاذب)")
                 st["armed"].pop("r9")
                 st.setdefault("used", []).append("r9")
-            elif a9 and b["t"] > a9 and 3585 <= h <= 3591 and 3576 <= c < 3585 and c <= o:
-                signal("r9", True, "3,585-3,589", 3595, [3573, 3568], "انكسر صندوق المسا 3,585 ورجع يختبره وانرفض")
+            elif a9 and b["t"] > a9 and 3583 <= h < 3595 and 3574 <= c < 3585:
+                signal("r9", True, "3,585-3,589", 3595, [3573, 3568], "انكسر صندوق المسا 3,585 ورجع يختبره وانرفض", h >= 3585 and c <= o)
                 st["armed"].pop("r9")
                 st.setdefault("used", []).append("r9")
             elif not a9 and c < 3584 and "r9" not in active and "r9" not in st.get("used", []):
@@ -183,8 +183,8 @@ def main():
                 if c < 3564:
                     ev.append("❌ ر10 تلغت (إغلاق ربع تحت 3,564، القاع ما صمد)")
                     st.setdefault("used", []).append("r10")
-                elif 3565 <= l <= 3575 and 3573 <= c <= 3582 and lower(b) >= max(1.5 * body(b), 3):
-                    signal("r10", False, "3,573-3,577", 3564, [3592, 3605], "نزل لقاع اليوم 3,568 وصمد، وسكّر فوقه بذيل طويل من تحت. عكس الاتجاه الكبير")
+                elif 3565 <= l <= 3578 and 3573 <= c <= 3584 and (lower(b) >= max(1.5 * body(b), 3) or (c > o and lower(b) >= 0.5 * body(b))):
+                    signal("r10", False, "3,573-3,577", 3564, [3592, 3605], "نزل لقاع اليوم 3,568 وصمد، وسكّر فوقه. عكس الاتجاه الكبير", lower(b) >= max(1.5 * body(b), 3))
                     st.setdefault("used", []).append("r10")
         for e in ev:
             new.append(f"{tm}: {e}")

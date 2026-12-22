@@ -27,6 +27,7 @@ OLD_PLANS = {
 PLANS = {
     "r5": "ر5 بيع ارتداد لـ 3,595-3,603",
     "r6": "ر6 بيع كسر 3,582",
+    "r7": "ر7 بيع كسر قاع اليوم 3,568",
 }
 
 
@@ -166,6 +167,18 @@ def main():
             elif not a6 and c < 3581 and "r6" not in active:
                 st["armed"]["r6"] = b["t"]
                 ev.append(f"🚦⬇️ ر6: شمعة ربع ساعة سكّرت تحت 3,581 ({g.p(c)}). ننتظر ارتداد لـ 3,581-3,585 للبيع")
+            # ر7: إغلاق ربع تحت 3,566 (قاع اليوم 3,568) يسلّح، وبعدها ارتداد لـ 3,566-3,572 ورفض
+            a7 = st["armed"].get("r7")
+            if a7 and c > 3577:
+                ev.append("❌ ر7 تلغت (رجع سكّر فوق 3,577، الكسر طلع كاذب)")
+                st["armed"].pop("r7")
+            elif a7 and b["t"] > a7 and 3566 <= h <= 3573 and 3558 <= c < 3567 and c <= o:
+                signal("r7", True, "3,566-3,570", 3577, [3556, 3548], "انكسر قاع اليوم 3,568 ورجع يختبره وانرفض")
+                st["armed"].pop("r7")
+                st.setdefault("used", []).append("r7")
+            elif not a7 and c < 3566 and "r7" not in active and "r7" not in st.get("used", []):
+                st["armed"]["r7"] = b["t"]
+                ev.append(f"🚦⬇️ ر7: شمعة ربع ساعة سكّرت تحت قاع اليوم 3,566 ({g.p(c)}). ننتظر ارتداد لـ 3,566-3,570 للبيع")
         for e in ev:
             new.append(f"{tm}: {e}")
             st["log"].append([b["t"] + M, e])

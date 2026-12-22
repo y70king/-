@@ -345,7 +345,7 @@ function draw() {
 }
 
 // السجل
-const ev = D.events.slice().reverse().slice(0, 8);
+const ev = D.events.slice().reverse().slice(0, 12);
 $('log').innerHTML = ev.length ? ev.map(([t, e]) => '<li><time class="num">' + esc(dm(t) + ' ' + hm(t)) + '</time>' + nx(e) + '</li>').join('')
   : '<li>ماكو إشارات بعد.</li>';
 

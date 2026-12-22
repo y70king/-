@@ -69,6 +69,21 @@ def main():
                             for t in m.get("trades", [])]
     except Exception:  # noqa: BLE001
         pass
+    # شريط الإشعارات: إشارات الساعة والربع ساعة سوا، وكل وحدة مكتوب فريمها
+    try:
+        import re
+        hour = [[t, e if e.startswith("🕐") else "🕐 ساعة | " + e] for t, e in d.get("events", [])]
+        q = []
+        for t, e in m.get("log", []):
+            lines = [x.strip() for x in e.split("\n") if x.strip()]
+            head = lines[0].replace("⏱️ فريم الربع ساعة | ", "")
+            rest = [re.sub(r"^[^:]*:\s*", "", x) if ":" in x else x for x in lines[1:] if "📌" not in x]
+            lab = ["دخول", "ستوب", "أهداف", "لوت"]
+            rest = [f"{lab[i]} {v}" if i < len(lab) else v for i, v in enumerate(rest)]
+            q.append([t, "⏱️ ربع | " + " | ".join([head] + rest)])
+        d["events"] = sorted(hour + q, key=lambda x: x[0])
+    except Exception:  # noqa: BLE001
+        pass
     d["plans"] = [p for p in PLANS if p["k"] in d["status"]]
     blob = json.dumps(d, ensure_ascii=False).replace("</", "<\\/")
     with open(os.path.join(HERE, "dashboard_template.html")) as f:

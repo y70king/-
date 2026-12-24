@@ -478,6 +478,8 @@ def main():
         json.dump(st, open(f, "w"), ensure_ascii=False, indent=1, default=float)
     f = data["forecast"]
     print(f"{day(now)} {clock(now)} | الذهب {p(live)} ({data['chg24']:+.1f}$ بـ24 ساعة) | الاتجاه العام {'صاعد' if d > 0 else 'نازل'} | مدى متوقع 12س {p(f['lo'])}-{p(f['hi'])} | شمعة {clock(data['bar'])} | المصدر {src[900]} لحد {clock(b15.index[-1].timestamp())}")
+    c15 = b15.iloc[-1]
+    print(f"شمعة الربع {clock(b15.index[-1].timestamp())}: {'خضرة' if c15.close > c15.open else 'حمرة'}، فتح {p(c15.open)}، أعلى {p(c15.high)}، أوطى {p(c15.low)}، إغلاق {p(c15.close)} | أعلى وأوطى آخر 6 ساعات {p(b15.high[-24:].max())} / {p(b15.low[-24:].min())} | RSI ربع {F.rsi(b15.close).iloc[-1]:.0f}، ساعة {F.rsi(g.close).iloc[-1]:.0f}")
     print("وجوه: " + "، ".join(f"{q['title']} {q['v']:+.2f}" for q in lenses if q["v"] is not None))
     for q in plans[:4]:
         print(f"خطة {q['side']} {GR[q['grade']]}: {q['cond']} (يبعد {q['dist']:+.1f}$)")

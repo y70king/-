@@ -76,6 +76,11 @@ def run():
     Q = sim(x15, sg15, S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True)
     Q30 = sim(x15, sg15, S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True, 1800)
 
+    # شراء والاتجاه العام نازل (تجربة على الورق بس)
+    against = lambda x, **k: S.signals(x.assign(regime=1.), **k).where(x.regime < 0, 0)
+    A1 = sim(x, against(x, **S.LOOSE), S.SETUPS, S.HOLD, 1, lambda k, d: True)
+    A2 = sim(x15, against(x15), S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True)
+
     def st(q):
         if not len(q):
             return {"n": 0}
@@ -88,7 +93,8 @@ def run():
     A = pd.concat([P, Q]).rename_axis(None).sort_index(kind="stable")
     res = {"from": str(P.index[0].date()), "to": str(P.index[-1].date()), "per_week": wk(P), "quick_week": wk(Q), "weak_week": wk(W),
            "all": st(P), "buy": st(P[P.d > 0]), "sell": st(P[P.d < 0]), "weak_sell": st(W), "quick": st(Q),
-           "quick_buy": st(Q[Q.d > 0]), "quick_sell": st(Q[Q.d < 0]), "quick_30min": st(Q30), "both": st(A),
+           "quick_buy": st(Q[Q.d > 0]), "quick_sell": st(Q[Q.d < 0]), "quick_30min": st(Q30), "both": st(A), "against": st(pd.concat([A1, A2])),
+           "against_split": [[st(old(q)), st(new(q))] for q in (A1, A2)],
            "split": {k: [st(old(q)), st(new(q))] for k, q in (("main", P), ("quick", Q), ("sell", P[P.d < 0]))},
            "years": {str(y): st(g) for y, g in A.groupby(A.index.year)}}
     res["range"] = range_model(b, x)

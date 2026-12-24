@@ -35,7 +35,7 @@ def spot():
 
 sources.fetch_all, sources.spot = fetch_all, spot
 sources.yahoo = lambda s, i, r: cut({"5m": R5, "15m": R15}[i])[-1400:]
-sources.calendar, sources.news, sources.cot = (lambda: []), (lambda: []), (lambda: C)
+radar.cached = lambda name, fn, age=0: C if name == 'cot' else []
 csv = pd.read_csv
 cache = {}
 
@@ -64,6 +64,6 @@ while t < z:
         if line.startswith(("PUSH", "INFO", "ERROR")):
             push += line.startswith("PUSH")
             print(radar.day(now[0]), radar.clock(now[0]), line[:210])
-    t += pd.Timedelta("1h")
+    t += pd.Timedelta("15min")
 st = json.load(open(radar.STATE))
-print(f"== فحوصات {n}، إشعارات {push}، صفقات {[(radar.S.SETUPS[q['id']][0], q['R']) for q in st['log']]}، مفتوحة {list(st['trades'])}")
+print(f"== فحوصات {n}، إشعارات {push}، صفقات {[(radar.GR[q['grade']], q['R']) for q in st['log']]}، مفتوحة {list(st['trades'])}")

@@ -17,6 +17,11 @@ SETUPS = {
 }
 # قواعد البيع اللي نتيجتها بالاختبار موجبة. الباقي (pull_h1 و prevday) بيعهم طلع صفر أو أقل، فينعرض "ضعيف".
 SELL_OK = ("break24", "squeeze", "pull_h4")
+# إشارات الربع السريعة: بس القاعدتين اللي طلعن موجبات قبل 2023 وبعدها. الستوب نسبة من ATR الساعة.
+QUICK = {"break24": ("كسر مدى 6 ساعات", 1.5), "squeeze": ("انفجار ربع ساعة بعد انضغاط", 1.5)}
+QUICK_HOLD = 24
+LOOSE = dict(q=.5, k=.5)  # شروط أخف حتى تطلع صفقات أكثر (المعدل بالاختبار بقى تقريباً نفسه)
+SLOTS = 2                 # صفقتين ساعة سوا كحد أقصى، بشرط تكون القاعدة مختلفة
 PARTIAL, TRAIL, HOLD = 1.5, 2.0, 72  # نسكّر نص عند 1.5 مخاطرة، والباقي ستوب متحرك بعيد 2 مخاطرة، لحد 72 ساعة
 
 
@@ -41,27 +46,45 @@ def frame(b):
     return x, t
 
 
-def signals(x):
-    """جدول +1 شراء / -1 بيع / 0 لكل قاعدة عند إغلاق كل ساعة."""
+def signals(x, q=.6, k=1.):
+    """جدول +1 شراء / -1 بيع / 0 لكل قاعدة عند إغلاق كل شمعة. q شكل الشمعة المطلوب، k شدة شرط الاتجاه (أقل = أسهل)."""
     c, rng = x.close, x.high - x.low
-    bull = (c > x.open) & (c - x.low >= .6 * rng)
-    bear = (c < x.open) & (x.high - c >= .6 * rng)
+    bull = (c > x.open) & (c - x.low >= q * rng)
+    bear = (c < x.open) & (x.high - c >= q * rng)
     p = x.shift()
     up = {
-        "break24": (c > p.hi24) & (p.close <= x.hi24.shift(2)) & (x.trend_d1 > .1),
+        "break24": (c > p.hi24) & (p.close <= x.hi24.shift(2)) & (x.trend_d1 > .1 * k),
         "squeeze": (c > p.hi55) & (p.sqz > 0),
-        "pull_h1": (x.trend_h4 > .3) & (x.low <= x.e20) & (c > x.e20) & bull,
+        "pull_h1": (x.trend_h4 > .3 * k) & (x.low <= x.e20) & (c > x.e20) & bull,
         "prevday": (x.low <= x.pdl) & (c > x.pdl) & bull & (x.trend_d1 > 0),
-        "pull_h4": (x.trend_d1 > .2) & (x.trend_h4 > .1) & (x.low <= x.e20h4 + .2 * x.atr4) & (c > x.e20h4) & bull,
+        "pull_h4": (x.trend_d1 > .2 * k) & (x.trend_h4 > .1 * k) & (x.low <= x.e20h4 + .2 * x.atr4) & (c > x.e20h4) & bull,
     }
     dn = {
-        "break24": (c < p.lo24) & (p.close >= x.lo24.shift(2)) & (x.trend_d1 < -.1),
+        "break24": (c < p.lo24) & (p.close >= x.lo24.shift(2)) & (x.trend_d1 < -.1 * k),
         "squeeze": (c < p.lo55) & (p.sqz > 0),
-        "pull_h1": (x.trend_h4 < -.3) & (x.high >= x.e20) & (c < x.e20) & bear,
+        "pull_h1": (x.trend_h4 < -.3 * k) & (x.high >= x.e20) & (c < x.e20) & bear,
         "prevday": (x.high >= x.pdh) & (c < x.pdh) & bear & (x.trend_d1 < 0),
-        "pull_h4": (x.trend_d1 < -.2) & (x.trend_h4 < -.1) & (x.high >= x.e20h4 - .2 * x.atr4) & (c < x.e20h4) & bear,
+        "pull_h4": (x.trend_d1 < -.2 * k) & (x.trend_h4 < -.1 * k) & (x.high >= x.e20h4 - .2 * x.atr4) & (c < x.e20h4) & bear,
     }
     return pd.DataFrame({k: np.where(up[k] & (x.regime > 0), 1, np.where(dn[k] & (x.regime < 0), -1, 0)) for k in SETUPS}, x.index)
+
+
+def frame15(b, h):
+    """مستويات الربع ساعة: b شموع ربع، h شموع ساعة لنفس الفترة وأقدم."""
+    idx, c = b.index, b.close
+    d1, h4 = F.resample(h, "1D"), F.resample(h, "4h")
+    d1, h4 = d1[d1.index <= h.index[-1]], h4[h4.index <= h.index[-1]]
+    on = lambda s: F.on(s, idx)
+    tr = lambda z: F.sq((F.ema(z.close, 20) - F.ema(z.close, 50)) / F.atr(z)) * .5 + F.sq((z.close - F.ema(z.close, 20)) / F.atr(z) / 1.5) * .5
+    x = pd.DataFrame({"open": b.open, "high": b.high, "low": b.low, "close": c})
+    x["atr4"], x["e20"], x["e20h4"] = on(F.atr(h)), F.ema(c, 20), on(F.ema(h.close, 20))
+    x["regime"] = on(np.sign(d1.close - F.ema(d1.close, 100)))
+    x["trend_d1"], x["trend_h4"], x["pdh"], x["pdl"] = on(tr(h4)), on(tr(h)), on(d1.high), on(d1.low)
+    for n in (24, 55):
+        x[f"hi{n}"], x[f"lo{n}"] = b.high.rolling(n).max(), b.low.rolling(n).min()
+    bw = c.rolling(20).std() / c
+    x["sqz"] = (bw.rolling(200).rank(pct=True) < .25).rolling(8).max()
+    return x
 
 
 def grade(k, d):

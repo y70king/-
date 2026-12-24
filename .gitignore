@@ -5,3 +5,6 @@ evolution/data/*_yahoo.csv.gz
 evolution/data/*_5m.csv.gz
 *.tmp.npz
 gold_radar/dashboard/data.json
+gold_radar/cache/
+gold_radar/.lock
+gold_radar/.watch.*

@@ -30,47 +30,51 @@ def range_model(b, x):
 
 def run():
     m = pd.read_csv(os.path.join(HERE, "../evolution/data/XAUUSD_5m_dukascopy.csv.gz"), index_col=0, parse_dates=True)
-    b = m.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
+    agg = {"open": "first", "high": "max", "low": "min", "close": "last"}
+    b = m.resample("1h").agg(agg | {"volume": "sum"}).dropna()
     b.index += pd.Timedelta("1h")
+    b15 = m.resample("15min").agg(agg).dropna()
+    b15.index += pd.Timedelta("15min")
     x, _ = S.frame(b)
-    sg = S.signals(x)
+    x15 = S.frame15(b15, b)
+    sg, sg15 = S.signals(x, **S.LOOSE), S.signals(x15)
     T = m.index.as_unit("s").asi8
     H, L, O, C = (m[k].to_numpy() for k in ("high", "low", "open", "close"))
-    t = x.index.as_unit("s").asi8
-    a4, sv = x.atr4.to_numpy(), sg.to_numpy()
-
     names = list(S.SETUPS)
 
-    def sim(cols, names, weak=False):
-        use = lambda i, q: sv[i, q] and (weak or S.grade(names[q], sv[i, q]) != "weak")
-
-        out, busy = [], 0
-        for i in range(len(t)):
-            if not any(use(i, q) for q in cols):
+    def sim(x, sg, kinds, hold, slots, use, delay=DELAY):
+        """يمشي على الإشارات بالترتيب مثل المراقبة: عدد صفقات محدود، وما تتكرر نفس القاعدة وهي مفتوحة."""
+        t, a, sv, out, busy = x.index.as_unit("s").asi8, x.atr4.to_numpy(), sg.to_numpy(), [], {}
+        for i in np.nonzero(sv.any(axis=1))[0]:
+            busy = {k: v for k, v in busy.items() if v > t[i]}
+            ks = [k for q, k in enumerate(names) if sv[i, q] and k in kinds and use(k, sv[i, q])]
+            if not ks or len(busy) >= slots or ks[0] in busy or not a[i] > 0:
                 continue
-            if t[i] < busy or not a4[i] > 0:
-                continue
-            j = np.searchsorted(T, t[i] + DELAY)
+            j = np.searchsorted(T, t[i] + delay)
             if j >= len(T) - 2 or T[j] - t[i] > 7200:
                 continue
-            k = next(q for q in cols if use(i, q))
-            d, r = int(sv[i, k]), a4[i] * S.SETUPS[names[k]][1]
+            k = ks[0]
+            d, r = int(sv[i, names.index(k)]), a[i] * kinds[k][1]
             tr = dict(d=d, entry=O[j], risk=r, stop=O[j] - d * r, best=0., half=False)
-            q = j
-            while q < min(j + S.HOLD * 12, len(T)):
+            q, end = j, min(j + hold * 12, len(T) - 1)
+            while q < end:
                 S.step(tr, H[q], L[q])
                 if tr.get("done"):
                     break
                 q += 1
-            q = min(q, len(T) - 1)
             if not tr.get("done"):
                 g = (C[q] - tr["entry"]) * d / r
                 tr["R"] = .5 * S.PARTIAL + .5 * g if tr["half"] else g
-            out.append((t[i], names[k], d, tr["R"] - COST * O[j] / r))
-            busy = T[q]
-        return pd.DataFrame(out, columns=["t", "s", "d", "R"])
-    P = sim(list(range(len(names))), names)
-    P.index = pd.to_datetime(P.t, unit="s", utc=True)
+            out.append((t[i], k, d, tr["R"] - COST * O[j] / r))
+            busy[k] = T[q]
+        P = pd.DataFrame(out, columns=["t", "s", "d", "R"])
+        P.index = pd.DatetimeIndex(pd.to_datetime(P.t, unit="s", utc=True), name=None)
+        return P
+    ok = lambda k, d: S.grade(k, d) != "weak"
+    P = sim(x, sg, S.SETUPS, S.HOLD, S.SLOTS, ok)
+    W = sim(x, sg, S.SETUPS, S.HOLD, 1, lambda k, d: not ok(k, d))
+    Q = sim(x15, sg15, S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True)
+    Q30 = sim(x15, sg15, S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True, 1800)
 
     def st(q):
         if not len(q):
@@ -79,22 +83,19 @@ def run():
         return {"n": len(q), "avgR": round(q.R.mean(), 3), "win": round(100 * (q.R > 0).mean()), "t": round(q.R.mean() / q.R.std() * len(q) ** .5, 2),
                 "dd": round((eq.cummax().clip(lower=0) - eq).max(), 1), "sumR": round(q.R.sum(), 1),
                 "streak": int(max((sum(1 for _ in g) for k, g in __import__("itertools").groupby(q.R <= 0) if k), default=0))}
-    days = (P.index[-1] - P.index[0]).days
-    res = {"from": str(P.index[0].date()), "to": str(P.index[-1].date()), "per_week": round(len(P) / days * 7, 1), "all": st(P),
-           "buy": st(P[P.d > 0]), "sell": st(P[P.d < 0]), "with_weak": st(sim(list(range(len(names))), names, True)),
-           "weak_sell": st((lambda q: q[(q.d < 0) & ~q.s.isin(S.SELL_OK)])(sim([2, 3], names, True))),
-           "years": {str(y): st(g) for y, g in P.groupby(P.index.year)},
-           "setups": {n: st(sim([i], names)) for i, n in enumerate(names)},
-           "sell_setups": {n: st((lambda q: q[q.d < 0])(sim([i], names))) for i, n in enumerate(names)}}
+    wk = lambda q: round(len(q) / (P.index[-1] - P.index[0]).days * 7, 1)
+    old, new = (lambda q: q[q.index < "2023"]), (lambda q: q[q.index >= "2023"])
+    A = pd.concat([P, Q]).rename_axis(None).sort_index(kind="stable")
+    res = {"from": str(P.index[0].date()), "to": str(P.index[-1].date()), "per_week": wk(P), "quick_week": wk(Q), "weak_week": wk(W),
+           "all": st(P), "buy": st(P[P.d > 0]), "sell": st(P[P.d < 0]), "weak_sell": st(W), "quick": st(Q),
+           "quick_buy": st(Q[Q.d > 0]), "quick_sell": st(Q[Q.d < 0]), "quick_30min": st(Q30), "both": st(A),
+           "split": {k: [st(old(q)), st(new(q))] for k, q in (("main", P), ("quick", Q), ("sell", P[P.d < 0]))},
+           "years": {str(y): st(g) for y, g in A.groupby(A.index.year)}}
     res["range"] = range_model(b, x)
-    eq = P.R.cumsum()
-    res["curve"] = [[int(a), round(float(v), 1)] for a, v in zip(P.t[::8], eq[::8])]
     json.dump(res, open(os.path.join(HERE, "backtest.json"), "w"), ensure_ascii=False, indent=1, default=float)
     return res
 
 
 if __name__ == "__main__":
     for k, v in run().items():
-        if k == "curve":
-            continue
-        print(k, v if k not in ("years", "setups", "sell_setups") else "\n  " + "\n  ".join(f"{a} {b}" for a, b in v.items()))
+        print(k, v if k not in ("years", "split") else "\n  " + "\n  ".join(f"{a} {b}" for a, b in v.items()))

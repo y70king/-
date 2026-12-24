@@ -179,16 +179,17 @@ def plan_changes(st, plans, now, say):
                 say.append(f"{'PUSH' if was_near else 'INFO'}|❌ انلغت خطة {name}: {why}")
         for k, q in new.items():
             if k not in old:
-                st["changes"].append({"t": now, "kind": "add", "text": f"{q['side']} {q['name']} ({GR[q['grade']]}) عند {p(q['level'])}"})
+                st["changes"].append({"t": now, "kind": "add", "text": f"{q['side']} {q['name']} ({TF(q['grade'])}، {GR[q['grade']]}) عند {p(q['level'])}"})
                 loud = q["grade"] in ("strong", "medium") and now - st["told"].get(k, 0) > 21600
                 if loud:
                     st["told"][k] = now
-                say.append(f"{'PUSH' if loud else 'INFO'}|➕ خطة جديدة {q['side']} ({GR[q['grade']]}): {q['name']}. تتفعل إذا {q['cond']}")
-    st["plans"] = {k: f"{q['side']} {q['name']}" for k, q in new.items()}
+                say.append(f"{'PUSH' if loud else 'INFO'}|➕ خطة جديدة {q['side']}، {TF(q['grade'])} ({GR[q['grade']]}): {q['name']}. تتفعل إذا {q['cond']}")
+    st["plans"] = {k: f"{q['side']} {q['name']} ({TF(q['grade'])})" for k, q in new.items()}
     st["changes"] = st["changes"][-12:]
 
 
 GR = {"strong": "قوية", "medium": "متوسطة", "weak": "ضعيفة", "quick": "سريعة"}
+TF = lambda gr: "فريم الربع" if gr == "quick" else "فريم الساعة"  # الشمعة اللي تتفعل عليها الخطة
 RANK = ["strong", "medium", "quick", "weak"]
 
 
@@ -270,7 +271,7 @@ def main():
     # ---- متابعة الصفقات المفتوحة على شموع 5 دقايق (الأساسية، والضعيفة لوحدها حتى ما تحجز مكان الأقوى)
     for slot, tr in list(st["trades"].items()):
         side = UP if tr["d"] > 0 else DN
-        tag = {"weak": " (الضعيفة)", "quick": " (السريعة)"}.get(slot, "")
+        tag = f" ({TF(tr['grade'])}، {GR[tr['grade']]})"
         ev = {}
         for t, q in b5[b5.index > pd.Timestamp(tr["seen"], unit="s", tz="UTC")].iterrows():
             tr["seen"] = int(t.timestamp())
@@ -324,7 +325,7 @@ def main():
                 continue
             held[slot] = tr = dict(id=k, name=name, d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=round(risk, 1),
                                    stop=round(live - dd * risk, 1), best=0., half=False)
-            say.append(f"PUSH|🔔 إشارة {side} {GR[gr]}: دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت{'، نص الحجم' if gr in ('quick', 'weak') else ''}. {name}{extra}")
+            say.append(f"PUSH|🔔 إشارة {side}، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت{'، نص الحجم' if gr in ('quick', 'weak') else ''}. {name}{extra}")
 
     signal(x, sg, st["last_bar"], S.SETUPS, False)
     signal(x15, sg15, st["last_q"], S.QUICK, True)
@@ -344,7 +345,7 @@ def main():
     for q in plans:
         if q["grade"] in ("strong", "medium") and abs(q["dist"]) < max(8, .2 * r.atr4) and now - st["near"].get(q["id"], 0) > 43200:
             st["near"][q["id"]] = now
-            say.append(f"PUSH|👀 استعد: الذهب {p(live)} قريب من خطة {q['side']} ({q['name']}). تتفعل إذا {q['cond']}")
+            say.append(f"PUSH|👀 استعد: الذهب {p(live)} قريب من خطة {q['side']}، {TF(q['grade'])} ({q['name']}). تتفعل إذا {q['cond']}")
             break
     if soon and st.get("news_t") != soon[0]["t"] and soon[0]["t"] > now:
         st["news_t"] = soon[0]["t"]

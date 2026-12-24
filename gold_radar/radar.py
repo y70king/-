@@ -284,7 +284,7 @@ def follow(tr, b5, hours):
 
 
 def follow_mine(me, b5, say):
-    """الإشارات اللي وصلت للمستخدم لأنها تناسب رصيده: لوت 0.01 تطلع كلها بالستوب لو بالهدف الأول."""
+    """الإشارات اللي انرسلت لأنها تناسب حجم الحساب: لوت 0.01 تطلع كلها بالستوب لو بالهدف الأول."""
     for tr in list(me["open"]):
         out = why = None
         for t, q in b5[b5.index > pd.Timestamp(tr["seen"], unit="s", tz="UTC")].iterrows():
@@ -450,7 +450,7 @@ def main():
     soon = [e for e in cal or [] if e["impact"] == "High" and -1800 < e["t"] - now < 5400]
 
     follow_mine(st["mine"], b5, say)
-    # ---- سجل الرادار لكل الإشارات (نص عند الهدف الأول، وستوب متحرك). بدون إشعار، لأن المستخدم يوصله بس اللي يناسب رصيده
+    # ---- سجل الرادار لكل الإشارات (نص عند الهدف الأول، وستوب متحرك). بدون إشعار، لأن الإشعارات بس للي يناسب حجم الحساب
     for slot, tr in list(st["trades"].items()):
         side = UP if tr["d"] > 0 else DN
         tag = f" ({TF(tr['grade'])}، {GR[tr['grade']]})"
@@ -471,7 +471,7 @@ def main():
         extra += f" ⚠️ السوق يسكّر {clock(nxt)}"
 
     def mine(X, t, hit, kinds, fast, wait):
-        """إشعار الإشارة: أول قاعدة ستوبها يتحمله رصيد المستخدم. الضعيفة تنرسل بعلامتها وما تنحسب بسجل الرصيد."""
+        """إشعار الإشارة: أول قاعدة ستوبها يتحمله حجم الحساب. الضعيفة تنرسل بعلامتها وما تنحسب بسجل الرصيد."""
         me, ts = st["mine"], int(t.timestamp())
         for k, dd in hit:
             gr, risk = fast or S.grade(k, dd), round(kinds[k][1] * float(X.atr4[t]), 1)

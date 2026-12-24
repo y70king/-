@@ -475,7 +475,7 @@ def main():
                 continue
             held[slot] = tr = dict(id=k, name=name, d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=round(risk, 1),
                                    stop=round(live - dd * risk, 1), best=0., half=False)
-            say.append(f"PUSH|🔔 إشارة {side}، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت{'، نص الحجم' if gr in ('quick', 'weak', 'zone') else ''}. {name}{extra}")
+            say.append(f"PUSH|🔔 إشارة {side}، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت عادي ({risk / 100:.2f}$ بالسنت){'، نص الحجم' if gr in ('quick', 'weak', 'zone') else ''}. {name}{extra}")
 
     signal(x, sg, st["last_bar"], S.SETUPS)
     signal(x15, sg15, st["last_q"], S.QUICK, "quick")

@@ -9,6 +9,6 @@
 - `setups.py`: قواعد الدخول والخروج. نفس الكود يستعمله الاختبار والمراقبة.
 - `factors.py` و`sources.py`: المؤشرات والمصادر (Yahoo، وDukascopy احتياطي إذا وگف، Swissquote، CFTC، Forex Factory، Google News).
 - `backtest.py`: اختبار 10 سنين (`backtest.json`). `replay.py`: إعادة أيام سابقة على كود المراقبة نفسه.
-- `dashboard/index.html`: اللوحة. `notes.json`: ملخص الأخبار بالعربي، ينكتب باليد.
+- `dashboard/index.html`: اللوحة. قسم "حساب رصيدي" يحسب اللوت والستوب والخسارة والربح من رصيد المستخدم، والرصيد ينحفظ بجهازه بس. `notes.json`: ملخص الأخبار بالعربي، ينكتب باليد.
 
 تحليل تعليمي مو توصية.

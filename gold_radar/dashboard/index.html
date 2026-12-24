@@ -40,7 +40,7 @@ ul{margin:12px 0 0;padding-inline-start:20px}li{margin-block:7px}
 input,select{display:block;width:150px;height:46px;margin-top:4px;font:500 17px "IBM Plex Sans Arabic",sans-serif;background:var(--deep);color:var(--ink);border:1px solid var(--mute);border-radius:10px;padding:0 12px;direction:ltr}select{direction:rtl;width:100%}
 .calc .pk{flex:1 1 300px}.pre{display:flex;gap:6px}.pre button{height:46px;min-width:52px;font:600 15px "IBM Plex Sans Arabic",sans-serif;background:none;color:var(--ink);border:1px solid var(--mute);border-radius:10px;cursor:pointer}.pre button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a00}
 .res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:20px;border-radius:14px;overflow:hidden;background:var(--pan)}.res>div{padding:16px 18px;border-top:6px solid var(--gold)}.res .s{border-color:var(--sell)}.res .g{border-color:var(--buy)}.res .big{font-size:clamp(23px,3vw,34px);font-weight:700;margin-block:2px}.res p{font-size:15px}
-.warn{background:var(--sell);color:#1c0803;border-radius:12px;padding:12px 16px;margin-top:16px;font-weight:500}
+.gd{background:var(--gold)!important;color:#241a00!important}.warn{background:var(--sell);color:#1c0803;border-radius:12px;padding:12px 16px;margin-top:16px;font-weight:500}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 a{color:var(--ink)}.old{background:var(--sell);color:#1c0803;padding:10px 0;font-weight:600}
 table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}td,th{padding:8px 4px;text-align:start;border-bottom:1px solid var(--line)}
@@ -60,7 +60,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <section id="acc"><div class="w"><h2>حساب رصيدي</h2><p class="m" id="an"></p>
  <div class="calc"><label for="bal">رصيدك بالدولار<input id="bal" inputmode="decimal" autocomplete="off" value="25"></label>
  <label for="ty">نوع الحساب<select id="ty" style="width:210px"><option value="std">عادي</option><option value="cent">سنت، أصغر لوت 0.01</option><option value="cent10">سنت، أصغر لوت 0.10</option></select></label>
- <label for="rk">أقصى خسارة بالصفقة %<input id="rk" inputmode="decimal" autocomplete="off" value="2"></label><div class="pre" id="pre" role="group" aria-label="نسب جاهزة"></div>
+ <label for="rk">أقصى خسارة بالصفقة %<input id="rk" inputmode="decimal" autocomplete="off" value="100"></label><div class="pre" id="pre" role="group" aria-label="نسب جاهزة"></div>
  <label class="pk" for="pick">الصفقة<select id="pick"></select></label></div>
  <div class="calc" id="own" hidden><label for="od">النوع<select id="od" style="width:150px"><option value="-1">بيع</option><option value="1">شراء</option></select></label>
  <label for="oe">سعر الدخول<input id="oe" inputmode="decimal" autocomplete="off"></label><label for="os">الستوب (إذا تعرفه)<input id="os" inputmode="decimal" autocomplete="off"></label></div>
@@ -79,7 +79,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
  <div id="log"></div></div></section>
 
 <section><div class="w two"><div><h2>شلون أستعملها</h2><ul>
- <li>إذا رصيدك أقل من <bdi>$1,000</bdi>، استعمل حساب سنت. ستوب الذهب يبعد <bdi>$18</bdi> لـ <bdi>$40</bdi>، وهذا بالحساب العادي ياكل الرصيد الصغير بصفقة وحدة.</li>
+ <li>إذا رصيدك صغير على حساب عادي، ادخل بس الصفقة اللي مكتوب ستوبها يناسب رصيدك، ووحدة بكل مرة. ستوب واحد ممكن ينهي الرصيد.</li>
  <li>لا تدخل إلا لما يوصلك إشعار إشارة، أو لما تشوف شرط الخطة تحقق والشمعة المطلوبة سكّرت.</li>
  <li>إشارات الساعة هي الأساس. السريعة والضعيفة ادخلها بنص الحجم لو أقل.</li>
  <li>حط الستوب ويه الدخول بنفس اللحظة. إذا وصل السعر الهدف الأول، سكّر نص الصفقة وانقل الستوب لسعر الدخول.</li>
@@ -103,11 +103,12 @@ let D;
 const bar=(v,m=1)=>v==null?'<div class="bar"></div>':`<div class="bar"><i class="${v>0?'pos':'neg'}" style="width:${Math.min(50,Math.abs(v)/m*50)}%;${v>0?'left:50%':'right:50%'}"></i></div>`;
 const num=v=>{let t=String(v).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/٫/g,'.').replace(/[\s$%٪]/g,'');t=/^\d+[,،]\d{1,2}$/.test(t)?t.replace(/[,،]/,'.'):t.replace(/[,،٬]/g,'');return /^\d*\.?\d+$|^\d+\.$/.test(t)?parseFloat(t):NaN};
 let mine=false;
+// كل الرصيد (50% فما فوق): أصغر لوت بس، وتناسب الرصيد إذا بقى فوق الستوب هامش يمنع الوسيط يسكّرها قبله (نص هامش رافعة 1:500)
 // نوع الحساب: [شگد يتغير الربح لكل 0.01 لوت إذا تحرك الذهب 1$، أصغر لوت مضروب بـ100]
 const TY={std:[1,1],cent:[.01,1],cent10:[.01,10]},usd=x=>x<10?`<bdi>$${x.toFixed(2)}</bdi>`:us(x,x<1000?1:0),L2=x=>`<bdi>${x.toFixed(2)}</bdi>`;
 function size(risk,g){const b=num($('bal').value),r=num($('rk').value);if(!(b>0&&r>0&&r<=100&&risk>0))return null;
-const[v,mn]=TY[$('ty').value],k=half(g)?.5:1,u=Math.floor(b*r*k/100/risk/v+1e-9),c=Math.max(u,mn),h=Math.floor(c/2),x=risk*v;
- return{b,r,k,ok:u>=mn,lot:c/100,min:mn/100,loss:c*x,w1:c*x*1.5,w2:c>=2*mn?(h*1.5+(c-h)*3)*x:null,need:mn*x*100/r/k,cent:mn*risk*.01}}
+const[v,mn]=TY[$('ty').value],all=r>=50,x=risk*v,sp=D.price*v*mn/1000,k=half(g)&&!all?.5:1,u=all?(x*mn+sp<=b?mn:0):Math.floor(b*r*k/100/x+1e-9),c=Math.max(u,mn),h=Math.floor(c/2);
+ return{b,r,k,all,ok:u>=mn,lot:c/100,min:mn/100,loss:c*x,w1:c*x*1.5,w2:c>=2*mn?(h*1.5+(c-h)*3)*x:null,need:all?x*mn+sp:mn*x*100/r/k}}
 function lot(risk,g){const z=size(risk,g);if(!z)return'اكتب رصيدك فوگ حتى يطلع اللوت.';
  return z.ok?`على رصيدك: لوت ${L2(z.lot)}${z.k<1?' (نص الحجم)':''}، الخسارة ${usd(z.loss)}، وربح الهدف الأول ${usd(z.w1)}.`:`أكبر من رصيدك: أصغر لوت ${L2(z.min)} يخسر ${usd(z.loss)}، يعني <bdi>${f(z.loss/z.b*100,0)}%</bdi> من رصيدك.`}
 const near=()=>D.plans.filter(q=>q.ready).sort((a,b)=>Math.abs(a.dist)-Math.abs(b.dist));
@@ -125,14 +126,17 @@ function account(){const r=num($('rk').value),t=chosen();$('own').hidden=$('pick
  const z=t.err?null:size(t.risk,t.g);if(!z){$('res').innerHTML=`<p class="warn">${t.err||'اكتب رصيدك ونسبة الخسارة بالأرقام، والنسبة من 0.1 لـ 100.'}</p>`;return}
  const at=m=>t.e+t.d*m*t.risk,cap=z.b*z.r*z.k/100,fit=near().filter(q=>size(q.risk,q.grade).ok);
  const box=(c,a,b,x)=>`<div class="${c}"><p>${a}</p><div class="big">${b}</div><p>${x}</p></div>`,bal=x=>x>0?us(x,z.b<100?2:z.b<1000?1:0):'صفر',big=x=>us(Math.ceil(x),0),least=near().map(q=>[size(q.risk,q.grade).need,q]).sort((a,b)=>a[0]-b[0])[0];
- let h=z.ok?'':`<p class="warn">${z.loss>=z.b*.5?`<b>لا تدخلها، ممكن تصفّر حسابك.</b>`:'هالصفقة أكبر من رصيدك، فالأحسن تعبرها.'} أصغر لوت ${L2(z.min)} يخسر ${usd(z.loss)}، يعني <bdi>${f(z.loss/z.b*100,0)}%</bdi> من رصيدك، وحدّك هنا ${usd(cap)}${z.k<1?' (نص الحجم لأنها '+GR[t.g]+')':''}. تحتاج رصيد حوالي ${big(z.need)}.${$('ty').value==='std'?` بحساب سنت، نفس الصفقة بأصغر لوت تخسر ${usd(z.cent)} بس.`:''} الأرقام تحت لأصغر لوت.</p>`;
+ const L=L2(z.min),pc=`<bdi>${f(z.loss/z.b*100,0)}%</bdi>`;
+ let h=z.ok?(z.all?`<p class="warn gd">ستوبها يناسب رصيدك، بس إذا انضرب يروح ${pc} منه ويبقى ${bal(z.b-z.loss)}.</p>`:''):z.all?`<p class="warn"><b>اعبرها، ستوبها أكبر من رصيدك.</b> أصغر لوت ${L} يخسر ${usd(z.loss)}، فالوسيط يسكّرها عليك قبل الستوب. تحتاج رصيد حوالي ${big(z.need)}.</p>`
+ :`<p class="warn">${z.loss>=z.b*.5?`<b>هالصفقة ممكن تصفّر حسابك.</b>`:'هالصفقة أكبر من الحد اللي اخترته.'} أصغر لوت ${L} يخسر ${usd(z.loss)}، يعني ${pc} من رصيدك، وحدّك هنا ${usd(cap)}${z.k<1?' (نص الحجم لأنها '+GR[t.g]+')':''}. تحتاج رصيد حوالي ${big(z.need)}. الأرقام تحت لأصغر لوت.</p>`;
  h+=`<div class="res">${box('',`${W(t.d)}، لوت`,L2(z.lot),`الدخول ${n(t.e)}`)}${box('s','وقف الخسارة (ستوب)',n(t.s??at(-1)),`تخسر ${usd(z.loss)}<br>ويبقى رصيدك ${bal(z.b-z.loss)}`)}${box('g','الهدف الأول',n(t.t1??at(1.5)),`تربح ${usd(z.w1)}<br>ويصير رصيدك ${bal(z.b+z.w1)}`)}${box('g','الهدف الثاني',n(t.t2??at(3)),z.w2?`تربح ${usd(z.w2)}<br>إذا سكّرت نصها بالأول`:`لوت ${L2(z.lot)} ما ينقسم، سكّره كله بالهدف الأول`)}</div>`;
  const m=[];if(t.cond)m.push(`لا تدخل إلا إذا ${nm(t.cond)}.`);if(t.open)m.push('هالصفقة انفتحت من قبل، فلا تدخلها هسه إذا السعر ابتعد عن الدخول.');
  if(t.own)m.push((t.sug?`الستوب مقترح من حركة السوق هسه، يبعد ${us(t.risk)}. `:'')+'هاي صفقتك إنت، مو إشارة من الرادار.'+(t.d*D.regime<0?' وهي ضد الاتجاه العام.':''));
  if(z.ok&&z.k<1)m.push(`اللوت بنص الحجم لأن الخطة ${GR[t.g]}.`);
  if(!z.ok)m.push('لا تقرّب الستوب حتى تناسب رصيدك، لأنه ينضرب أسرع.');
  m.push(fit.length?`الخطط اللي تناسب رصيدك هسه: ${fit.map(q=>`${W(q.d)} ${n(q.level)}${q.far?' (بعيدة)':''}`).join('، ')}.`:least?`ولا خطة هسه تناسب رصيدك بهالنسبة. أقل وحدة تحتاج رصيد حوالي ${big(least[0])}: ${W(least[1].d)} ${n(least[1].level)}.`:'ماكو خطة جاهزة هسه.');
- if(z.r>3)m.push(`نسبة <bdi>${f(z.r)}%</bdi> عالية: 5 خسارات ورا بعض تاكل حوالي <bdi>${f((1-(1-z.r/100)**5)*100,0)}%</bdi> من رصيدك.`);
+ if(z.all)m.push(`صفقة وحدة بكل مرة. ولازم رافعة <bdi>1:500</bdi> أو أعلى، لأن أصغر لوت يحجز حوالي ${usd(D.price*TY[$('ty').value][0]*TY[$('ty').value][1]/500)} من رصيدك.`);
+ else if(z.r>3)m.push(`نسبة <bdi>${f(z.r)}%</bdi> عالية: 5 خسارات ورا بعض تاكل حوالي <bdi>${f((1-(1-z.r/100)**5)*100,0)}%</bdi> من رصيدك.`);
  m.push(`الحساب بدون السبريد والعمولة. حتى تتأكد من نوع حسابك، افتح أصغر لوت بحساب تجريبي: إذا تحرك الذهب ${us(1)}، لازم يتغير ربحك ${usd(TY[$('ty').value][0]*TY[$('ty').value][1])}.`);
  $('res').innerHTML=h+`<ul class="sm">${m.filter(Boolean).map(x=>`<li>${x}</li>`).join('')}</ul>`}
 function rail(q){const pts=[q.stop,q.level,q.tp1,q.tp2,D.price],a=Math.min(...pts),z=Math.max(...pts),x=v=>4+(v-a)/(z-a)*92;
@@ -195,7 +199,7 @@ function draw(){const m=D.trades.main||D.trades.main2||D.trades.quick||D.trades.
  const age=Date.now()/1000-D.now;if(age>3600&&Date.now()/1000<D.market.closes){$('old').hidden=false;$('oldt').textContent=`${dy(D.now)} ${tm(D.now)}`}
  const ro=new ResizeObserver(chart);ro.observe($('chart'))}
 try{const s=JSON.parse(localStorage.getItem('radar')||'{}');for(const k of['bal','rk','ty'])if(s[k])$(k).value=s[k];mine=!!s.bal}catch{}
-$('pre').innerHTML=[.5,1,2,3].map(r=>`<button type="button" data-r="${r}">${r}%</button>`).join('');
+$('pre').innerHTML=[1,2,5,100].map(r=>`<button type="button" data-r="${r}">${r===100?'كل الرصيد':r+'%'}</button>`).join('');
 const redo=()=>{if(D){account();plans()}},keep=()=>{mine=true;try{localStorage.setItem('radar',JSON.stringify({bal:$('bal').value,rk:$('rk').value,ty:$('ty').value}))}catch{}redo()};
 for(const k of['bal','rk','ty'])$(k).addEventListener('input',keep);for(const k of['pick','od','oe','os'])$(k).addEventListener('input',redo);
 $('pre').onclick=e=>{const r=e.target.dataset.r;if(r){$('rk').value=r;keep()}};

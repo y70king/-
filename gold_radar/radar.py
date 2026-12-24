@@ -226,6 +226,7 @@ def plan_changes(st, plans, now, say):
 
 GR = {"strong": "قوية", "medium": "متوسطة", "weak": "ضعيفة", "quick": "سريعة", "zone": "ضعيفة"}
 TF = lambda gr: "فريم الربع" if gr in ("quick", "zone") else "فريم الساعة"  # الشمعة اللي تتفعل عليها الخطة
+SMALL = 20  # أكبر ستوب بالدولار يتحمله رصيد 25$ على حساب عادي بـ0.01 لوت، ويبقى هامش للوسيط
 RANK = ["strong", "medium", "quick", "zone", "weak"]
 hold = lambda slot: S.QUICK_HOLD if slot in ("quick", "zone") else S.HOLD
 
@@ -437,7 +438,7 @@ def main():
             st["log"].append({k: tr[k] for k in ("t", "id", "d", "grade", "entry", "risk")} | {"exit": round(tr["stop"], 1), "R": round(tr["R"], 2), "end": tr["seen"]})
             del st["trades"][slot]
         elif "half" in ev:
-            say.append(f"PUSH|🎯 {side} الذهب{tag} وصل الهدف الأول {p(ev['half'])}. سكّر نص الصفقة، وانقل ستوب الباقي لـ {p(tr['stop'])}")
+            say.append(f"PUSH|🎯 {side} الذهب{tag} وصل الهدف الأول {p(ev['half'])}. سكّر نص الصفقة (لوت 0.01 سكّره كله)، وانقل ستوب الباقي لـ {p(tr['stop'])}")
         elif "trail" in ev:
             say.append(f"PUSH|🔒 {side} الذهب{tag}: حرّك الستوب لـ {p(tr['stop'])} حتى تحمي الربح")
 
@@ -475,7 +476,7 @@ def main():
                 continue
             held[slot] = tr = dict(id=k, name=name, d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=round(risk, 1),
                                    stop=round(live - dd * risk, 1), best=0., half=False)
-            say.append(f"PUSH|🔔 إشارة {side}، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت عادي ({risk / 100:.2f}$ بالسنت){'، نص الحجم' if gr in ('quick', 'weak', 'zone') else ''}. {name}{extra}")
+            say.append(f"PUSH|🔔 إشارة {side}، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت. {'✅ تناسب رصيد 25$' if risk <= SMALL else '❌ أكبر من رصيد 25$'}. {name}{extra}")
 
     signal(x, sg, st["last_bar"], S.SETUPS)
     signal(x15, sg15, st["last_q"], S.QUICK, "quick")

@@ -224,9 +224,48 @@ def plan_changes(st, plans, now, say):
     st["changes"] = st["changes"][-12:]
 
 
-GR = {"strong": "قوية", "medium": "متوسطة", "weak": "ضعيفة", "quick": "سريعة"}
-TF = lambda gr: "فريم الربع" if gr == "quick" else "فريم الساعة"  # الشمعة اللي تتفعل عليها الخطة
-RANK = ["strong", "medium", "quick", "weak"]
+GR = {"strong": "قوية", "medium": "متوسطة", "weak": "ضعيفة", "quick": "سريعة", "zone": "ضعيفة"}
+TF = lambda gr: "فريم الربع" if gr in ("quick", "zone") else "فريم الساعة"  # الشمعة اللي تتفعل عليها الخطة
+RANK = ["strong", "medium", "quick", "zone", "weak"]
+hold = lambda slot: S.QUICK_HOLD if slot in ("quick", "zone") else S.HOLD
+
+
+def zones(x15, h4, live, d):
+    """مناطق فيها 3 قمم (d=1) فوق السعر أو 3 قيعان (d=-1) تحته، من الأقرب. نفس حساب قاعدة الرفض."""
+    now, a, pv = int(x15.index[-1].timestamp()), float(x15.atr_z.iloc[-1]), S.pivots(h4)
+    lv = live + d * np.arange(-2 * a, 6 * a, .5)
+    lv.sort()
+    on, out = S.zone_count(pv, np.full(len(lv), now), lv, np.full(len(lv), a), d) >= S.Z["n"], []
+    for v in lv[on]:
+        if out and v - out[-1][1] <= 2:
+            out[-1][1] = v
+        else:
+            out.append([v, v])
+    pv, w = pv[(pv[:, 2] == d) & (pv[:, 0] >= now - S.Z["days"] * 86400) & (pv[:, 0] <= now)], S.Z["w"] * a
+    out = [{"lo": round(u, 1), "hi": round(v, 1), "d": d, "points": [{"t": int(t) - S.Z["k"] * 14400, "p": round(q, 1)} for t, q, _ in pv if u - w <= q <= v + w]}
+           for u, v in out if (v if d > 0 else -u) > d * live]
+    return sorted(out, key=lambda z: abs((z["lo"] if d > 0 else z["hi"]) - live))[:2]
+
+
+def zone_plan(x15, z, live, d):
+    """خطة الرفض من أقرب منطقة ويه الاتجاه."""
+    word, risk = "قمم" if d < 0 else "قيعان", S.ZONES["zone"][1] * float(x15.atr4.iloc[-1])
+    z = z[0] if z else None
+    lvl = live if z is None else max(z["lo"], live) if d < 0 else min(z["hi"], live)
+    return {"id": "zone", "name": f"رفض من منطقة {word}", "side": DN if d < 0 else UP, "d": d, "grade": "zone", "level": round(lvl, 1),
+            "cond": z and f"السعر {'يصعد' if d < 0 else 'ينزل'} لمنطقة {p(z['lo'])} - {p(z['hi'])} وتسكّر شمعة ربع ساعة {'حمرة بنصها الأسفل' if d < 0 else 'خضرة بنصها الأعلى'}",
+            "stop": round(lvl - d * risk, 1), "tp1": round(lvl + d * S.PARTIAL * risk, 1), "tp2": round(lvl + d * 3 * risk, 1), "risk": round(risk, 1),
+            "ready": z is not None, "why": None if z else f"ماكو منطقة {word} قريبة", "dist": round(lvl - live, 1)}
+
+
+def periods(g):
+    """قمة وقاع الأسبوع والشهر، الحالي والسابق. اليوم يبدي 5:00 م بتوقيت نيويورك."""
+    t = (g.index - pd.Timedelta("1min")).tz_convert("America/New_York").tz_localize(None) + pd.Timedelta("7h")
+    out = []
+    for name, f in (("الأسبوع", "W"), ("الشهر", "M")):
+        q = g.groupby(t.to_period(f)).agg({"high": "max", "low": "min"})
+        out += [{"name": f"{name} {w}", "hi": round(float(q.high.iloc[i]), 1), "lo": round(float(q.low.iloc[i]), 1)} for w, i in (("الحالي", -1), ("السابق", -2))]
+    return out
 
 
 def follow(tr, b5, hours):
@@ -248,7 +287,7 @@ def trial(st, frames, b5, live, now, say):
     """شراء ضد الاتجاه، تجربة على الورق: نفس القواعد والاتجاه العام نازل. خسرت بالاختبار، فتنحسب وحدها وبدون إشعار."""
     tl = st.setdefault("trial", {"trades": {}, "log": []})
     for slot, tr in list(tl["trades"].items()):
-        follow(tr, b5, S.QUICK_HOLD if slot == "quick" else S.HOLD)
+        follow(tr, b5, hold(slot))
         if tr.get("done"):
             tl["log"].append({k: tr[k] for k in ("t", "id", "d", "grade", "entry", "risk")} | {"exit": round(tr["stop"], 1), "R": round(tr["R"], 2), "end": tr["seen"]})
             del tl["trades"][slot]
@@ -391,7 +430,7 @@ def main():
     for slot, tr in list(st["trades"].items()):
         side = UP if tr["d"] > 0 else DN
         tag = f" ({TF(tr['grade'])}، {GR[tr['grade']]})"
-        ev = follow(tr, b5, S.QUICK_HOLD if slot == "quick" else S.HOLD)
+        ev = follow(tr, b5, hold(slot))
         if tr.get("done"):
             usd = tr["R"] * tr["risk"]
             say.append(f"PUSH|{'✅' if usd > 0 else '🛑'} انتهت صفقة {side}{tag} من {p(tr['entry'])}: طلعنا {p(tr['stop'])}{' بعد الهدف الأول' if tr['half'] else ''}، {'ربح' if usd > 0 else 'خسارة'} حوالي {p(abs(usd))}$ لكل 0.01 لوت")
@@ -409,18 +448,19 @@ def main():
     if nxt - now < 4 * 3600:
         extra += f" ⚠️ السوق يسكّر {clock(nxt)}"
 
-    def signal(X, G, last, kinds, quick):
+    def signal(X, G, last, kinds, fast=None):
+        quick = fast is not None
         for t in G.index[G.index.as_unit("s").asi8 > last][-3:] if last else []:
             ts = int(t.timestamp())
             hit = sorted(((k, int(v)) for k, v in G.loc[t].items() if v), key=lambda h: 0 if quick else RANK.index(S.grade(*h)))
             if not hit:
                 continue
             k, dd = hit[0]
-            name, gr = kinds[k][0], "quick" if quick else S.grade(k, dd)
+            name, gr = kinds[k][0], fast if quick else S.grade(k, dd)
             side, risk = UP if dd > 0 else DN, kinds[k][1] * float(X.atr4[t])
             mains = [q for n, q in held.items() if n.startswith("main")]
             if quick:
-                slot = "quick" if "quick" not in held else None
+                slot = fast if fast not in held else None
             elif gr == "weak":
                 slot = "weak" if not mains and "weak" not in held else None
             else:
@@ -435,14 +475,17 @@ def main():
                 continue
             held[slot] = tr = dict(id=k, name=name, d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=round(risk, 1),
                                    stop=round(live - dd * risk, 1), best=0., half=False)
-            say.append(f"PUSH|🔔 إشارة {side}، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت{'، نص الحجم' if gr in ('quick', 'weak') else ''}. {name}{extra}")
+            say.append(f"PUSH|🔔 إشارة {side}، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت{'، نص الحجم' if gr in ('quick', 'weak', 'zone') else ''}. {name}{extra}")
 
-    signal(x, sg, st["last_bar"], S.SETUPS, False)
-    signal(x15, sg15, st["last_q"], S.QUICK, True)
+    signal(x, sg, st["last_bar"], S.SETUPS)
+    signal(x15, sg15, st["last_q"], S.QUICK, "quick")
+    signal(x15, S.zone_signals(x15), st["last_q"], S.ZONES, "zone")
     trials = trial(st, [("main", x, st["last_bar"], S.SETUPS), ("quick", x15, st["last_q"], S.QUICK)], b5, live, now, say)
     st["last_bar"], st["last_q"] = int(T.timestamp()), int(b15.index[-1].timestamp())
 
-    plans = make_plans(x, live, d) + make_plans(x15, live, d, True)
+    h4z = F.resample(g, "4h")
+    zn = {k: zones(x15, h4z[h4z.index <= T], live, k) for k in (1, -1)}
+    plans = make_plans(x, live, d) + make_plans(x15, live, d, True) + [zone_plan(x15, zn[-d], live, d)]
     plan_changes(st, plans, now, say)
     busy = {("q_" if n == "quick" else "") + q["id"] for n, q in held.items()}
     plans = [q for q in plans if q["ready"] and q["id"] not in busy]  # الملغية والمفتوحة تنشال من اللوحة
@@ -504,10 +547,10 @@ def main():
         "now": now, "price": round(live, 1), "chg24": round(live - float(g.close[:T - pd.Timedelta("24h")].iloc[-1]), 1), "bar": int(T.timestamp()),
         "regime": d, "e100": round(float(r.e100d), 1), "atr4": round(float(r.atr4), 1), "sqz": bool(r.sqz > 0), "bw": round(float(r.bw_pct) * 100),
         "candles": [[int(t.timestamp())] + [round(float(v), 1) for v in q] for t, q in zip(c1.index, c1[["open", "high", "low", "close"]].to_numpy())],
-        "forecast": fc, "plans": plans, "trial": st["trial"] | {"plans": trials}, "changes": st["changes"][::-1], "trades": st["trades"], "log": st["log"][-30:], "lenses": lenses,
+        "forecast": fc, "plans": plans, "zones": zn[1] + zn[-1], "periods": periods(g), "trial": st["trial"] | {"plans": trials}, "changes": st["changes"][::-1], "trades": st["trades"], "log": st["log"][-30:], "lenses": lenses,
         "why": attribution(g, m, T, live) if not {"dxy", "us10y", "spx", "oil"} & set(bad) else None,
         "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt}, "stale": stale, "src": src[900],
-        "test": {k: bt[k] for k in ("from", "to", "per_week", "quick_week", "weak_week", "all", "buy", "sell", "weak_sell", "quick", "both", "years", "against")}, "missing": bad,
+        "test": {k: bt[k] for k in ("from", "to", "per_week", "quick_week", "weak_week", "all", "buy", "sell", "weak_sell", "quick", "both", "years", "against", "zone_buy", "zone_sell")}, "missing": bad,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     clean = lambda o: {k: clean(v) for k, v in o.items()} if isinstance(o, dict) else [clean(v) for v in o] if isinstance(o, list) else None if isinstance(o, float) and not math.isfinite(o) else o
@@ -520,10 +563,11 @@ def main():
     c15 = b15.iloc[-1]
     print(f"شمعة الربع {clock(b15.index[-1].timestamp())}: {'خضرة' if c15.close > c15.open else 'حمرة'}، فتح {p(c15.open)}، أعلى {p(c15.high)}، أوطى {p(c15.low)}، إغلاق {p(c15.close)} | أعلى وأوطى آخر 6 ساعات {p(b15.high[-24:].max())} / {p(b15.low[-24:].min())} | RSI ربع {F.rsi(b15.close).iloc[-1]:.0f}، ساعة {F.rsi(g.close).iloc[-1]:.0f}")
     print("وجوه: " + "، ".join(f"{q['title']} {q['v']:+.2f}" for q in lenses if q["v"] is not None))
-    for q in plans[:4]:
+    for q in plans[:5]:
         print(f"خطة {q['side']} {GR[q['grade']]}: {q['cond']} (يبعد {q['dist']:+.1f}${'، بعيدة' if q['far'] else ''})")
     for q in trials:
         print(f"تجربة شراء مو للدخول، {TF(q['grade'])}: {q['cond']} (يبعد {q['dist']:+.1f}$)")
+    print("مناطق: " + "، ".join(f"{'قمم' if z['d'] > 0 else 'قيعان'} {p(z['lo'])}-{p(z['hi'])} ({len(z['points'])})" for z in data["zones"]) + " | " + "، ".join(f"{q['name']} {p(q['hi'])}/{p(q['lo'])}" for q in data["periods"]))
     for tr in st["trades"].values():
         print(f"صفقة مفتوحة {GR[tr['grade']]}: {UP if tr['d'] > 0 else DN} من {p(tr['entry'])}، ستوب {p(tr['stop'])}")
     if news:

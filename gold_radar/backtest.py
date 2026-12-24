@@ -40,10 +40,10 @@ def run():
     sg, sg15 = S.signals(x, **S.LOOSE), S.signals(x15)
     T = m.index.as_unit("s").asi8
     H, L, O, C = (m[k].to_numpy() for k in ("high", "low", "open", "close"))
-    names = list(S.SETUPS)
 
     def sim(x, sg, kinds, hold, slots, use, delay=DELAY):
         """يمشي على الإشارات بالترتيب مثل المراقبة: عدد صفقات محدود، وما تتكرر نفس القاعدة وهي مفتوحة."""
+        names = list(sg.columns)
         t, a, sv, out, busy = x.index.as_unit("s").asi8, x.atr4.to_numpy(), sg.to_numpy(), [], {}
         for i in np.nonzero(sv.any(axis=1))[0]:
             busy = {k: v for k, v in busy.items() if v > t[i]}
@@ -76,6 +76,7 @@ def run():
     Q = sim(x15, sg15, S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True)
     Q30 = sim(x15, sg15, S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True, 1800)
 
+    Zn = sim(x15, S.zone_signals(x15), S.ZONES, S.QUICK_HOLD, 1, lambda k, d: True)
     # شراء والاتجاه العام نازل (تجربة على الورق بس)
     against = lambda x, **k: S.signals(x.assign(regime=1.), **k).where(x.regime < 0, 0)
     A1 = sim(x, against(x, **S.LOOSE), S.SETUPS, S.HOLD, 1, lambda k, d: True)
@@ -93,7 +94,8 @@ def run():
     A = pd.concat([P, Q]).rename_axis(None).sort_index(kind="stable")
     res = {"from": str(P.index[0].date()), "to": str(P.index[-1].date()), "per_week": wk(P), "quick_week": wk(Q), "weak_week": wk(W),
            "all": st(P), "buy": st(P[P.d > 0]), "sell": st(P[P.d < 0]), "weak_sell": st(W), "quick": st(Q),
-           "quick_buy": st(Q[Q.d > 0]), "quick_sell": st(Q[Q.d < 0]), "quick_30min": st(Q30), "both": st(A), "against": st(pd.concat([A1, A2])),
+           "quick_buy": st(Q[Q.d > 0]), "quick_sell": st(Q[Q.d < 0]), "quick_30min": st(Q30), "both": st(A), "zone_buy": st(Zn[Zn.d > 0]), "zone_sell": st(Zn[Zn.d < 0]),
+           "zone_split": [[st(old(q)), st(new(q))] for q in (Zn[Zn.d > 0], Zn[Zn.d < 0])], "against": st(pd.concat([A1, A2])),
            "against_split": [[st(old(q)), st(new(q))] for q in (A1, A2)],
            "split": {k: [st(old(q)), st(new(q))] for k, q in (("main", P), ("quick", Q), ("sell", P[P.d < 0]))},
            "years": {str(y): st(g) for y, g in A.groupby(A.index.year)}}

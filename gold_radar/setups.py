@@ -20,6 +20,9 @@ SELL_OK = ("break24", "squeeze", "pull_h4")
 # إشارات الربع السريعة: بس القاعدتين اللي طلعن موجبات قبل 2023 وبعدها. الستوب نسبة من ATR الساعة.
 QUICK = {"break24": ("كسر مدى 6 ساعات", 1.5), "squeeze": ("انفجار ربع ساعة بعد انضغاط", 1.5)}
 QUICK_HOLD = 24
+# رفض من منطقة: بيع من 3 قمم (4 ساعات) أو أكثر بنفس المكان بآخر 30 يوم، أو شراء من 3 قيعان، وشمعة ربع ترفضها.
+ZONES = {"zone": ("رفض من منطقة قمم/قيعان", 1.5)}
+Z = dict(k=3, days=30, w=.5, n=3)
 LOOSE = dict(q=.5, k=.5)  # شروط أخف حتى تطلع صفقات أكثر (المعدل بالاختبار بقى تقريباً نفسه)
 SLOTS = 2                 # صفقتين ساعة سوا كحد أقصى، بشرط تكون القاعدة مختلفة
 PARTIAL, TRAIL, HOLD = 1.5, 2.0, 72  # نسكّر نص عند 1.5 مخاطرة، والباقي ستوب متحرك بعيد 2 مخاطرة، لحد 72 ساعة
@@ -69,6 +72,30 @@ def signals(x, q=.6, k=1.):
     return pd.DataFrame({k: np.where(up[k] & (x.regime > 0), 1, np.where(dn[k] & (x.regime < 0), -1, 0)) for k in SETUPS}, x.index)
 
 
+def pivots(h4):
+    """قمم وقيعان الأربع ساعات: (وقت التأكيد، السعر، 1 قمة / -1 قاع)، مرتبة بالوقت."""
+    k, t, out = Z["k"], h4.index.as_unit("s").asi8, []
+    for s, best, d in ((h4.high, "max", 1), (h4.low, "min", -1)):
+        i = np.nonzero((s == getattr(s.rolling(2 * k + 1, center=True), best)()).to_numpy())[0]
+        out.append(np.c_[t[i + k], s.to_numpy()[i], np.full(len(i), d)])
+    out = np.concatenate(out)
+    return out[out[:, 0].argsort(kind="stable")]
+
+
+def zone_count(pv, when, level, atr, d):
+    """عدد القمم (d=1) أو القيعان (d=-1) المؤكدة قرب كل مستوى بآخر أيام."""
+    pv = pv[pv[:, 2] == d]
+    a, b = np.searchsorted(pv[:, 0], when - Z["days"] * 86400), np.searchsorted(pv[:, 0], when, side="right")
+    return np.array([(np.abs(pv[i:j, 1] - v) <= Z["w"] * r).sum() for i, j, v, r in zip(a, b, level, atr)], int)
+
+
+def zone_signals(x):
+    c, rng = x.close, x.high - x.low
+    dn = (x.high >= x.high.rolling(12).max()) & (c < x.open) & (x.high - c >= .5 * rng) & (x.zn_hi >= Z["n"]) & (x.regime < 0)
+    up = (x.low <= x.low.rolling(12).min()) & (c > x.open) & (c - x.low >= .5 * rng) & (x.zn_lo >= Z["n"]) & (x.regime > 0)
+    return pd.DataFrame({"zone": np.where(up, 1, np.where(dn, -1, 0))}, x.index)
+
+
 def frame15(b, h):
     """مستويات الربع ساعة: b شموع ربع، h شموع ساعة لنفس الفترة وأقدم."""
     idx, c = b.index, b.close
@@ -84,6 +111,8 @@ def frame15(b, h):
         x[f"hi{n}"], x[f"lo{n}"] = b.high.rolling(n).max(), b.low.rolling(n).min()
     bw = c.rolling(20).std() / c
     x["sqz"] = (bw.rolling(200).rank(pct=True) < .25).rolling(8).max()
+    x["atr_z"], pv, when = on(F.atr(h4)), pivots(h4), idx.as_unit("s").asi8
+    x["zn_hi"], x["zn_lo"] = (zone_count(pv, when, s.to_numpy(), x.atr_z.to_numpy(), k) for s, k in ((b.high, 1), (b.low, -1)))
     return x
 
 

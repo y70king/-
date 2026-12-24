@@ -131,6 +131,23 @@ def range_features(x):
     return X
 
 
+BAL = 25  # رصيد المستخدم بالدولار، حساب عادي ولوت 0.01 (حركة 1$ = 1$). غيّره إذا تغيّر رصيده
+
+
+def fits(risk, px):
+    """الرصيد يتحمل الستوب، ويبقى فوگه هامش حتى الوسيط ما يسكّرها قبله (نص دولار سبريد، ونص هامش رافعة 1:500). نفس قاعدة اللوحة."""
+    return risk > 0 and round(risk, 1) + .5 + px / 1000 <= BAL
+
+
+def full_step(tr, o, hi, lo):
+    """لوت 0.01 ما ينقسم: تطلع كلها بالستوب لو بالهدف الأول. إذا الشمعة فتحت ورا الستوب، نطلع بسعر الفتح. يرجع سعر الخروج لو None."""
+    d = tr["d"]
+    if (lo <= tr["stop"]) if d > 0 else (hi >= tr["stop"]):
+        return min(o, tr["stop"]) if d > 0 else max(o, tr["stop"])
+    if (hi >= tr["target"]) if d > 0 else (lo <= tr["target"]):
+        return tr["target"]
+
+
 def step(tr, hi, lo):
     """يمشّي صفقة مفتوحة شمعة وحدة. يرجع قائمة أحداث (نوع، سعر). الستوب قبل الهدف إذا صارن سوا."""
     d, e, r, ev = tr["d"], tr["entry"], tr["risk"], []

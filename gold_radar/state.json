@@ -169,5 +169,36 @@
  "trial": {
   "trades": {},
   "log": []
+ },
+ "mine": {
+  "open": [
+   {
+    "id": "q_break24",
+    "name": "كسر مدى 6 ساعات",
+    "d": -1,
+    "grade": "quick",
+    "t": 1798123504,
+    "seen": 1798135200,
+    "entry": 3632.6,
+    "risk": 17.9,
+    "stop": 3650.4,
+    "target": 3605.8,
+    "count": true
+   },
+   {
+    "id": "pull_h1",
+    "name": "ارتداد لمتوسط الساعة",
+    "d": -1,
+    "grade": "weak",
+    "t": 1798135204,
+    "seen": 1798135204,
+    "entry": 3631.2,
+    "risk": 20.0,
+    "stop": 3651.2,
+    "target": 3601.2,
+    "count": false
+   }
+  ],
+  "log": []
  }
 }

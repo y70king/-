@@ -71,6 +71,30 @@ def run():
         P.index = pd.DatetimeIndex(pd.to_datetime(P.t, unit="s", utc=True), name=None)
         return P
     ok = lambda k, d: S.grade(k, d) != "weak"
+
+    def small():
+        """رصيد صغير: إشارات الساعة والربع سوا (بدون الضعيفة)، صفقة وحدة بكل مرة، الستوب يتحمله الرصيد، وتطلع كلها بالهدف الأول."""
+        E, out, busy = [], [], 0
+        for x_, sg_, kinds, hold, use in ((x, sg, S.SETUPS, S.HOLD, ok), (x15, sg15, S.QUICK, S.QUICK_HOLD, lambda k, d: True)):
+            a = x_.atr4.to_numpy()
+            for i in np.nonzero(sg_.to_numpy().any(axis=1))[0]:
+                E += [(int(sg_.index[i].timestamp()), hold, int(v), a[i] * kinds[k][1]) for k, v in sg_.iloc[i].items() if v and k in kinds and use(k, v)]
+        for t, hold, d, r in sorted(E, key=lambda q: q[0]):
+            j = np.searchsorted(T, t + 300)
+            if t < busy or j >= len(T) - 2 or T[j] - t > 7200 or not S.fits(r, O[j]):
+                continue
+            e, end = O[j], min(j + hold * 12, len(T) - 1)
+            tr = dict(d=d, stop=e - d * r, target=e + d * S.PARTIAL * r)
+            for q in range(j, end):
+                if (z := S.full_step(tr, O[q], H[q], L[q])) is not None:
+                    break
+            else:
+                q, z = end, C[end]
+            out.append((t, d, ((z - e) * d - COST * e) / r))
+            busy = T[q]
+        F = pd.DataFrame(out, columns=["t", "d", "R"])
+        F.index = pd.DatetimeIndex(pd.to_datetime(F.t, unit="s", utc=True), name=None)
+        return F
     P = sim(x, sg, S.SETUPS, S.HOLD, S.SLOTS, ok)
     W = sim(x, sg, S.SETUPS, S.HOLD, 1, lambda k, d: not ok(k, d))
     Q = sim(x15, sg15, S.QUICK, S.QUICK_HOLD, 1, lambda k, d: True)
@@ -91,6 +115,7 @@ def run():
                 "streak": int(max((sum(1 for _ in g) for k, g in __import__("itertools").groupby(q.R <= 0) if k), default=0))}
     wk = lambda q: round(len(q) / (P.index[-1] - P.index[0]).days * 7, 1)
     old, new = (lambda q: q[q.index < "2023"]), (lambda q: q[q.index >= "2023"])
+    Sm = small()
     A = pd.concat([P, Q]).rename_axis(None).sort_index(kind="stable")
     res = {"from": str(P.index[0].date()), "to": str(P.index[-1].date()), "per_week": wk(P), "quick_week": wk(Q), "weak_week": wk(W),
            "all": st(P), "buy": st(P[P.d > 0]), "sell": st(P[P.d < 0]), "weak_sell": st(W), "quick": st(Q),
@@ -98,6 +123,7 @@ def run():
            "zone_split": [[st(old(q)), st(new(q))] for q in (Zn[Zn.d > 0], Zn[Zn.d < 0])], "against": st(pd.concat([A1, A2])),
            "against_split": [[st(old(q)), st(new(q))] for q in (A1, A2)],
            "split": {k: [st(old(q)), st(new(q))] for k, q in (("main", P), ("quick", Q), ("sell", P[P.d < 0]))},
+           "small": {k: {n: st(g) for n, g in (("all", q), ("old", old(q)), ("new", new(q)))} for k, q in (("buy", Sm[Sm.d > 0]), ("sell", Sm[Sm.d < 0]))},
            "years": {str(y): st(g) for y, g in A.groupby(A.index.year)}}
     res["range"] = range_model(b, x)
     json.dump(res, open(os.path.join(HERE, "backtest.json"), "w"), ensure_ascii=False, indent=1, default=float)
@@ -106,4 +132,4 @@ def run():
 
 if __name__ == "__main__":
     for k, v in run().items():
-        print(k, v if k not in ("years", "split") else "\n  " + "\n  ".join(f"{a} {b}" for a, b in v.items()))
+        print(k, v if k not in ("years", "split", "small") else "\n  " + "\n  ".join(f"{a} {b}" for a, b in v.items()))

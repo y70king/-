@@ -56,14 +56,38 @@ def shut(t):
     return h == 17 or w == 5 or (w == 4 and h >= 17) or (w == 6 and h < 18)
 
 
-def backfill(b, q):
-    """يكمل شموع b من q لما المصدر الأصلي يوگف. ما نعتمدها إلا إذا طابقت آخر الشموع المشتركة."""
-    both = b.index[:-1].intersection(q.index)[-24:]
-    err = float((q.close[both] - b.close[both]).abs().median()) if len(both) >= 12 else math.inf
-    if err > 2.5:
-        raise ValueError(f"المصدر الاحتياطي ما يطابق (فرق {err:.1f}$ على {len(both)} شمعة)")
-    q = q[q.index >= b.index[-1]]
-    return pd.concat([b[b.index < q.index[0]], q]) if len(q) else b
+def overlay(q, bars, at, step):
+    """يحط أسعار TradingView على شموع Dukascopy: شارت TradingView ما ينطي وقت الشمعة، فنعرفه بمطابقة أسعارها.
+    إذا القراءة فوّتت شمعة، تبقى من Dukascopy. يرجع (الشموع، عدد اللي من TradingView)."""
+    known = {int(t.timestamp()) - step: v for t, v in zip(q.index[-300:], q[["open", "high", "low", "close"]].to_numpy()[-300:])}
+    best = None
+    for k in (0, 1):  # بأول ثواني الشمعة ممكن بعدها ما مبينة بالشارت
+        t, got, errs = at // step * step - k * step, {}, []
+        for bar in reversed(bars):
+            cand, u = [], t
+            for _ in range(3):
+                while shut(u):
+                    u -= step
+                cand.append(u)
+                u -= step
+            e = [float(np.abs(np.array(bar) - known[c]).mean()) if c in known else None for c in cand]
+            j = 0
+            if e[0] is not None:
+                j = min((i for i in range(3) if e[i] is not None), key=lambda i: e[i] + .4 * i)
+                errs.append(e[j])
+            if e[j] is None or e[j] < 1.2:  # اللي ما تطابق نخليها من Dukascopy
+                got[int(cand[j]) + step] = bar
+            t = cand[j] - step
+        got = {c: v for c, v in got.items() if c <= at}
+        score = float(np.median(errs)) if len(errs) >= 8 else math.inf
+        if best is None or (round(score, 1), -len(got)) < best[0]:
+            best = ((round(score, 1), -len(got)), score, got)
+    _, score, got = best
+    if score > 1.5:
+        raise ValueError(f"شموع TradingView ما تطابقت (فرق {score:.1f}$)")
+    tv = pd.DataFrame.from_dict(got, "index", columns=["open", "high", "low", "close"], dtype=float)
+    tv.index = pd.to_datetime(tv.index, unit="s", utc=True)
+    return pd.concat([q[~q.index.isin(tv.index)], tv]).sort_index(), len(tv)
 
 
 def market(now):
@@ -222,13 +246,20 @@ def cached(name, fn, age=3000):
         return pd.read_pickle(f) if os.path.exists(f) else None
 
 
+def signature(st):
+    """اللي يستاهل ينحفظ بالمستودع: الصفقات والسجل والخطط، مو العدادات اللي تتغير كل فحص."""
+    trades = {k: {a: b for a, b in v.items() if a not in ("seen", "best")} for k, v in st["trades"].items()}
+    return json.dumps([trades, st["log"], st["regime"], st["near"], st.get("news_t"), st.get("plans")], sort_keys=True)
+
+
 def main():
     now = int(time.time())
+    live_file = STATE.replace("state.json", "state.live.json")  # يتحدث كل فحص ومو بالمستودع
     try:
-        st = json.load(open(STATE))
-    except FileNotFoundError:
+        st = max((json.load(open(f)) for f in (STATE, live_file) if os.path.exists(f)), key=lambda q: q.get("saved", 0))
+    except ValueError:
         st = {"carry": .41, "samples": [], "trades": {}, "log": [], "last_bar": 0, "near": {}, "regime": 0}
-    before = json.dumps([st["trades"], st["log"], st["regime"], st["near"], st.get("news_t"), st.get("plans")], sort_keys=True)
+    before = signature(st)
     for k, v in (("changes", []), ("told", {}), ("last_q", 0)):
         st.setdefault(k, v)
     is_open, nxt = market(now)
@@ -256,32 +287,48 @@ def main():
     st["basis"] = st.get("basis", [])[-48:]
     if len(st["basis"]) >= 6 and days_left([pd.Timestamp(now, unit="s", tz="UTC")])[0] > 5:
         st["carry"] = round(float(np.median(st["basis"])), 4)
+    feeds, src = sources.gold_live(), {}
+    if not isinstance(feeds[300][1], Exception) and abs(feeds[300][1][0][-1][3] - live) < 15:
+        live = feeds[300][1][0][-1][3]  # سعر TradingView هسه
+
+    def fresh(b, step):
+        """TradingView أول، ويكمله Dukascopy، وإذا وگف الاثنين نبقى على Yahoo المتأخر."""
+        d, tv = feeds[step]
+        if isinstance(d, Exception):
+            src[step] = "Yahoo"
+            return b
+        src[step] = "Dukascopy"
+        try:
+            if isinstance(tv, Exception):
+                raise tv
+            d, _ = overlay(d, *tv, step)
+            src[step] = "TradingView"
+        except Exception as e:
+            print(f"قراءة TradingView فشلت بفريم {step // 60} دقيقة: {str(e)[:150]}")
+        return pd.concat([b[b.index < d.index[0]], d])
+
     raw = m["gold"]
     lt = pd.Timestamp(raw.attrs["last_trade"], unit="s", tz="UTC")
     raw = raw[raw.index <= lt]  # الشموع المسكّرة بس
     g = gold_history(raw, st["carry"])
     b5, b15 = to_spot(raw5, st["carry"]), to_spot(raw15, st["carry"])
     b15 = b15[b15.index <= lt]
-    # إذا شموع Yahoo واگفة أكثر من نص ساعة والسوق مفتوح، نكمل من Dukascopy
-    end5, stale, blind = int(b5.index[-1].timestamp()), None, False
+    yend, vol = int(raw5.index[-1].timestamp()), g.volume
+    b5, b15, g = fresh(b5, 300), fresh(b15, 900), fresh(g, 3600)
+    g["volume"] = vol.reindex(g.index)
+    # إذا كل المصادر واگفة أكثر من نص ساعة والسوق مفتوح
+    end5, blind = int(b5.index[-1].timestamp()), False
+    stale = yend if now - yend > 3600 and not shut(now - 3600) else None  # Yahoo يخص الدولار والفوائد والباقي
     if now - end5 > 1800 and not shut(now - 1800):
-        stale = end5
-        try:
-            b5, b15, g = (backfill(b, sources.dukascopy(step)) for b, step in ((b5, 300), (b15, 900), (g, 3600)))
-            if now - b5.index[-1].timestamp() > 1800:
-                raise ValueError("المصدر الاحتياطي هم واگف")
-            say.append(f"INFO|شموع Yahoo واگفة من {clock(end5)}، فكملنا الذهب من Dukascopy لحد {clock(b5.index[-1].timestamp())}")
-        except Exception as e:
-            blind = True
-            print(f"المصدر الاحتياطي فشل: {str(e)[:200]}")
-            b5 = pd.concat([b5, pd.DataFrame([[live] * 4], [pd.Timestamp(now, unit="s", tz="UTC")], ["open", "high", "low", "close"])])  # على الأقل نفحص الستوب بالسعر الفوري
-            if not st.get("blind"):
-                say.append(f"PUSH|⚠️ شموع الذهب واگفة من {clock(end5)}. الرادار هسه يتابع الستوب بالسعر الفوري بس، وما يگدر يطلع إشارات جديدة. راقب منصتك")
+        blind = True
+        b5 = pd.concat([b5, pd.DataFrame([[live] * 4], [pd.Timestamp(now, unit="s", tz="UTC")], ["open", "high", "low", "close"])])  # على الأقل نفحص الستوب بالسعر الفوري
+        if not st.get("blind"):
+            say.append(f"PUSH|⚠️ شموع الذهب واگفة من {clock(end5)}. الرادار هسه يتابع الستوب بالسعر الفوري بس، وما يگدر يطلع إشارات جديدة. راقب منصتك")
     st["blind"] = blind
     T = g.index[-1]
     gap = live - float(b5.close.iloc[-1])
     if abs(gap) > 25:
-        say.append(f"INFO|تنبيه بيانات: السعر الفوري يبعد {gap:+.1f}$ عن آخر شمعة (قبل ~10 دقايق)، يا حركة سريعة يا خلل بالمصدر")
+        say.append(f"INFO|تنبيه بيانات: السعر الفوري يبعد {gap:+.1f}$ عن آخر شمعة، يا حركة سريعة يا خلل بالمصدر")
     m["gold"] = g
     bt = json.load(open(os.path.join(HERE, "backtest.json")))
     x, tech = S.frame(g)
@@ -420,15 +467,17 @@ def main():
         "candles": [[int(t.timestamp())] + [round(float(v), 1) for v in q] for t, q in zip(c1.index, c1[["open", "high", "low", "close"]].to_numpy())],
         "forecast": forecast(x, bt), "plans": plans, "changes": st["changes"][::-1], "trades": st["trades"], "log": st["log"][-30:], "lenses": lenses,
         "why": attribution(g, m, T, live) if not {"dxy", "us10y", "spx", "oil"} & set(bad) else None,
-        "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt}, "stale": stale,
+        "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt}, "stale": stale, "src": src[900],
         "test": {k: bt[k] for k in ("from", "to", "per_week", "quick_week", "weak_week", "all", "buy", "sell", "weak_sell", "quick", "both", "years")}, "missing": bad,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     clean = lambda o: {k: clean(v) for k, v in o.items()} if isinstance(o, dict) else [clean(v) for v in o] if isinstance(o, list) else None if isinstance(o, float) and not math.isfinite(o) else o
     json.dump(clean(data), open(OUT, "w"), ensure_ascii=False, separators=(",", ":"), default=float)
-    json.dump(st, open(STATE, "w"), ensure_ascii=False, indent=1, default=float)
+    st["saved"], changed = now, signature(st) != before or not os.path.exists(STATE)
+    for f in [live_file] + [STATE] * changed:
+        json.dump(st, open(f, "w"), ensure_ascii=False, indent=1, default=float)
     f = data["forecast"]
-    print(f"{day(now)} {clock(now)} | الذهب {p(live)} ({data['chg24']:+.1f}$ بـ24 ساعة) | الاتجاه العام {'صاعد' if d > 0 else 'نازل'} | مدى متوقع 12س {p(f['lo'])}-{p(f['hi'])} | شمعة {clock(data['bar'])}")
+    print(f"{day(now)} {clock(now)} | الذهب {p(live)} ({data['chg24']:+.1f}$ بـ24 ساعة) | الاتجاه العام {'صاعد' if d > 0 else 'نازل'} | مدى متوقع 12س {p(f['lo'])}-{p(f['hi'])} | شمعة {clock(data['bar'])} | المصدر {src[900]} لحد {clock(b15.index[-1].timestamp())}")
     print("وجوه: " + "، ".join(f"{q['title']} {q['v']:+.2f}" for q in lenses if q["v"] is not None))
     for q in plans[:4]:
         print(f"خطة {q['side']} {GR[q['grade']]}: {q['cond']} (يبعد {q['dist']:+.1f}$)")
@@ -441,7 +490,7 @@ def main():
     if bad:
         print("مصادر ناقصة: " + ", ".join(bad))
     print("\n".join(say) or "ماكو حدث جديد")
-    if json.dumps([st["trades"], st["log"], st["regime"], st["near"], st.get("news_t"), st.get("plans")], sort_keys=True) != before:
+    if changed:
         print("STATE_CHANGED")
 
 

@@ -1,6 +1,7 @@
 // يفتح شارت TradingView الحقيقي (OANDA:XAUUSD فريم ساعة) بمتصفح مخفي،
 // ويصوّره، ويقرا OHLC لكل شمعة من خانة المعلومات بأعلى الشارت (بالمرور على الشموع).
 // الاستخدام: node tv_bars.js <مسار الصورة> [الرمز] [last]   → يطبع JSON: {bars:[[o,h,l,c],...], last:[...]}
+// ويه TV_COUNT=30: يقرا آخر 30 شمعة بس وبدون صورة (أسرع)، ويضيف at = وقت بداية القراءة.
 // ويه last: يقرا الشمعة الأخيرة بس، بدون صورة وبدون مرور على الشموع (للدولار مثلاً).
 const { chromium } = require('playwright');
 const path = require('path');
@@ -38,12 +39,14 @@ theme:"dark",style:"1",locale:"en",width:1200,height:700,hide_side_toolbar:true,
     for (let i = 0; i < 40 && !last; i++) { await page.waitForTimeout(500); last = await read(); }
     if (!last) throw new Error('legend not found');
     if (onlyLast) { console.log(JSON.stringify({ bars: [], last })); return; }
-    await page.waitForTimeout(2000);
-    await page.screenshot({ path: shot });
+    const count = Number(process.env.TV_COUNT || 0);
+    await page.waitForTimeout(count ? 700 : 2000);
+    if (!count) await page.screenshot({ path: shot });
+    const at = Date.now();
     // نمشي بالماوس من اليمين لليسار ونجمع الشموع المختلفة بالترتيب
     const bars = [];
     let prev = null;
-    for (let x = 1118; x >= 5; x -= 1) {
+    for (let x = 1118; x >= 5 && !(count && bars.length > count); x -= 1) {
       await page.mouse.move(x, 350);
       const v = await read();
       if (!v || (prev && v.join() === prev.join())) continue;
@@ -53,7 +56,7 @@ theme:"dark",style:"1",locale:"en",width:1200,height:700,hide_side_toolbar:true,
     }
     await page.mouse.move(1150, 690);
     bars.reverse();
-    console.log(JSON.stringify({ bars, last, shot }));
+    console.log(JSON.stringify({ bars, last, shot, at }));
   } finally {
     await browser.close();
     fs.unlinkSync(tmp);

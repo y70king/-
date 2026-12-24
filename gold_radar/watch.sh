@@ -1,17 +1,24 @@
 #!/bin/bash
-# مراقب الربع ساعة: يفحص بهدوء بعد كل إغلاق ربع (:13 :28 :43 :58، لأن البيانات متأخرة 10 دقايق)،
-# ويطلع أول ما يصير حدث (إشعار، خطة انضافت أو انلغت، ERROR) أو يخلص وقته، حتى Claude يرسل الإشعار ويحدّث اللوحة ويشغّله من جديد.
+# مراقب الربع ساعة: يفحص أول ما تسكّر كل شمعة ربع (:00 :15 :30 :45)، ويحط كل نتيجة بـ .queue.
+# next.sh يشغّله إذا مو شغال وينتظر النتيجة. يوگف وحده إذا سكّر السوق.
 cd "$(dirname "$0")"
-exec 9>.watch.lock; flock -n 9 || { echo "WATCH_ALREADY_RUNNING"; exit 0; }
-end=$(( $(date +%s) + ${1:-6600} )); err=0
+exec 9>.watch.lock; flock -n 9 || exit 0
+echo $$ > .watch.pid
 while :; do
-  now=$(date +%s); next=$(( ((now - 780) / 900 + 1) * 900 + 780 ))
-  [ $next -gt $end ] && { echo "WATCH_END"; exit 0; }
-  sleep $(( next - now ))
-  out=$(python3 -W ignore radar.py 2>&1 9>&-); code=$?
-  echo "$(TZ=Asia/Baghdad date '+%F %I:%M %p') | $(echo "$out" | head -1)" >> .watch.log
-  case "$out" in *CLOSED\|*) echo "$out"; exit 0;; esac
-  if [ $code -ne 0 ]; then err=$((err + 1)); [ $err -ge 2 ] && { echo "ERROR|$out" | tail -5; exit 1; }; continue; fi
-  err=0
-  if echo "$out" | grep -qE '^PUSH\||➕|❌'; then echo "$out"; exit 0; fi
+  now=$(date +%s); sleep $(( 900 - now % 900 + 3 ))
+  for try in 1 2; do
+    out=$(timeout 180 python3 -W ignore radar.py 2>&1 9>&-); code=$?
+    [ $code -eq 0 ] && break; sleep 20
+  done
+  [ $code -ne 0 ] && out="ERROR|$(echo "$out" | tail -4)"
+  if echo "$out" | grep -q '^STATE_CHANGED'; then
+    git add state.json && git commit -q -m "Update gold radar state
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Mhr2EtD94uNYhDugz9Liwr" -- state.json 9>&- && git push -q origin HEAD:claude/jolly-carson-zjafyt 9>&- 2>/dev/null || out="$out
+PUSH_TO_GIT_FAILED"
+  fi
+  echo "$(TZ=Asia/Baghdad date '+%F %I:%M:%S %p') | $(echo "$out" | head -1)" >> .watch.log
+  ( flock 8; printf '%s\n----\n' "$out" >> .queue ) 8>.queue.lock
+  case "$out" in *CLOSED\|*) exit 0;; esac
 done

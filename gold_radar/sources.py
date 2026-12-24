@@ -1,5 +1,7 @@
 """مصادر البيانات: كل وظيفة ترجع جدول فهرسه وقت إغلاق الشمعة (UTC)، بدون أي نظرة للمستقبل."""
 import json
+import os
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -69,6 +71,30 @@ def dukascopy(step, limit=400, side="B"):
     q.index = pd.to_datetime(q.t // 1000 + step, unit="s", utc=True)
     q = q[~q.index.duplicated()].sort_index()
     return q.loc[q.index <= pd.Timestamp.now("UTC"), ["open", "high", "low", "close"]]  # المسكّرة بس
+
+
+def tradingview(step, count=30):
+    """آخر الشموع مباشرة من شارت TradingView (OANDA:XAUUSD). يرجع ([[o,h,l,c],...], وقت القراءة)، وآخر شمعة بعدها مفتوحة."""
+    js = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tv_bars.js")
+    r = subprocess.run(["node", js, os.devnull], capture_output=True, text=True, timeout=75,
+                       env=os.environ | {"TV_INTERVAL": str(step // 60), "TV_COUNT": str(count)})
+    d = json.loads((r.stdout.strip().splitlines() or ['{"error": "ما طلع شي"}'])[-1])
+    if "error" in d:
+        raise OSError(d["error"][:150])
+    return d["bars"], d["at"] / 1000
+
+
+def gold_live():
+    """{الفريم: (شموع Dukascopy ويه أوقاتها، قراءة TradingView)}. اللي يفشل يرجع Exception بمكانه."""
+    def safe(job):
+        try:
+            return job[0](job[1])
+        except Exception as e:
+            return e
+    steps = (300, 900, 3600)
+    with ThreadPoolExecutor(6) as ex:
+        r = list(ex.map(safe, [(f, s) for f in (tradingview, dukascopy) for s in steps]))
+    return {s: (r[i + 3], r[i]) for i, s in enumerate(steps)}
 
 
 def spot():

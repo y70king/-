@@ -34,6 +34,7 @@ def spot():
 
 
 sources.fetch_all, sources.spot = fetch_all, spot
+sources.gold_live = lambda: {s: (OSError(), OSError()) for s in (300, 900, 3600)}
 sources.yahoo = lambda s, i, r: cut({"5m": R5, "15m": R15}[i])[-1400:]
 radar.cached = lambda name, fn, age=0: C if name == 'cot' else []
 csv = pd.read_csv

@@ -19,10 +19,10 @@ SYMBOLS = {
 STEP = {"5m": 300, "15m": 900, "1h": 3600, "1d": 86400}
 
 
-def get(url, tries=3, timeout=30):
+def get(url, tries=3, timeout=30, headers=UA):
     for i in range(tries):
         try:
-            return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout).read()
+            return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout).read()
         except Exception:
             if i == tries - 1:
                 raise
@@ -57,6 +57,18 @@ def fetch_all(interval="1h", rng="730d", names=None):
             return n, e
     with ThreadPoolExecutor(6) as ex:
         return dict(ex.map(one, names))
+
+
+def dukascopy(step, limit=400, side="B"):
+    """المصدر الاحتياطي: شموع الذهب الفوري من Dukascopy (نفس مصدر الاختبار). الفهرس وقت إغلاق الشمعة."""
+    name = {300: "5MIN", 900: "15MIN", 3600: "1HOUR"}[step]
+    u = ("https://freeserv.dukascopy.com/2.0/index.php?path=chart/json3&instrument=XAU/USD&splits=true&stocks=true&time_direction=P&jsonp=cb"
+         f"&offer_side={side}&interval={name}&limit={limit}&timestamp={int(time.time() * 1000)}")
+    raw = get(u, headers=UA | {"Referer": "https://freeserv.dukascopy.com/2.0/?path=chart/index"}).decode()
+    q = pd.DataFrame(json.loads(raw[raw.index("(") + 1:raw.rindex(")")]), columns=["t", "open", "high", "low", "close", "volume"])
+    q.index = pd.to_datetime(q.t // 1000 + step, unit="s", utc=True)
+    q = q[~q.index.duplicated()].sort_index()
+    return q.loc[q.index <= pd.Timestamp.now("UTC"), ["open", "high", "low", "close"]]  # المسكّرة بس
 
 
 def spot():

@@ -58,7 +58,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
  <div class="calc"><label for="bal">رصيدك بالدولار<input id="bal" inputmode="decimal" value="1000"></label><label for="rk">نسبة المخاطرة %<input id="rk" inputmode="decimal" value="1"></label><p class="m sm" style="flex:1 1 260px">اكتب رصيدك، واللوت يطلع بكل خطة. اللوت محسوب حتى تخسر هالنسبة بس إذا انضرب الستوب.</p></div>
 </div></section>
 
-<section class="deep"><div class="w"><h2>خمس وجوه للسوق</h2><p class="m">البار لليمين يعني ويه صعود الذهب، ولليسار يعني ضده. هاي تشرح وضع السوق هسه، والدخول تقرره الخطط فوگ.</p><div class="lens" id="lens"></div></div></section>
+<section class="deep"><div class="w"><h2>خمس وجوه للسوق</h2><p id="stale" hidden style="color:var(--gold)"></p><p class="m">البار لليمين يعني ويه صعود الذهب، ولليسار يعني ضده. هاي تشرح وضع السوق هسه، والدخول تقرره الخطط فوگ.</p><div class="lens" id="lens"></div></div></section>
 
 <section><div class="w two"><div class="why"><h2 id="wh"></h2><p class="m" id="wn"></p><div id="why" style="margin-top:14px"></div></div>
  <div><h2>الأخبار اللي تحركه</h2><ul id="notes"></ul><div id="cal"></div><details><summary>عناوين آخر ساعات</summary><ul id="news" dir="ltr" style="text-align:left"></ul></details></div></div></section>
@@ -125,6 +125,7 @@ function draw(){const m=D.trades.main||D.trades.main2||D.trades.quick,q=D.plans.
  $('chgs').innerHTML=D.changes?.length?`<h3 style="margin-top:26px">آخر تغييرات الخطط</h3><table>${D.changes.slice(0,6).map(c=>`<tr><td style="white-space:nowrap">${dy(c.t)} ${tm(c.t)}</td><td>${c.kind==='add'?'انضافت':'انلغت'}</td><td>${nm(c.text)}</td></tr>`).join('')}</table>`:'';
  plans();
  $('lens').innerHTML=D.lenses.map(l=>`<div><h3><span>${esc(l.title)}</span><span class="m">${l.v==null?'ماكو بيانات':l.v>.2?'ويه الذهب':l.v<-.2?'ضد الذهب':'متعادل'}</span></h3><p class="m sm" style="margin-bottom:6px">${esc(l.note)}</p>${l.items.map(i=>`<div class="row"><span>${esc(i.name)}</span>${bar(i.v)}<span class="m">${nm(i.text)}</span></div>`).join('')}</div>`).join('');
+ if(D.stale){$('stale').hidden=false;$('stale').innerHTML=`بيانات الدولار والفوائد والفضة والنفط واگفة من ${dy(D.stale)} ${tm(D.stale)} بسبب عطل بالمصدر. شموع الذهب مكمّلة من مصدر ثاني.`}
  const y=D.why;if(y){const M=Math.max(...y.parts.map(p=>Math.abs(p.usd)),1);$('wh').innerHTML=`ليش الذهب ${y.total>=0?'صعد':'نزل'} ${us(Math.abs(y.total))} بآخر 24 ساعة`;$('wn').textContent=`تقدير من علاقة الذهب بهالأسواق آخر 90 يوم. العلاقة تفسر حوالي ${y.r2} من كل 100 من حركته، والباقي أسباب ثانية.`;
  $('why').innerHTML=y.parts.map(p=>`<div class="row"><span>${esc(p.name==='الذهب نفسه'?'أسباب خاصة بالذهب':p.name)}${p.move==null?'':` <span class="m sm">${sg(p.move,2,'%')}</span>`}</span>${bar(p.usd,M)}<span class="n">${sg(p.usd,1,'$')}</span></div>`).join('')}else $('wh').textContent='سبب الحركة ما متوفر بهالفحص';
  $('notes').innerHTML=(D.notes?.points||[]).map(p=>`<li>${nm(p)}</li>`).join('');

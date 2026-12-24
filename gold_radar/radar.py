@@ -48,14 +48,26 @@ def p(x):
     return f"{x:,.1f}".rstrip("0").rstrip(".")
 
 
+def shut(t):
+    n = datetime.fromtimestamp(t, NY)
+    if any(a <= n < b for a, b in HOLIDAYS):
+        return True
+    w, h = n.weekday(), n.hour
+    return h == 17 or w == 5 or (w == 4 and h >= 17) or (w == 6 and h < 18)
+
+
+def backfill(b, q):
+    """يكمل شموع b من q لما المصدر الأصلي يوگف. ما نعتمدها إلا إذا طابقت آخر الشموع المشتركة."""
+    both = b.index[:-1].intersection(q.index)[-24:]
+    err = float((q.close[both] - b.close[both]).abs().median()) if len(both) >= 12 else math.inf
+    if err > 2.5:
+        raise ValueError(f"المصدر الاحتياطي ما يطابق (فرق {err:.1f}$ على {len(both)} شمعة)")
+    q = q[q.index >= b.index[-1]]
+    return pd.concat([b[b.index < q.index[0]], q]) if len(q) else b
+
+
 def market(now):
     """(مفتوح؟، وقت الإغلاق الجاي أو الفتح الجاي)."""
-    def shut(t):
-        n = datetime.fromtimestamp(t, NY)
-        if any(a <= n < b for a, b in HOLIDAYS):
-            return True
-        w, h = n.weekday(), n.hour
-        return h == 17 or w == 5 or (w == 4 and h >= 17) or (w == 6 and h < 18)
     s, t = shut(now), now
     while shut(t) == s:
         t = (t // 900 + 1) * 900
@@ -250,6 +262,22 @@ def main():
     g = gold_history(raw, st["carry"])
     b5, b15 = to_spot(raw5, st["carry"]), to_spot(raw15, st["carry"])
     b15 = b15[b15.index <= lt]
+    # إذا شموع Yahoo واگفة أكثر من نص ساعة والسوق مفتوح، نكمل من Dukascopy
+    end5, stale, blind = int(b5.index[-1].timestamp()), None, False
+    if now - end5 > 1800 and not shut(now - 1800):
+        stale = end5
+        try:
+            b5, b15, g = (backfill(b, sources.dukascopy(step)) for b, step in ((b5, 300), (b15, 900), (g, 3600)))
+            if now - b5.index[-1].timestamp() > 1800:
+                raise ValueError("المصدر الاحتياطي هم واگف")
+            say.append(f"INFO|شموع Yahoo واگفة من {clock(end5)}، فكملنا الذهب من Dukascopy لحد {clock(b5.index[-1].timestamp())}")
+        except Exception as e:
+            blind = True
+            print(f"المصدر الاحتياطي فشل: {str(e)[:200]}")
+            b5 = pd.concat([b5, pd.DataFrame([[live] * 4], [pd.Timestamp(now, unit="s", tz="UTC")], ["open", "high", "low", "close"])])  # على الأقل نفحص الستوب بالسعر الفوري
+            if not st.get("blind"):
+                say.append(f"PUSH|⚠️ شموع الذهب واگفة من {clock(end5)}. الرادار هسه يتابع الستوب بالسعر الفوري بس، وما يگدر يطلع إشارات جديدة. راقب منصتك")
+    st["blind"] = blind
     T = g.index[-1]
     gap = live - float(b5.close.iloc[-1])
     if abs(gap) > 25:
@@ -392,7 +420,7 @@ def main():
         "candles": [[int(t.timestamp())] + [round(float(v), 1) for v in q] for t, q in zip(c1.index, c1[["open", "high", "low", "close"]].to_numpy())],
         "forecast": forecast(x, bt), "plans": plans, "changes": st["changes"][::-1], "trades": st["trades"], "log": st["log"][-30:], "lenses": lenses,
         "why": attribution(g, m, T, live) if not {"dxy", "us10y", "spx", "oil"} & set(bad) else None,
-        "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt},
+        "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt}, "stale": stale,
         "test": {k: bt[k] for k in ("from", "to", "per_week", "quick_week", "weak_week", "all", "buy", "sell", "weak_sell", "quick", "both", "years")}, "missing": bad,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -408,6 +436,8 @@ def main():
         print(f"صفقة مفتوحة {GR[tr['grade']]}: {UP if tr['d'] > 0 else DN} من {p(tr['entry'])}، ستوب {p(tr['stop'])}")
     if news:
         print("أخبار: " + " || ".join(n["title"][:110] for n in news[:4]))
+    if stale:
+        print(f"بيانات Yahoo واگفة من {clock(stale)} (الدولار والفوائد والفضة وغيرها قديمة)")
     if bad:
         print("مصادر ناقصة: " + ", ".join(bad))
     print("\n".join(say) or "ماكو حدث جديد")

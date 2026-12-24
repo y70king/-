@@ -1,0 +1,612 @@
+//@version=6
+indicator("خطط الذهب XAUUSD - تنبيهات", shorttitle = "Gold Plans", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 200)
+
+// ════════════════════════════════════════════════════════════════════
+//  مؤشر قراءة وتنبيه بس، ما يفتح صفقات.
+//  يشتغل على فريم ساعة (1H). كل الشروط تنفحص على الشموع المغلقة بس.
+//  تحليل تعليمي مو توصية، القرار والمخاطرة عليك.
+// ════════════════════════════════════════════════════════════════════
+
+// ───────────── ثوابت ─────────────
+const string TZ   = "Asia/Baghdad"
+const string DISC = "⚠️ تحليل تعليمي مو توصية، القرار والمخاطرة عليك"
+const string SEP  = "\n━━━━━━━━━━━━\n"
+const int    HOUR = 3600000
+
+// ───────────── عام ─────────────
+const string GG = "⚙️ عام"
+i_balance  = input.float(1000, "الرصيد ($)", minval = 1, group = GG)
+i_riskPct  = input.float(1.0, "نسبة المخاطرة (%)", minval = 0.01, step = 0.1, group = GG)
+i_htf      = input.timeframe("240", "الفريم الأعلى", group = GG)
+i_lineLen  = input.int(30, "طول خطوط الصفقة (عدد شموع)", minval = 5, maxval = 450, group = GG)
+i_showLvls = input.bool(true, "ارسم مستويات الشروط", group = GG)
+i_showTbl  = input.bool(true, "اعرض جدول الحالة", group = GG)
+i_showDxy  = input.bool(true, "اعرض DXY بالجدول", group = GG)
+i_dxySym   = input.symbol("TVC:DXY", "رمز مؤشر الدولار", group = GG)
+
+// ───────────── شمعة الرفض ─────────────
+const string GR = "🕯️ شمعة الرفض"
+i_wBody = input.float(2.0, "الذيل ≥ كم مرة من الجسم", minval = 0, step = 0.1, group = GR)
+i_wRng  = input.float(45, "الذيل ≥ % من مدى الشمعة", minval = 0, maxval = 100, group = GR)
+i_cRng  = input.float(55, "بُعد الإغلاق عن طرف الذيل ≥ % من المدى", minval = 0, maxval = 100, group = GR)
+
+// ───────────── الخطة 1 ─────────────
+const string G1 = "1️⃣ بيع كسر (ويه الاتجاه)"
+p1On    = input.bool(true, "تفعيل الخطة 1", group = G1)
+p1Lvl   = input.float(3635, "الشرط: إغلاق ساعة تحت", group = G1)
+p1EntLo = input.float(3630, "الدخول من", inline = "p1e", group = G1)
+p1EntHi = input.float(3635, "إلى", inline = "p1e", group = G1)
+p1SL    = input.float(3672, "الستوب", group = G1)
+p1RtLo  = input.float(3635, "دخول بعد الارتداد من", inline = "p1r", group = G1)
+p1RtHi  = input.float(3645, "إلى", inline = "p1r", group = G1)
+p1RtSL  = input.float(3665, "ستوب الدخول بعد الارتداد", group = G1)
+p1TchLo = input.float(3635, "تنبيه الارتداد: لمس من", inline = "p1t", group = G1)
+p1TchHi = input.float(3650, "إلى", inline = "p1t", group = G1)
+p1Cxl   = input.float(3655, "تتلغى: إغلاق ساعة فوق", group = G1)
+p1T1    = input.float(3600, "هدف1", inline = "p1tp", group = G1)
+p1T2    = input.float(3560, "هدف2", inline = "p1tp", group = G1)
+p1T3    = input.float(3510, "هدف3", inline = "p1tp", group = G1)
+
+// ───────────── الخطة 2 ─────────────
+const string G2 = "2️⃣ بيع من المقاومة (ويه الاتجاه)"
+p2On    = input.bool(true, "تفعيل الخطة 2", group = G2)
+p2Use4H = input.bool(true, "افحص شموع الأربع ساعات هم", group = G2)
+p2ZLo   = input.float(3780, "أعلى الشمعة بين", inline = "p2z", group = G2)
+p2ZHi   = input.float(3815, "و", inline = "p2z", group = G2)
+p2CB    = input.float(3790, "وتسكّر تحت", group = G2)
+p2SL    = input.float(3825, "الستوب", group = G2)
+p2T1    = input.float(3740, "هدف1", inline = "p2tp", group = G2)
+p2T2    = input.float(3690, "هدف2", inline = "p2tp", group = G2)
+p2T3    = input.float(3645, "هدف3", inline = "p2tp", group = G2)
+p2Cxl   = input.float(3800, "تتلغى: إغلاق 4 ساعات فوق", group = G2)
+
+// ───────────── الخطة 3 ─────────────
+const string G3 = "3️⃣ شراء اختراق (عكس الاتجاه، نص الحجم)"
+p3On     = input.bool(true, "تفعيل الخطة 3", group = G3)
+p3Brk    = input.float(3800, "الشرط: إغلاق 4 ساعات فوق", group = G3)
+p3LowMax = input.float(3790, "بعدها شمعة ساعة أدناها ≤", group = G3)
+p3CMin   = input.float(3780, "وتسكّر ≥", group = G3)
+p3EntLo  = input.float(3780, "الدخول من", inline = "p3e", group = G3)
+p3EntHi  = input.float(3790, "إلى", inline = "p3e", group = G3)
+p3SL     = input.float(3748, "الستوب", group = G3)
+p3T1     = input.float(3830, "هدف1", inline = "p3tp", group = G3)
+p3T2     = input.float(3852, "هدف2", inline = "p3tp", group = G3)
+p3T3     = input.float(3870, "هدف3", inline = "p3tp", group = G3)
+p3MaxH   = input.int(48, "انتظار الرجوع بعد الاختراق (ساعات)", minval = 1, group = G3)
+
+// ───────────── الخطة 4 ─────────────
+const string G4 = "4️⃣ شراء ارتداد (عكس الاتجاه، نص الحجم)"
+p4On   = input.bool(true, "تفعيل الخطة 4", group = G4)
+p4ZLo  = input.float(3630, "أدنى الشمعة بين", inline = "p4z", group = G4)
+p4ZHi  = input.float(3655, "و", inline = "p4z", group = G4)
+p4CA   = input.float(3635, "وتسكّر فوق", group = G4)
+p4Hrs  = input.int(24, "وما اكو إغلاق ساعة تحت المستوى بآخر (ساعات)", minval = 1, group = G4)
+p4SL   = input.float(3615, "الستوب", group = G4)
+p4T1   = input.float(3700, "هدف1", inline = "p4tp", group = G4)
+p4T2   = input.float(3740, "هدف2", inline = "p4tp", group = G4)
+p4Conf = input.float(3655, "ملاحظة التأكيد: شمعة تسكّر فوق", group = G4)
+
+// ───────────── الخطة 5 ─────────────
+const string G5 = "5️⃣ بيع من ارتداد فاشل (ويه الاتجاه)"
+p5On    = input.bool(true, "تفعيل الخطة 5", group = G5)
+p5ZLo   = input.float(3705, "أعلى الشمعة بين", inline = "p5z", group = G5)
+p5ZHi   = input.float(3724, "و", inline = "p5z", group = G5)
+p5CB    = input.float(3705, "وتسكّر تحت", group = G5)
+p5EntLo = input.float(3705, "الدخول من", inline = "p5e", group = G5)
+p5EntHi = input.float(3710, "إلى", inline = "p5e", group = G5)
+p5SL    = input.float(3732, "الستوب", group = G5)
+p5T1    = input.float(3689, "هدف1", inline = "p5tp", group = G5)
+p5T2    = input.float(3655, "هدف2", inline = "p5tp", group = G5)
+p5T3    = input.float(3642, "هدف3", inline = "p5tp", group = G5)
+p5Cxl   = input.float(3724, "تتلغى: إغلاق ساعة فوق", group = G5)
+
+// ───────────── الإشارة الإضافية ─────────────
+const string GX = "6️⃣ إشارة إضافية: بيع بحجم صغير (نص الحجم)"
+xOn  = input.bool(true, "تفعيل الإشارة الإضافية", group = GX)
+xZLo = input.float(3740, "أعلى الشمعة بين", inline = "xz", group = GX)
+xZHi = input.float(3760, "و", inline = "xz", group = GX)
+xCB  = input.float(3740, "وتسكّر تحت", group = GX)
+xSL  = input.float(3770, "الستوب", group = GX)
+xT1  = input.float(3700, "هدف1", inline = "xtp", group = GX)
+xT2  = input.float(3690, "هدف2", inline = "xtp", group = GX)
+
+// ───────────── تنبيهات تغيّر الصورة ─────────────
+const string GW = "🚦 تنبيهات تغيّر الصورة (معلومة، مو دخول)"
+wOn  = input.bool(true, "تفعيل", group = GW)
+w1Lv = input.float(3727, "إغلاق ساعة فوق آخر قمة أوطى", group = GW)
+w2Lv = input.float(3748, "إغلاق 4 ساعات فوق سقف النطاق", group = GW)
+
+// ───────────── تنبيه القرب ─────────────
+const string GN = "📡 تنبيه القرب"
+nearOn   = input.bool(true, "تفعيل تنبيه القرب", group = GN)
+nearDist = input.float(10, "المسافة ($)", minval = 0.1, group = GN)
+nearCool = input.int(1, "أقل فاصل بين تنبيهين لنفس المستوى (ساعات)", minval = 1, group = GN)
+
+// ───────────── أوقات ممنوعة ─────────────
+const string GT = "⛔ أوقات ممنوعة (أي شمعة تتداخل ويه الفترة)"
+i_monOn  = input.bool(true, "افتتاح الأسبوع (الاثنين)", inline = "mon", group = GT)
+i_monMin = input.int(60, "دقيقة", minval = 0, inline = "mon", group = GT)
+n1On = input.bool(true, "بنك إنجلترا", inline = "n1", group = GT)
+n1T  = input.time(timestamp("2026-12-17T15:00:00+03:00"), "", inline = "n1", group = GT)
+n1M  = input.int(30, "دقيقة", minval = 0, inline = "n1", group = GT)
+n2On = input.bool(true, "المركزي الأوروبي", inline = "n2", group = GT)
+n2T  = input.time(timestamp("2026-12-17T16:15:00+03:00"), "", inline = "n2", group = GT)
+n2M  = input.int(30, "دقيقة", minval = 0, inline = "n2", group = GT)
+n3On = input.bool(true, "المؤتمر الصحفي", inline = "n3", group = GT)
+n3T  = input.time(timestamp("2026-12-17T16:45:00+03:00"), "", inline = "n3", group = GT)
+n3M  = input.int(30, "دقيقة", minval = 0, inline = "n3", group = GT)
+n4On = input.bool(true, "بنك اليابان (تقريبي)", inline = "n4", group = GT)
+n4T  = input.time(timestamp("2026-12-18T06:00:00+03:00"), "", inline = "n4", group = GT)
+n4M  = input.int(30, "دقيقة", minval = 0, inline = "n4", group = GT)
+n5On = input.bool(false, "خبر إضافي 1", inline = "n5", group = GT)
+n5T  = input.time(timestamp("2026-12-21T15:30:00+03:00"), "", inline = "n5", group = GT)
+n5M  = input.int(30, "دقيقة", minval = 0, inline = "n5", group = GT)
+n6On = input.bool(false, "خبر إضافي 2", inline = "n6", group = GT)
+n6T  = input.time(timestamp("2026-12-22T15:30:00+03:00"), "", inline = "n6", group = GT)
+n6M  = input.int(30, "دقيقة", minval = 0, inline = "n6", group = GT)
+
+// ════════════════════════ دوال مساعدة ════════════════════════
+f_p(float x) => str.tostring(x, "#,##0.##")
+f_l(float x) => str.tostring(x, "0.00")
+f_bt(int t) => str.format_time(t, "yyyy-MM-dd HH:mm", TZ)
+f_zone(float a, float b) => f_p(a) + " - " + f_p(b)
+f_tp3(float a, float b, float c) => f_p(a) + " / " + f_p(b) + " / " + f_p(c)
+f_join(string a, string b) => a == "" ? b : a + SEP + b
+
+// هل الشمعة الحالية تتداخل ويه فترة تبدي من t0 وطولها mins دقيقة
+f_overlap(int t0, int mins) => not na(t0) and time < t0 + mins * 60000 and time_close > t0
+
+// شمعة رفض من تحت
+f_bullRej(float o, float h, float l, float c) =>
+    float rng  = h - l
+    float body = math.abs(c - o)
+    float wick = math.min(o, c) - l
+    rng > 0 and wick >= i_wBody * body and wick >= i_wRng / 100 * rng and c - l >= i_cRng / 100 * rng
+
+// شمعة رفض من فوق
+f_bearRej(float o, float h, float l, float c) =>
+    float rng  = h - l
+    float body = math.abs(c - o)
+    float wick = h - math.max(o, c)
+    rng > 0 and wick >= i_wBody * body and wick >= i_wRng / 100 * rng and h - c >= i_cRng / 100 * rng
+
+// اللوت = (الرصيد × نسبة المخاطرة) ÷ (مسافة الستوب × 100)، مقرّب لتحت لأقرب 0.01
+f_lotTxt(float dist, bool half) =>
+    float risk = i_balance * i_riskPct / 100 * (half ? 0.5 : 1.0)
+    float lot  = dist > 0 ? math.floor(risk / (dist * 100) * 100 + 1e-9) / 100.0 : 0.0
+    string s = ""
+    if lot >= 0.01
+        s := f_l(lot) + (half ? " (نص الحجم)" : "") + " | مسافة الستوب " + f_p(dist) + "$ | لو ضرب الستوب تخسر ≈ $" + f_p(lot * 100 * dist)
+    else
+        s := "الرصيد ما يكفي لـ 0.01 لوت ضمن نسبة المخاطرة (مخاطرتك المسموحة $" + f_p(risk) + "، و 0.01 لوت يخسر ≈ $" + f_p(dist) + " لو ضرب الستوب)"
+    s
+
+f_sig(string name, string why, string ent, string sl, string tps, float dist, bool half, string note, bool deferred) =>
+    string s = deferred ? "⏳ إشارة مؤجلة: الشرط تحقق بوقت ممنوع، وبعد ما خلص الوقت بعده صالح\n" : ""
+    s := s + "🔔 " + name
+    s := s + "\n🕐 " + f_bt(time_close) + " بغداد | " + syminfo.ticker + " | الإغلاق " + f_p(close)
+    s := s + "\n📌 السبب: " + why
+    s := s + "\n➡️ الدخول: " + ent
+    s := s + "\n🛑 الستوب: " + sl
+    s := s + "\n🎯 الأهداف: " + tps
+    s := s + "\n📦 اللوت: " + f_lotTxt(dist, half)
+    if note != ""
+        s := s + "\n📝 " + note
+    s + "\n" + DISC
+
+f_info(string title, string body) =>
+    title + "\n🕐 " + f_bt(time_close) + " بغداد | " + syminfo.ticker + " | الإغلاق " + f_p(close) + "\n" + body + "\n" + DISC
+
+// رسائل الخطط
+f_m1(string why, bool d) =>
+    f_sig("الخطة 1: بيع كسر (ويه الاتجاه)", why, f_zone(p1EntLo, p1EntHi) + "، أو الأفضل تنتظر ارتداد لـ " + f_zone(p1RtLo, p1RtHi), f_p(p1SL) + " (أو " + f_p(p1RtSL) + " إذا دخلت بعد الارتداد)", f_tp3(p1T1, p1T2, p1T3), p1SL - p1EntLo, false, "تتلغى إذا سكّرت شمعة ساعة فوق " + f_p(p1Cxl) + ". اللوت محسوب من أبعد نقطة دخول (" + f_p(p1EntLo) + ") لستوب " + f_p(p1SL) + ".", d)
+f_m1r(string why, bool d) =>
+    f_sig("الخطة 1: ارتداد بعد الكسر", why, f_zone(p1RtLo, p1RtHi), f_p(p1RtSL), f_tp3(p1T1, p1T2, p1T3), p1RtSL - p1RtLo, false, "هذا التنبيه الثاني للخطة 1. تتلغى إذا سكّرت شمعة ساعة فوق " + f_p(p1Cxl) + ".", d)
+f_m2(string why, bool d) =>
+    f_sig("الخطة 2: بيع من المقاومة (ويه الاتجاه)", why, "قريب من السعر الحالي " + f_p(close), f_p(p2SL), f_tp3(p2T1, p2T2, p2T3), p2SL - close, false, "تتلغى إذا سكّرت شمعة 4 ساعات فوق " + f_p(p2Cxl) + ".", d)
+f_m3(string why, bool d) =>
+    f_sig("الخطة 3: شراء اختراق (عكس الاتجاه، نص الحجم)", why, f_zone(p3EntLo, p3EntHi), f_p(p3SL), f_tp3(p3T1, p3T2, p3T3), p3EntHi - p3SL, true, "عكس الاتجاه الكبير، لهذا نص الحجم. اللوت محسوب من أبعد نقطة دخول (" + f_p(p3EntHi) + ").", d)
+f_m4(string why, bool d) =>
+    f_sig("الخطة 4: شراء ارتداد (عكس الاتجاه، نص الحجم)", why, "قريب من إغلاق الشمعة " + f_p(close), f_p(p4SL), f_p(p4T1) + " / " + f_p(p4T2), close - p4SL, true, "الأفضل تنتظر شمعة ساعة ثانية تسكّر فوق " + f_p(p4Conf) + ". عكس الاتجاه، لهذا نص الحجم.", d)
+f_m5(string why, bool d) =>
+    f_sig("الخطة 5: بيع من ارتداد فاشل (ويه الاتجاه)", why, f_zone(p5EntLo, p5EntHi), f_p(p5SL), f_tp3(p5T1, p5T2, p5T3), p5SL - p5EntLo, false, "تتلغى إذا سكّرت شمعة ساعة فوق " + f_p(p5Cxl) + ". اللوت محسوب من أبعد نقطة دخول (" + f_p(p5EntLo) + ").", d)
+f_mX(string why, bool d) =>
+    f_sig("إشارة إضافية: بيع بحجم صغير", why, "قريب من إغلاق الشمعة " + f_p(close), f_p(xSL), f_p(xT1) + " / " + f_p(xT2), xSL - close, true, "إشارة جانبية، نص الحجم.", d)
+
+// رسم خطوط الصفقة
+f_hl(float y, color c, string txt, int w, string st) =>
+    int x2 = bar_index + i_lineLen
+    line.new(bar_index, y, x2, y, color = c, width = w, style = st)
+    label.new(x2, y, txt + " " + f_p(y), style = label.style_label_left, color = color.new(c, 15), textcolor = color.white, size = size.tiny)
+
+f_draw(string tag, float eLo, float eHi, float sl, float t1, float t2, float t3) =>
+    int x2 = bar_index + i_lineLen
+    if eHi > eLo
+        box.new(bar_index, eHi, x2, eLo, border_color = color.new(color.blue, 20), bgcolor = color.new(color.blue, 85))
+        label.new(x2, (eHi + eLo) / 2, tag + " دخول " + f_zone(eLo, eHi), style = label.style_label_left, color = color.new(color.blue, 15), textcolor = color.white, size = size.tiny)
+    else
+        f_hl(eLo, color.blue, tag + " دخول", 2, line.style_solid)
+    f_hl(sl, color.red, tag + " ستوب", 2, line.style_solid)
+    if not na(t1)
+        f_hl(t1, color.green, tag + " هدف1", 1, line.style_dashed)
+    if not na(t2)
+        f_hl(t2, color.green, tag + " هدف2", 1, line.style_dashed)
+    if not na(t3)
+        f_hl(t3, color.green, tag + " هدف3", 1, line.style_dashed)
+
+// ════════════════════════ بيانات الأربع ساعات (بدون repaint) ════════════════════════
+// [1] ويه lookahead_on = آخر شمعة 4 ساعات مسكّرة، وتطلع نفس القيمة بالتاريخ وبالوقت الحي.
+[h4o, h4h, h4l, h4c, h4t, h4tc, h4cPrev] = request.security(syminfo.tickerid, i_htf, [open[1], high[1], low[1], close[1], time[1], time_close[1], close[2]], lookahead = barmerge.lookahead_on)
+bool newH4 = not na(h4t) and (na(h4t[1]) or h4t != h4t[1])
+
+// الدولار (للعرض بس)
+[dxyC, dxyPD] = request.security(i_dxySym, "D", [close, close[1]], ignore_invalid_symbol = true)
+
+// ════════════════════════ الأوقات الممنوعة ════════════════════════
+var int weekOpen = na
+if timeframe.change("W")
+    weekOpen := time
+bool blkMon  = i_monOn and f_overlap(weekOpen, i_monMin)
+bool blkNews = (n1On and f_overlap(n1T, n1M)) or (n2On and f_overlap(n2T, n2M)) or (n3On and f_overlap(n3T, n3M)) or (n4On and f_overlap(n4T, n4M)) or (n5On and f_overlap(n5T, n5M)) or (n6On and f_overlap(n6T, n6M))
+bool blocked = blkMon or blkNews
+
+// ════════════════════════ الحالة ════════════════════════
+var bool   p1Armed  = false
+var bool   p1Brk    = false
+var int    p1BrkBar = na
+var bool   p1Pend   = false
+var bool   p1RtDone = false
+var bool   p1RtPend = false
+var string p1Why    = ""
+var string p1RtWhy  = ""
+var bool   p2Act    = false
+var bool   p2Pend   = false
+var string p2Why    = ""
+var bool   p3Armed  = false
+var int    p3ArmT   = na
+var float  p3BrkC   = na
+var bool   p3Act    = false
+var bool   p3Pend   = false
+var string p3Why    = ""
+var int    p4LastBelow = na
+var bool   p4Act    = false
+var bool   p4Pend   = false
+var string p4Why    = ""
+var bool   p5Act    = false
+var bool   p5Pend   = false
+var string p5Why    = ""
+var bool   xAct     = false
+var bool   xPend    = false
+var string xWhy     = ""
+var array<int> nearLast = array.new<int>(6, na)
+var bool   w1Armed  = false
+var bool   w2Armed  = false
+
+bool p2Off = not na(h4c) and h4c > p2Cxl
+
+string msg  = ""
+bool   mk1  = false
+bool   mk1r = false
+bool   mk2  = false
+bool   mk3  = false
+bool   mk4  = false
+bool   mk5  = false
+bool   mkE  = false
+bool   mkC  = false
+bool   mkB  = false
+bool   mkN  = false
+bool   mkW  = false
+
+// ════════════════════════ الفحص (بس على الشمعة المغلقة) ════════════════════════
+if barstate.isconfirmed
+
+    // ─────────── الخطة 1: بيع كسر ───────────
+    if p1On
+        if p1Brk and close > p1Cxl
+            if not p1Pend
+                msg := f_join(msg, f_info("❌ الخطة 1 (بيع كسر) تلغت", "📌 شمعة ساعة سكّرت فوق " + f_p(p1Cxl) + " بعد الكسر."))
+                mkC := true
+            p1Brk    := false
+            p1Pend   := false
+            p1RtPend := false
+        else if p1Brk and low <= p1T3
+            p1Brk    := false
+            p1Pend   := false
+            p1RtPend := false
+        if not p1Brk and close >= p1Lvl
+            p1Armed := true
+        if p1Armed and not p1Brk and close < p1Lvl
+            p1Armed  := false
+            p1Brk    := true
+            p1BrkBar := bar_index
+            p1RtDone := false
+            p1Why    := "شمعة ساعة سكّرت تحت " + f_p(p1Lvl) + " (أعلاها " + f_p(high) + "، إغلاقها " + f_p(close) + ")"
+            mk1 := true
+            if blocked
+                p1Pend := true
+                mkB    := true
+            else
+                msg := f_join(msg, f_m1(p1Why, false))
+                f_draw("خ1", p1EntLo, p1EntHi, p1SL, p1T1, p1T2, p1T3)
+        else if p1Brk
+            if p1Pend and not blocked
+                p1Pend := false
+                if close < p1Lvl
+                    msg := f_join(msg, f_m1(p1Why, true))
+                    f_draw("خ1", p1EntLo, p1EntHi, p1SL, p1T1, p1T2, p1T3)
+            if not p1RtDone and bar_index > p1BrkBar and high >= p1TchLo and low <= p1TchHi
+                p1RtDone := true
+                p1RtWhy  := "بعد الكسر، السعر رجع لمس منطقة " + f_zone(p1TchLo, p1TchHi) + " (أعلى الشمعة " + f_p(high) + "، إغلاقها " + f_p(close) + ")"
+                mk1r := true
+                if blocked
+                    p1RtPend := true
+                    mkB      := true
+                else
+                    msg := f_join(msg, f_m1r(p1RtWhy, false))
+                    f_draw("خ1↩", p1RtLo, p1RtHi, p1RtSL, p1T1, p1T2, p1T3)
+            else if p1RtPend and not blocked
+                p1RtPend := false
+                msg := f_join(msg, f_m1r(p1RtWhy, true))
+                f_draw("خ1↩", p1RtLo, p1RtHi, p1RtSL, p1T1, p1T2, p1T3)
+
+    // ─────────── الخطة 2: بيع من المقاومة ───────────
+    if p2On
+        if p2Act
+            if newH4 and h4c > p2Cxl
+                if not p2Pend
+                    msg := f_join(msg, f_info("❌ الخطة 2 (بيع من المقاومة) تلغت", "📌 شمعة 4 ساعات سكّرت فوق " + f_p(p2Cxl) + " (إغلاقها " + f_p(h4c) + ")."))
+                    mkC := true
+                p2Act  := false
+                p2Pend := false
+            else if high >= p2SL or close < p2T1
+                p2Act  := false
+                p2Pend := false
+        bool p2h1 = high >= p2ZLo and high <= p2ZHi and close < p2CB and f_bearRej(open, high, low, close)
+        bool p2h4 = p2Use4H and newH4 and h4h >= p2ZLo and h4h <= p2ZHi and h4c < p2CB and f_bearRej(h4o, h4h, h4l, h4c) and high < p2SL and close < p2CB
+        if not p2Act and not p2Off and (p2h1 or p2h4)
+            p2Act := true
+            mk2   := true
+            string w = p2h1 ? "شمعة ساعة رفض من فوق (أعلاها " + f_p(high) + "، إغلاقها " + f_p(close) + ")" : ""
+            if p2h4
+                w := (w == "" ? "" : w + " + ") + "شمعة 4 ساعات رفض من فوق سكّرت " + f_bt(h4tc) + " (أعلاها " + f_p(h4h) + "، إغلاقها " + f_p(h4c) + ")"
+            p2Why := w
+            if blocked
+                p2Pend := true
+                mkB    := true
+            else
+                msg := f_join(msg, f_m2(p2Why, false))
+                f_draw("خ2", close, close, p2SL, p2T1, p2T2, p2T3)
+        else if p2Pend and not blocked
+            p2Pend := false
+            if close < p2CB and not p2Off
+                msg := f_join(msg, f_m2(p2Why, true))
+                f_draw("خ2", close, close, p2SL, p2T1, p2T2, p2T3)
+            else
+                p2Act := false
+
+    // ─────────── الخطة 3: شراء اختراق ───────────
+    if p3On
+        if p3Act and (low <= p3SL or close > p3T1)
+            p3Act  := false
+            p3Pend := false
+        if newH4
+            if h4c > p3Brk and not na(h4cPrev) and h4cPrev <= p3Brk
+                p3Armed := true
+                p3ArmT  := time
+                p3BrkC  := h4c
+            else if h4c <= p3Brk
+                p3Armed := false
+        if p3Armed and (low <= p3SL or time_close - p3ArmT > p3MaxH * HOUR)
+            p3Armed := false
+        if p3Armed and not p3Act and low <= p3LowMax and close >= p3CMin
+            p3Armed := false
+            p3Act   := true
+            mk3     := true
+            p3Why   := "شمعة 4 ساعات سكّرت فوق " + f_p(p3Brk) + " (" + f_p(p3BrkC) + ")، وبعدها شمعة ساعة نزلت لـ " + f_p(low) + " وسكّرت " + f_p(close)
+            if blocked
+                p3Pend := true
+                mkB    := true
+            else
+                msg := f_join(msg, f_m3(p3Why, false))
+                f_draw("خ3", p3EntLo, p3EntHi, p3SL, p3T1, p3T2, p3T3)
+        else if p3Pend and not blocked
+            p3Pend := false
+            if close >= p3CMin
+                msg := f_join(msg, f_m3(p3Why, true))
+                f_draw("خ3", p3EntLo, p3EntHi, p3SL, p3T1, p3T2, p3T3)
+            else
+                p3Act := false
+
+    // ─────────── الخطة 4: شراء ارتداد ───────────
+    if p4On
+        if p4Act and (low <= p4SL or close < p4CA or close > p4T1)
+            p4Act  := false
+            p4Pend := false
+        bool p4Clean = na(p4LastBelow) or time_close - p4LastBelow >= p4Hrs * HOUR
+        if not p4Act and p4Clean and low >= p4ZLo and low <= p4ZHi and close > p4CA and f_bullRej(open, high, low, close)
+            p4Act := true
+            mk4   := true
+            p4Why := "شمعة ساعة رفض من تحت (أدناها " + f_p(low) + "، إغلاقها " + f_p(close) + ")، وما اكو إغلاق تحت " + f_p(p4CA) + " بآخر " + str.tostring(p4Hrs) + " ساعة"
+            if blocked
+                p4Pend := true
+                mkB    := true
+            else
+                msg := f_join(msg, f_m4(p4Why, false))
+                f_draw("خ4", close, close, p4SL, p4T1, p4T2, na)
+        else if p4Pend and not blocked
+            p4Pend := false
+            if close > p4CA
+                msg := f_join(msg, f_m4(p4Why, true))
+                f_draw("خ4", close, close, p4SL, p4T1, p4T2, na)
+            else
+                p4Act := false
+    if close < p4CA
+        p4LastBelow := time_close
+
+    // ─────────── الخطة 5: بيع من ارتداد فاشل ───────────
+    if p5On
+        if p5Act
+            if close > p5Cxl
+                if not p5Pend
+                    msg := f_join(msg, f_info("❌ الخطة 5 (بيع من ارتداد فاشل) تلغت", "📌 شمعة ساعة سكّرت فوق " + f_p(p5Cxl) + "."))
+                    mkC := true
+                p5Act  := false
+                p5Pend := false
+            else if high >= p5SL or close < p5T1
+                p5Act  := false
+                p5Pend := false
+        if not p5Act and high >= p5ZLo and high <= p5ZHi and close < p5CB and f_bearRej(open, high, low, close)
+            p5Act := true
+            mk5   := true
+            p5Why := "شمعة ساعة رفض من فوق (أعلاها " + f_p(high) + "، إغلاقها " + f_p(close) + ")"
+            if blocked
+                p5Pend := true
+                mkB    := true
+            else
+                msg := f_join(msg, f_m5(p5Why, false))
+                f_draw("خ5", p5EntLo, p5EntHi, p5SL, p5T1, p5T2, p5T3)
+        else if p5Pend and not blocked
+            p5Pend := false
+            if close < p5CB
+                msg := f_join(msg, f_m5(p5Why, true))
+                f_draw("خ5", p5EntLo, p5EntHi, p5SL, p5T1, p5T2, p5T3)
+            else
+                p5Act := false
+
+    // ─────────── الإشارة الإضافية ───────────
+    if xOn
+        if xAct and (high >= xSL or close < xT1)
+            xAct  := false
+            xPend := false
+        if not xAct and high >= xZLo and high <= xZHi and close < xCB and f_bearRej(open, high, low, close)
+            xAct := true
+            mkE  := true
+            xWhy := "شمعة ساعة رفض من فوق (أعلاها " + f_p(high) + "، إغلاقها " + f_p(close) + ")"
+            if blocked
+                xPend := true
+                mkB   := true
+            else
+                msg := f_join(msg, f_mX(xWhy, false))
+                f_draw("إضافية", close, close, xSL, xT1, xT2, na)
+        else if xPend and not blocked
+            xPend := false
+            if close < xCB
+                msg := f_join(msg, f_mX(xWhy, true))
+                f_draw("إضافية", close, close, xSL, xT1, xT2, na)
+            else
+                xAct := false
+
+    // ─────────── تنبيهات تغيّر الصورة ───────────
+    if wOn
+        if close <= w1Lv
+            w1Armed := true
+        else if w1Armed
+            w1Armed := false
+            mkW := true
+            msg := f_join(msg, f_info("🚦 إنذار: السعر كسر آخر قمة أوطى", "📌 شمعة ساعة سكّرت فوق " + f_p(w1Lv) + ". فكرة القمم الأوطى انكسرت، والبيع من الخطة 5 صار خطر (وتتلغى إذا الإغلاق فوق " + f_p(p5Cxl) + ")."))
+        if newH4
+            if h4c <= w2Lv
+                w2Armed := true
+            else if w2Armed
+                w2Armed := false
+                mkW := true
+                msg := f_join(msg, f_info("🚦 إنذار: كسر سقف النطاق", "📌 شمعة 4 ساعات سكّرت فوق " + f_p(w2Lv) + " (إغلاقها " + f_p(h4c) + "). الاتجاه النازل القصير انكسر، والهدف الجاي منطقة 3,780-3,800 (الخطة 2 والخطة 3). البيع من الخطة 5 والإضافية صار خطر."))
+
+    // ─────────── تنبيه القرب ───────────
+    if nearOn and not blocked
+        array<float>  nLv = array.from(p1Lvl, p4ZHi, p5CB, xCB, p2ZLo, p3Brk)
+        array<bool>   nUp = array.from(true, true, false, false, false, false)
+        array<bool>   nEn = array.from(p1On, p4On, p5On, xOn, p2On, p3On)
+        array<string> nNm = array.from("الخطة 1 (بيع كسر)", "الخطة 4 (شراء ارتداد)", "الخطة 5 (بيع ارتداد فاشل)", "الإشارة الإضافية (بيع صغير)", "الخطة 2 (بيع من المقاومة)", "الخطة 3 (شراء اختراق)")
+        for i = 0 to 5
+            float lv   = array.get(nLv, i)
+            bool  up   = array.get(nUp, i)
+            float d    = up ? close - lv : lv - close
+            int   last = array.get(nearLast, i)
+            if array.get(nEn, i) and d >= 0 and d <= nearDist and (na(last) or time_close - last >= nearCool * HOUR)
+                array.set(nearLast, i, time_close)
+                mkN := true
+                msg := f_join(msg, f_info("📡 قريب من " + f_p(lv) + " | " + array.get(nNm, i), "📌 شمعة ساعة سكّرت " + f_p(close) + "، يعني " + f_p(d) + "$ " + (up ? "فوق" : "تحت") + " المستوى. الشرط بعده ما تحقق، بس انتبه."))
+
+// ════════════════════════ التنبيه (واحد يغطي كل الخطط) ════════════════════════
+if msg != ""
+    alert(msg, alert.freq_once_per_bar_close)
+
+// ════════════════════════ الرسم ════════════════════════
+plotshape(mk1,  "خ1 كسر",        shape.triangledown, location.abovebar, color.red,     text = "خ1",     textcolor = color.red,     size = size.small)
+plotshape(mk1r, "خ1 ارتداد",     shape.diamond,      location.abovebar, color.orange,  text = "خ1↩",    textcolor = color.orange,  size = size.small)
+plotshape(mk2,  "خ2 بيع مقاومة", shape.triangledown, location.abovebar, color.maroon,  text = "خ2",     textcolor = color.maroon,  size = size.small)
+plotshape(mk3,  "خ3 شراء اختراق", shape.triangleup,  location.belowbar, color.green,   text = "خ3",     textcolor = color.green,   size = size.small)
+plotshape(mk4,  "خ4 شراء ارتداد", shape.triangleup,  location.belowbar, color.teal,    text = "خ4",     textcolor = color.teal,    size = size.small)
+plotshape(mk5,  "خ5 بيع ارتداد فاشل", shape.triangledown, location.abovebar, color.purple, text = "خ5", textcolor = color.purple, size = size.small)
+plotshape(mkE,  "إشارة إضافية",  shape.triangledown, location.abovebar, color.orange,  text = "إضافية", textcolor = color.orange,  size = size.tiny)
+plotshape(mkC,  "إلغاء خطة",     shape.xcross,       location.abovebar, color.gray,    text = "إلغاء",  textcolor = color.gray,    size = size.tiny)
+plotshape(mkB,  "إشارة بوقت ممنوع", shape.square,    location.belowbar, color.yellow,  text = "⛔",     textcolor = color.yellow,  size = size.tiny)
+plotshape(mkN,  "قريب من مستوى", shape.circle,       location.abovebar, color.yellow,  size = size.tiny)
+plotshape(mkW,  "إنذار تغيّر الصورة", shape.flag,    location.abovebar, color.aqua,    text = "🚦",     textcolor = color.aqua,    size = size.small)
+bgcolor(blocked ? color.new(color.gray, 88) : na, title = "وقت ممنوع")
+
+// خطوط مستويات الشروط
+hline(p1Lvl, "3635 كسر خ1",          i_showLvls ? color.new(color.red, 40)    : color(na), hline.style_dotted)
+hline(p4ZHi, "3655 حد منطقة خ4",         i_showLvls ? color.new(color.teal, 40)   : color(na), hline.style_dotted)
+hline(p1Cxl, "3655 إلغاء خ1",         i_showLvls ? color.new(color.gray, 40)   : color(na), hline.style_dotted)
+hline(p5CB,  "3705 خ5",               i_showLvls ? color.new(color.purple, 40) : color(na), hline.style_dotted)
+hline(p5Cxl, "3724 إلغاء خ5",         i_showLvls ? color.new(color.gray, 40)   : color(na), hline.style_dotted)
+hline(xCB,   "3740 الإضافية",          i_showLvls ? color.new(color.orange, 40) : color(na), hline.style_dotted)
+hline(p2ZLo, "3780 مقاومة خ2",        i_showLvls ? color.new(color.maroon, 40) : color(na), hline.style_dotted)
+hline(p2CB,  "3790 إغلاق خ2",         i_showLvls ? color.new(color.maroon, 40) : color(na), hline.style_dotted)
+hline(p3Brk, "3800 اختراق خ3",        i_showLvls ? color.new(color.green, 40)  : color(na), hline.style_dotted)
+hline(p2ZHi, "3815 سقف خ2",           i_showLvls ? color.new(color.maroon, 40) : color(na), hline.style_dotted)
+hline(w1Lv,  "3727 آخر قمة أوطى",     i_showLvls and wOn ? color.new(color.aqua, 40) : color(na), hline.style_dashed)
+hline(w2Lv,  "3748 سقف النطاق",       i_showLvls and wOn ? color.new(color.aqua, 40) : color(na), hline.style_dashed)
+
+// أسماء المستويات يم آخر شمعة
+var array<label> lvLbls = array.new<label>()
+f_lvLbl(float y, string txt, color c) =>
+    label.new(bar_index + 3, y, f_p(y) + " • " + txt, style = label.style_label_left, color = color.new(c, 60), textcolor = color.white, size = size.small)
+if barstate.islast and i_showLvls
+    if array.size(lvLbls) == 0
+        array.push(lvLbls, f_lvLbl(p1Lvl, "كسر خ1 / إغلاق خ4", color.red))
+        array.push(lvLbls, f_lvLbl(p4ZHi, "أعلى منطقة خ4", color.teal))
+        array.push(lvLbls, f_lvLbl(p1Cxl, "إلغاء خ1", color.gray))
+        array.push(lvLbls, f_lvLbl(p5CB, "خ5", color.purple))
+        array.push(lvLbls, f_lvLbl(p5Cxl, "إلغاء خ5", color.gray))
+        array.push(lvLbls, f_lvLbl(xCB, "الإضافية", color.orange))
+        array.push(lvLbls, f_lvLbl(p2ZLo, "مقاومة خ2 / رجوع خ3", color.maroon))
+        array.push(lvLbls, f_lvLbl(p2CB, "إغلاق خ2", color.maroon))
+        array.push(lvLbls, f_lvLbl(p3Brk, "اختراق خ3 / إلغاء خ2", color.green))
+        array.push(lvLbls, f_lvLbl(p2ZHi, "سقف خ2", color.maroon))
+        if wOn
+            array.push(lvLbls, f_lvLbl(w1Lv, "إنذار: آخر قمة أوطى", color.aqua))
+            array.push(lvLbls, f_lvLbl(w2Lv, "إنذار: سقف النطاق (4س)", color.aqua))
+    else
+        for lb in lvLbls
+            label.set_x(lb, bar_index + 3)
+
+// ════════════════════════ جدول الحالة ════════════════════════
+var table tb = table.new(position.top_right, 2, 9, bgcolor = color.new(#131722, 10), border_color = color.new(color.gray, 70), border_width = 1, frame_color = color.gray, frame_width = 1)
+f_cell(int r, string k, string v, color vc) =>
+    table.cell(tb, 1, r, k, text_color = color.silver, text_size = size.small, text_halign = text.align_right)
+    table.cell(tb, 0, r, v, text_color = vc, text_size = size.small, text_halign = text.align_right)
+
+if barstate.islast and i_showTbl
+    // DXY
+    if i_showDxy and not na(dxyC)
+        float chg = na(dxyPD) or dxyPD == 0 ? 0.0 : (dxyC / dxyPD - 1) * 100
+        f_cell(0, "الدولار DXY", str.tostring(dxyC, "0.00") + " (" + str.tostring(chg, "+0.00;-0.00") + "%)", chg >= 0 ? color.lime : color.red)
+    else
+        f_cell(0, "الدولار DXY", i_showDxy ? "ماكو بيانات" : "مطفي", color.gray)
+    // الوقت الممنوع
+    f_cell(1, "وقت ممنوع", blocked ? "⛔ " + (blkMon ? "افتتاح الأسبوع" : "أخبار") : "✅ لا", blocked ? color.orange : color.lime)
+    // الخطط
+    bool p4CleanT = na(p4LastBelow) or time_close - p4LastBelow >= p4Hrs * HOUR
+    f_cell(2, "خ1 بيع كسر", not p1On ? "مطفية" : p1Brk ? "صار كسر، فعّالة" + (p1RtDone ? " (لمس الارتداد)" : "") + (p1Pend or p1RtPend ? " ⏳" : "") : "تنتظر إغلاق تحت " + f_p(p1Lvl), p1Brk ? color.red : color.white)
+    f_cell(3, "خ2 بيع مقاومة", not p2On ? "مطفية" : p2Off ? "ملغاة: 4س فوق " + f_p(p2Cxl) : p2Act ? "إشارة فعّالة" + (p2Pend ? " ⏳" : "") : "تنتظر رفض " + f_zone(p2ZLo, p2ZHi), p2Act ? color.red : p2Off ? color.gray : color.white)
+    f_cell(4, "خ3 شراء اختراق", not p3On ? "مطفية" : p3Act ? "إشارة فعّالة" + (p3Pend ? " ⏳" : "") : p3Armed ? "صار اختراق، تنتظر رجوع" : "تنتظر إغلاق 4س فوق " + f_p(p3Brk), p3Act or p3Armed ? color.lime : color.white)
+    f_cell(5, "خ4 شراء ارتداد", not p4On ? "مطفية" : p4Act ? "إشارة فعّالة" + (p4Pend ? " ⏳" : "") : p4CleanT ? "تنتظر رفض " + f_zone(p4ZLo, p4ZHi) : "موقوفة: إغلاق تحت " + f_p(p4CA) + " خلال " + str.tostring(p4Hrs) + "س", p4Act ? color.lime : p4CleanT ? color.white : color.gray)
+    f_cell(6, "خ5 بيع ارتداد فاشل", not p5On ? "مطفية" : p5Act ? "إشارة فعّالة" + (p5Pend ? " ⏳" : "") : "تنتظر رفض " + f_zone(p5ZLo, p5ZHi), p5Act ? color.red : color.white)
+    f_cell(7, "إضافية بيع صغير", not xOn ? "مطفية" : xAct ? "إشارة فعّالة" + (xPend ? " ⏳" : "") : "تنتظر رفض " + f_zone(xZLo, xZHi), xAct ? color.red : color.white)
+    // تحذير الفريم والرمز
+    bool tfOk  = timeframe.period == "60"
+    bool symOk = str.contains(syminfo.ticker, "XAU")
+    f_cell(8, "الشارت", tfOk and symOk ? "✅ " + syminfo.ticker + " ساعة" : "⚠️ لازم XAUUSD فريم ساعة (1H)", tfOk and symOk ? color.lime : color.red)

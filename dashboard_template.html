@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة خطط الذهب</title>
+<meta name="claude:search" content="لوحة بسيطة لمتابعة الذهب XAUUSD تجاوب على سؤال واحد: شنو أسوي هسه، ويه سعر الدخول والستوب والهدف بخط كبير. تحتها شارت شموع الساعة ومرسوم عليه منطقة الدخول والستوب والأهداف للخطة المختارة، وبطاقات الخطط وسجل الإشارات. تشبه شاشة منصة تداول مبسطة بالعربي.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f8);--mute:light-dark(#3f6170,#8fb1bf);
+--card:light-dark(#ffffff,#0b2f3e);--line:light-dark(#b9d6e1,#1d4a5c);
+--sell:light-dark(#d10f58,#ff2e7e);--buy:light-dark(#08806f,#3fd2bd);--wait:light-dark(#8a5a00,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(16px,3vw,32px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+.num{font-family:"Space Grotesk","IBM Plex Sans Arabic",sans-serif;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0}
+.price{display:flex;gap:12px;align-items:baseline}
+.big{font-size:clamp(34px,7vw,52px);line-height:1;font-weight:700}
+.chg{font-size:17px;font-weight:700}
+.meta{color:var(--mute);font-size:14px;margin:4px 0 0}
+.now{background:var(--card);border-radius:18px;padding:clamp(18px,3vw,28px);border-top:8px solid var(--c)}
+.now .q{color:var(--mute);margin:0;font-size:15px}
+.now h2{font-size:clamp(26px,5vw,40px);line-height:1.15;margin:4px 0 10px;color:var(--c)}
+.now p{margin:0 0 6px;font-size:18px}
+.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.lv div{border-radius:12px;padding:10px 12px;background:var(--bg)}
+.lv>div>span{display:block;color:var(--mute);font-size:14px}
+.lv b{font-size:clamp(18px,4vw,26px)}
+.lv .num{white-space:normal;overflow-wrap:anywhere}
+.lv .e b{color:var(--ink)}.lv .s b{color:var(--sell)}.lv .t b{color:var(--buy)}
+h3{font-size:22px;margin:0 0 10px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.chips button{flex:none;font:inherit;font-size:16px;min-height:44px;padding:6px 16px;border-radius:22px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{border-color:currentColor;font-weight:700}
+.chips .sell{color:var(--sell)}.chips .buy{color:var(--buy)}
+.chips small{font-size:12px;color:var(--mute);margin-inline-start:6px}
+button:focus-visible{outline:3px solid var(--wait);outline-offset:2px}
+.chart{background:var(--card);border-radius:16px;padding:10px 0 0}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0 14px 6px;font-size:14px;color:var(--mute)}
+.key i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-inline-end:6px}
+.key .z{height:12px;border:0;border-radius:3px;opacity:.45}
+svg{display:block;width:100%;height:clamp(300px,52vh,480px);direction:ltr}
+svg text{font:12px "Space Grotesk","IBM Plex Sans Arabic",sans-serif;fill:var(--mute)}
+svg .lab{font-weight:700;font-size:13px;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.tog{display:flex;align-items:center;gap:8px;padding:8px 14px 12px;font-size:15px;color:var(--mute)}
+.tog input{width:20px;height:20px}
+.plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.plan{background:var(--card);border-radius:14px;padding:14px 16px;border:2px solid transparent;cursor:pointer;text-align:start;font:inherit;color:inherit;width:100%}
+.plan[aria-pressed=true]{border-color:var(--c)}
+.sell{--c:var(--sell)}.buy{--c:var(--buy)}
+.ph{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tf{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--bg);color:var(--mute);white-space:nowrap;margin-inline-start:6px}
+.tf.q{color:var(--wait)}
+.pa{background:var(--card);border-radius:16px;padding:16px 18px;margin-bottom:12px;border-inline-start:6px solid var(--c)}
+.pa h4{margin:0 0 4px;font-size:20px;color:var(--c)}
+.pa .do{font-size:18px;font-weight:700;margin:8px 0;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.pa ul{margin:6px 0 0;padding-inline-start:20px}
+.pa li{margin:3px 0}
+.pa small{color:var(--mute)}
+.tfsw{display:flex;gap:8px;padding:6px 14px 0}
+.tfsw button{font:inherit;font-size:15px;min-height:40px;padding:4px 14px;border-radius:20px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tfsw button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.ph strong{font-size:21px;color:var(--c)}
+.pill{font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px;background:var(--bg);color:var(--mute);white-space:nowrap}
+.pill.in{color:var(--wait)}.pill.go{background:var(--c);color:var(--card)}
+.plan .why{margin:6px 0 10px;font-size:15px}
+.plan .lv{margin-top:0;gap:6px}
+.plan .lv div{padding:6px 8px}
+.plan .lv b{font-size:17px}
+.plan .d{color:var(--mute);font-size:14px;margin-top:8px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol li{background:var(--card);border-radius:10px;padding:10px 14px}
+ol time{color:var(--mute);font-size:14px;display:block}
+details{background:var(--card);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details ul{margin:8px 0 0;padding-inline-start:20px}
+footer{color:var(--mute);font-size:14px}
+footer p{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+ <header>
+  <h1>الذهب هسه</h1>
+  <div class="price"><span class="big num" id="px">…</span><span class="chg num" id="chg"></span></div>
+ </header>
+ <p class="meta" id="mt"></p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <section class="now" id="now"><p class="q">شنو أسوي هسه؟</p><h2 id="act">…</h2><div id="actx"></div></section>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h3>الشارت</h3>
+ <div class="chips" id="chips" role="group" aria-label="اختار خطة حتى تشوفها على الشارت"></div>
+ <section class="pa" id="pa" aria-live="polite"></section>
+ <div class="chart">
+  <div class="key"><span><i class="z" id="kz"></i>منطقة الدخول</span><span><i style="border-color:var(--sell);border-top-style:dashed"></i>الستوب</span><span><i style="border-color:var(--buy);border-top-style:dotted"></i>الأهداف</span><span><i style="border-color:var(--ink);border-top-style:dotted"></i>السعر هسه</span></div>
+  <svg id="cv" role="img" aria-label="شارت الذهب ويه منطقة الخطة المختارة"></svg>
+  <div class="tfsw" role="group" aria-label="فريم الشارت"><button data-tf="60">🕐 شموع الساعة</button><button data-tf="15">⏱️ شموع الربع ساعة</button></div>
+  <label class="tog"><input type="checkbox" id="all"> أظهر مناطق كل الخطط</label>
+ </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h3>كل الخطط، من الأقرب للأبعد</h3>
+ <div class="plans" id="plans"></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h3>شنو صار مؤخراً</h3>
+ <ol id="log"></ol>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <details><summary>شلون أقرا اللوحة؟</summary><ul>
+  <li><b>المربع الكبير</b> يگولك شنو تسوي هسه: تنتظر، لو اكو إشارة دخول.</li>
+  <li><b>منطقة الدخول</b> (المظللة على الشارت): إذا وصلها السعر نراقب. <b>ما ندخل</b> إلا لما تطلع شمعة ساعة تحقق الشرط، ويوصلك إشعار.</li>
+  <li><b>الستوب</b> (الخط الأحمر المتقطع): إذا وصله السعر تطلع بخسارة صغيرة. حطه دائماً.</li>
+  <li><b>الأهداف</b> (الخطوط الخضر المنقطة): وين تاخذ الربح. الهدف الأول أقرب وأضمن.</li>
+  <li><b>بيع</b> باللون الوردي، و<b>شراء</b> باللون الأخضر.</li>
+  <li>كل الإشارات على <b>شموع ساعة مسكّرة</b> بس، واللوحة تتحدث كل ساعة.</li>
+ </ul></details>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap"><footer>
+ <p id="upd"></p>
+ <p>تحليل تعليمي مو توصية، القرار والمخاطرة عليك.</p>
+</footer></div></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = i => document.getElementById(i);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nx = s => esc(s).replace(/\$?\d[\d,.:]*(?:-\d[\d,.]*)*\$?/g, m => '<span class="num">' + m + '</span>');
+const f2 = x => Number(x).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const f0 = x => Number(x).toLocaleString('en-US', {maximumFractionDigits: 2});
+const N = v => '<span class="num">' + esc(v) + '</span>';
+const tz = 'Asia/Baghdad';
+const hm = t => { const d = new Date(t * 1000), p = new Intl.DateTimeFormat('en-US', {timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true}).formatToParts(d), g = k => (p.find(x => x.type === k) || {}).value; return g('hour') + ':' + g('minute') + (g('dayPeriod') === 'AM' ? ' ص' : ' م'); };
+const dm = t => new Date(t * 1000).toLocaleDateString('en-GB', {timeZone: tz, day: '2-digit', month: '2-digit'});
+const sideAr = s => s === 'sell' ? 'بيع' : 'شراء';
+const col = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+const bars = D.bars.map(b => ({t: b[0], o: b[1], h: b[2], l: b[3], c: b[4]}));
+const bars15 = (D.bars15 || []).map(b => ({t: b[0], o: b[1], h: b[2], l: b[3], c: b[4]}));
+let ctf = '60';
+try { ctf = localStorage.getItem('gold-tf') || '60'; } catch (e) {}
+if (!bars15.length) ctf = '60';
+const last = bars[bars.length - 1], prevC = bars.length > 1 ? bars[bars.length - 2].c : last.o;
+const px = D.spot ?? last.c;
+const plans = D.plans;
+const dist = p => px > p.z[1] ? px - p.z[1] : px < p.z[0] ? p.z[0] - px : 0;
+plans.sort((a, b) => dist(a) - dist(b));
+const shut = Date.now() / 1000 - last.t > 2 * 3600;
+const openTrade = p => D.trades.find(t => t.name === 'الخطة ' + p.n.replace('خ', '') || t.name === p.n) || null;
+const tf = p => p.tf === '15' ? 'ربع ساعة' : 'ساعة';
+const tfTag = p => '<span class="tf' + (p.tf === '15' ? ' q' : '') + '">' + (p.tf === '15' ? '⏱️ ربع' : '🕐 ساعة') + '</span>';
+const wait = p => { const t = openTrade(p); return !!t && t.fill == null; };
+const state = p => openTrade(p) ? 'go' : dist(p) === 0 ? 'in' : '';
+const pillTxt = p => wait(p) ? 'إشارة، تنتظر الدخول' : ({go: 'إشارة شغالة', in: 'السعر بالمنطقة'}[state(p)] || 'تنتظر');
+const where = p => { const d = dist(p); return d === 0 ? 'السعر داخل المنطقة' : (px > p.z[1] ? 'تحت السعر بـ ' : 'فوق السعر بـ ') + N(f2(d) + '$'); };
+const lvls = p => '<div class="lv"><div class="e"><span>الدخول</span><b>' + nx(p.e) + '</b></div>' +
+  '<div class="s"><span>الستوب</span><b>' + N(f0(p.sl)) + '</b></div>' +
+  '<div class="t"><span>الهدف</span><b>' + p.tp.map(v => N(f0(v))).join(' ← ') + '</b></div></div>';
+let sel;
+try { sel = localStorage.getItem('gold-plan'); } catch (e) {}
+if (!plans.some(p => p.k === sel)) sel = plans[0]?.k;
+let all = false;
+try { all = localStorage.getItem('gold-all') === '1'; } catch (e) {}
+$('all').checked = all;
+
+// السعر
+$('px').textContent = f2(px);
+const ch = px - prevC;
+$('chg').textContent = (ch >= 0 ? '+' : '') + f2(ch);
+$('chg').style.color = ch >= 0 ? 'var(--buy)' : 'var(--sell)';
+$('mt').innerHTML = (shut ? 'السوق مسكّر هسه. آخر سعر ' : 'آخر تحديث ') + N(dm(D.updated) + ' ' + hm(D.updated)) +
+  (D.dxy ? ' · الدولار ' + N(f2(D.dxy)) : '');
+$('upd').innerHTML = 'آخر شمعة ساعة مسكّرة: ' + N(dm(D.last_t + 3600) + ' ' + hm(D.last_t + 3600)) + '. اللوحة تتحدث كل ساعة ويه التقرير.';
+
+// شنو أسوي هسه
+{
+  const go = plans.find(p => openTrade(p)), p0 = plans[0];
+  let c = 'var(--wait)', h, x = '';
+  if (go) {
+    c = go.s === 'sell' ? 'var(--sell)' : 'var(--buy)';
+    h = 'اكو إشارة ' + sideAr(go.s) + ': ' + go.n + ' (' + tf(go) + ')';
+    x = '<p>' + nx(go.t) + (wait(go) ? '. السعر بعده ما وصل الدخول: أمر معلّق، ولا تلحق السعر.' : '. إذا دخلت، خلي الستوب والهدف مثل ما تحت بالضبط.') + '</p>' + lvls(go);
+  } else if (!p0) {
+    h = 'ماكو خطط هسه'; x = '<p>انتظر التقرير الجاي.</p>';
+  } else if (dist(p0) === 0) {
+    c = p0.s === 'sell' ? 'var(--sell)' : 'var(--buy)';
+    h = 'انتظر. السعر داخل منطقة ' + p0.n + ' (' + sideAr(p0.s) + '، ' + tf(p0) + ')';
+    x = '<p><b>لا تدخل بعد.</b> ندخل بس إذا صار هذا: ' + nx(p0.w) + '. ندخل على إغلاق شمعة ال' + tf(p0) + '. ساعتها يوصلك إشعار.</p><p>إذا صارت الإشارة، هاي الأرقام:</p>' + lvls(p0);
+  } else {
+    const up = plans.filter(p => p.z[0] > px)[0], dn = plans.filter(p => p.z[1] < px)[0];
+    h = 'ماكو دخول هسه. انتظر';
+    x = '<p>السعر بين خطتين، وبعيد عن مناطق الدخول:</p><p>' +
+      (up ? 'فوق: <b>' + esc(up.n + ' ' + sideAr(up.s)) + '</b> ' + tfTag(up) + ' من ' + N(f0(up.z[0])) + ' (بعد ' + N(f2(up.z[0] - px) + '$') + ')' : '') +
+      (up && dn ? '<br>' : '') +
+      (dn ? 'تحت: <b>' + esc(dn.n + ' ' + sideAr(dn.s)) + '</b> ' + tfTag(dn) + ' من ' + N(f0(dn.z[1])) + ' (بعد ' + N(f2(px - dn.z[1]) + '$') + ')' : '') + '</p>';
+  }
+  if (shut) x = '<p><b>السوق مسكّر هسه</b>، يفتح ليلة الاثنين. لا تفتح صفقات.</p>' + x;
+  $('now').style.setProperty('--c', c);
+  $('act').textContent = h;
+  $('actx').innerHTML = x;
+}
+
+// الأزرار والبطاقات
+// تحليل الخطة المختارة: وضعها هسه وشنو تسوي
+const atr = src => { const b = src.slice(-15); let s = 0; for (let i = 1; i < b.length; i++) s += Math.max(b[i].h - b[i].l, Math.abs(b[i].h - b[i - 1].c), Math.abs(b[i].l - b[i - 1].c)); return b.length > 1 ? s / (b.length - 1) : 0; };
+const emaL = (x, n) => { const k = 2 / (n + 1); let e = x[0]; for (const v of x) e = v * k + e * (1 - k); return e; };
+const trendDown = (() => { const c = bars.map(b => b.c); return c.length > 50 ? emaL(c, 20) < emaL(c, 50) : true; })();
+const entryOf = p => { const m = String(p.e).match(/\d[\d,]*(?:\.\d+)?/g); if (!m) return p.s === 'sell' ? p.z[0] : p.z[1]; const v = m.map(x => +x.replace(/,/g, '')); return v.length > 1 ? (v[0] + v[1]) / 2 : v[0]; };
+function analyze(p) {
+  const q = p.tf === '15', src = q && bars15.length ? bars15 : bars, step = q ? 900 : 3600;
+  const a = atr(src) || 1, d = dist(p), tr = openTrade(p), st = D.status[p.k] || '';
+  const lastT = q && bars15.length ? bars15[bars15.length - 1].t : D.last_t;
+  const nextClose = hm(Math.max(lastT + step, Math.ceil(Date.now() / 1000 / step) * step));
+  const en = entryOf(p), risk = Math.abs(en - p.sl), rr = risk ? Math.abs(p.tp[0] - en) / risk : 0;
+  const withT = (p.s === 'sell') === trendDown;
+  const frame = q ? 'الربع ساعة' : 'الساعة';
+  let doTxt, info = [];
+  if (tr && tr.fill == null) {
+    doTxt = 'الإشارة طلعت، بس السعر بعده ما وصل الدخول. أمر معلّق على ' + N(f0(tr.limit)) + '، ولا تلحق السعر.';
+    info.push('إذا السعر راح للهدف بدون ما يرجع للدخول، الإشارة تنلغي وما تنحسب ربح.');
+  } else if (tr) {
+    const hits = tr.hits.length, pl = p.s === 'sell' ? tr.fill - px : px - tr.fill;
+    doTxt = 'الإشارة شغالة. إذا دخلت: الستوب ' + N(f0(tr.sl)) + ' والأهداف ' + tr.tps.map(v => N(f0(v))).join(' ← ') + '.';
+    info.push('وصلت ' + hits + ' من ' + tr.tps.length + ' أهداف. السعر هسه ' + (pl >= 0 ? 'بربح ~' : 'بخسارة ~') + N(f2(Math.abs(pl)) + '$') + ' من دخول ' + N(f0(tr.fill)) + '.');
+    info.push(hits ? 'وصل الهدف الأول: حرّك الستوب لنقطة دخولك، حتى ما تخسر.' : 'إذا وصل الهدف الأول (' + N(f0(tr.tps[0])) + ')، حرّك الستوب لنقطة دخولك.');
+    if (!hits && Math.abs(px - en) > risk * 0.6) info.push('السعر بعّد عن منطقة الدخول: إذا ما دخلت بعد، لا تلحقه.');
+  } else if (/انكسر|صار الكسر|صار اختراق|انكسر لفوق/.test(st)) {
+    doTxt = 'الكسر صار. انتظر رجوع السعر لـ ' + N(f0(p.z[0]) + '-' + f0(p.z[1])) + ' وشمعة ' + frame + ' تحقق الشرط. لا تدخل قبلها.';
+  } else if (d === 0) {
+    doTxt = 'السعر داخل المنطقة. لا تدخل هسه: راقب إغلاق شمعة ' + frame + ' الجاية (' + N(nextClose) + ').';
+    info.push('ندخل بس إذا: ' + nx(p.w) + '.');
+    info.push('إذا الشمعة سكّرت عكس الشرط، ننتظر الشمعة اللي بعدها، أو يطلع السعر من المنطقة.');
+  } else {
+    const n = Math.max(1, Math.round(d / a));
+    doTxt = d < a * 2 ? 'قريبة: السعر يحتاج ' + N(f2(d) + '$') + ' بس. جهّز نفسك وراقب، بس لا تدخل قبل الإشارة.' : 'بعيدة هسه. ماكو شي تسويه، انتظر الإشعار.';
+    info.push('السعر ' + (px > p.z[1] ? 'فوق' : 'تحت') + ' المنطقة بـ ' + N(f2(d) + '$') + '، يعني تقريباً ' + N(String(n)) + ' شمعة ' + frame + ' بحركتها الطبيعية (~' + N(f2(a) + '$') + ' للشمعة).');
+    info.push('الشرط: ' + nx(p.w) + '.');
+  }
+  info.push((withT ? 'ويه الاتجاه (' : 'عكس الاتجاه (') + 'شموع الساعة ' + (trendDown ? 'نازلة' : 'صاعدة') + ')' + (withT ? '، فهي أقوى.' : '، فخليها نص الحجم أو تجاوزها.'));
+  info.push('المخاطرة: الستوب يبعد ~' + N(f2(risk) + '$') + ' عن الدخول، يعني 0.01 لوت يخسر ~' + N(f0(risk) + '$') + '. والهدف الأول يربح ' + N(rr.toFixed(1)) + ' مرات الخسارة' + (rr < 1 ? '، وهذا ضعيف.' : '.'));
+  if (p.c) info.push('تنلغي: ' + nx(p.c) + '.');
+  const over = plans.filter(o => o !== p && o.z[0] <= p.z[1] && o.z[1] >= p.z[0]);
+  if (over.length) info.push('نفس المنطقة بيها: ' + over.map(o => esc(o.n + ' ' + sideAr(o.s)) + ' ' + tfTag(o)).join('، ') + (over.some(o => o.s !== p.s) ? '. وحدة بيع ووحدة شراء: الإشارة اللي تطلع أول هي اللي نمشي وياها.' : '.'));
+  const el = $('pa');
+  el.style.setProperty('--c', p.s === 'sell' ? 'var(--sell)' : 'var(--buy)');
+  el.innerHTML = '<h4>' + esc(p.n + ' · ' + sideAr(p.s)) + ' ' + tfTag(p) + '</h4><small>' + esc(p.t) + ' · ' + where(p) + '</small>' +
+    '<p class="do">👈 ' + doTxt + '</p>' + lvls(p) + '<ul>' + info.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+}
+function cards() {
+  $('chips').innerHTML = plans.map((p, i) => '<button class="' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
+    esc(p.n + ' ' + sideAr(p.s)) + ' ' + tfTag(p) + (i === 0 ? '<small>الأقرب</small>' : '') + '</button>').join('');
+  $('plans').innerHTML = plans.map(p => '<button class="plan ' + p.s + '" data-k="' + p.k + '" aria-pressed="' + (p.k === sel) + '">' +
+    '<div class="ph"><strong>' + esc(p.n + ' · ' + sideAr(p.s)) + '</strong> ' + tfTag(p) + '<span class="pill ' + state(p) + '">' + pillTxt(p) + '</span></div>' +
+    (D.status[p.k] && !/^تنتظر/.test(D.status[p.k]) ? '<p class="why"><b>الحالة هسه:</b> ' + nx(D.status[p.k]) + '</p>' : '') + '<p class="why"><b>متى ندخل:</b> ' + nx(p.w) + '</p>' + lvls(p) +
+    '<div class="d">' + where(p) + (p.c ? ' · تنلغي: ' + nx(p.c) : '') + ' · ' + esc(p.f) + '</div></button>').join('');
+  const p = plans.find(q => q.k === sel);
+  if (p) analyze(p);
+  $('kz').style.background = p && p.s === 'buy' ? 'var(--buy)' : 'var(--sell)';
+}
+function setTf(t) {
+  ctf = bars15.length ? t : '60';
+  try { localStorage.setItem('gold-tf', ctf); } catch (e) {}
+  document.querySelectorAll('.tfsw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === ctf)));
+  draw();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-tf]'); if (b) setTf(b.dataset.tf); });
+function pick(k) {
+  sel = k;
+  const pp = plans.find(q => q.k === k);
+  if (pp && bars15.length) { ctf = pp.tf === '15' ? '15' : '60'; try { localStorage.setItem('gold-tf', ctf); } catch (e) {} document.querySelectorAll('.tfsw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === ctf))); }
+  try { localStorage.setItem('gold-plan', k); } catch (e) {}
+  cards(); draw();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { pick(b.dataset.k); if (b.classList.contains('plan')) $('pa').scrollIntoView({behavior: 'smooth', block: 'start'}); } });
+$('all').addEventListener('change', e => { all = e.target.checked; try { localStorage.setItem('gold-all', all ? '1' : '0'); } catch (x) {} draw(); });
+
+// الشارت
+const svg = $('cv');
+function draw() {
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const padR = 62, padB = 24, padT = 10;
+  const n = Math.max(24, Math.min(bars.length, Math.floor((W - padR) / 10)));
+  const src = ctf === '15' && bars15.length ? bars15 : bars;
+  const vis = src.slice(-n);
+  const p = plans.find(q => q.k === sel);
+  let lo = Math.min(...vis.map(b => b.l)), hi = Math.max(...vis.map(b => b.h));
+  if (p) { lo = Math.min(lo, p.z[0], p.sl, ...p.tp); hi = Math.max(hi, p.z[1], p.sl, ...p.tp); }
+  const m = (hi - lo) * 0.05; lo -= m; hi += m;
+  const cw = (W - padR) / n, y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB), x = i => i * cw + cw / 2;
+  const S = col('--sell'), B = col('--buy'), I = col('--ink'), L = col('--line');
+  let s = '';
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find(k => (hi - lo) / k <= 7) || 100;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step)
+    s += '<line x1="0" x2="' + (W - padR) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + L + '" stroke-width="1"/>' +
+         (Math.abs(y(v) - y(px)) < 14 ? '' : '<text x="' + (W - padR + 6) + '" y="' + (y(v) + 4) + '">' + f0(v) + '</text>');
+  let lastDay = '';
+  vis.forEach((b, i) => {
+    const d = dm(b.t);
+    if (i % Math.max(1, Math.round(80 / cw)) === 0 && x(i) > 24 && x(i) < W - padR - 20) {
+      s += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle">' + (d !== lastDay ? d : hm(b.t)) + '</text>';
+      lastDay = d;
+    }
+  });
+  const zone = (q, on) => {
+    if (q.z[1] < lo || q.z[0] > hi) return;
+    const c = q.s === 'sell' ? S : B;
+    const top = y(Math.min(q.z[1], hi)), h = Math.max(4, y(Math.max(q.z[0], lo)) - top);
+    s += '<rect x="0" y="' + top + '" width="' + (W - padR) + '" height="' + h + '" fill="' + c + '" opacity="' + (on ? .25 : .08) + '"/>';
+    s += '<text class="lab" x="6" y="' + (top + 15) + '" style="fill:' + c + '">' + esc((on ? 'منطقة الدخول · ' : '') + q.n + ' ' + sideAr(q.s) + (q.tf === '15' ? ' · ربع' : '')) + '</text>';
+  };
+  if (all) for (const q of plans) if (q !== p) zone(q, false);
+  if (p) zone(p, true);
+  const hl = (v, c, txt, dash) => {
+    if (v < lo || v > hi) return;
+    s += '<line x1="0" x2="' + (W - padR) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + c + '" stroke-width="2" stroke-dasharray="' + dash + '"/>' +
+         '<text class="lab" x="' + (W - padR - 6) + '" y="' + (y(v) - 6) + '" text-anchor="end" style="fill:' + c + '">' + esc(txt) + '</text>';
+  };
+  if (p) {
+    hl(p.sl, S, 'الستوب ' + f0(p.sl), '7 4');
+    p.tp.forEach((v, i) => hl(v, B, 'هدف ' + (i + 1) + ': ' + f0(v), '2 4'));
+  }
+  const bw = Math.max(2, cw * 0.62);
+  vis.forEach((b, i) => {
+    const c = b.c >= b.o ? B : S, t = y(Math.max(b.o, b.c)), h = Math.max(1, Math.abs(y(b.o) - y(b.c)));
+    s += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + y(b.h) + '" y2="' + y(b.l) + '" stroke="' + c + '" stroke-width="1.2"/>' +
+         '<rect x="' + (x(i) - bw / 2) + '" y="' + t + '" width="' + bw + '" height="' + h + '" fill="' + c + '"/>';
+  });
+  s += '<line x1="0" x2="' + (W - padR) + '" y1="' + y(px) + '" y2="' + y(px) + '" stroke="' + I + '" stroke-width="1.2" stroke-dasharray="1 3"/>' +
+       '<rect x="' + (W - padR + 1) + '" y="' + (y(px) - 11) + '" width="' + (padR - 2) + '" height="22" rx="4" fill="' + I + '"/>' +
+       '<text x="' + (W - padR + 6) + '" y="' + (y(px) + 4) + '" style="fill:' + col('--card') + ';font-weight:700">' + f0(px) + '</text>';
+  svg.innerHTML = s;
+}
+
+// السجل
+const ev = D.events.slice().reverse().slice(0, 12);
+$('log').innerHTML = ev.length ? ev.map(([t, e]) => '<li><time class="num">' + esc(dm(t) + ' ' + hm(t)) + '</time>' + nx(e) + '</li>').join('')
+  : '<li>ماكو إشارات بعد.</li>';
+
+document.querySelectorAll('.tfsw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === ctf)));
+if (!bars15.length) document.querySelector('.tfsw').hidden = true;
+cards();
+const ro = new ResizeObserver(draw); ro.observe(svg);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+const mo = new MutationObserver(draw); mo.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+}
+</script>
+</body>
+</html>

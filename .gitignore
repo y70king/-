@@ -4,3 +4,4 @@ __pycache__/
 evolution/data/*_yahoo.csv.gz
 evolution/data/*_5m.csv.gz
 *.tmp.npz
+gold_radar/dashboard/data.json

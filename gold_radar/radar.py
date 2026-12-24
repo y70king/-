@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""رادار الذهب: فحص كامل للسوق كل ساعة. يكتب dashboard/data.json ويحدّث state.json.
+
+المخرجات سطور قصيرة:
+  PUSH|نص        → إشعار لازم ينرسل
+  INFO|نص        → حدث ينكتب بالمحادثة بس
+  STATE_CHANGED  → لازم ينحفظ state.json بالمستودع
+  CLOSED|نص      → السوق مسكّر، ماكو شغل
+تحليل تعليمي مو توصية.
+"""
+import json
+import math
+import os
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+
+import factors as F
+import setups as S
+import sources
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE, OUT = os.path.join(HERE, "state.json"), os.path.join(HERE, "dashboard", "data.json")
+BGD, NY = timezone(timedelta(hours=3)), ZoneInfo("America/New_York")
+# عطل يسكّر بيها الذهب (نيويورك): من، إلى
+HOLIDAYS = [(datetime(2026, 12, 24, 13, 45, tzinfo=NY), datetime(2026, 12, 27, 18, 0, tzinfo=NY)),
+            (datetime(2026, 12, 31, 17, 0, tzinfo=NY), datetime(2027, 1, 3, 18, 0, tzinfo=NY))]
+LAST_DAY = [(2026, 11, 27), (2027, 1, 28), (2027, 3, 30), (2027, 5, 27), (2027, 7, 29), (2027, 11, 29)]  # نهاية كل عقد أمامي تقريباً
+UP, DN = "شراء", "بيع"
+
+
+def clock(t):
+    d = datetime.fromtimestamp(t, BGD)
+    return f"{d.hour % 12 or 12}:{d.minute:02d} {'ص' if d.hour < 12 else 'م'}"
+
+
+def day(t):
+    d = datetime.fromtimestamp(t, BGD)
+    return ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"][d.weekday()] + f" {d.day}/{d.month}"
+
+
+def p(x):
+    return f"{x:,.1f}".rstrip("0").rstrip(".")
+
+
+def market(now):
+    """(مفتوح؟، وقت الإغلاق الجاي أو الفتح الجاي)."""
+    def shut(t):
+        n = datetime.fromtimestamp(t, NY)
+        if any(a <= n < b for a, b in HOLIDAYS):
+            return True
+        w, h = n.weekday(), n.hour
+        return h == 17 or w == 5 or (w == 4 and h >= 17) or (w == 6 and h < 18)
+    s, t = shut(now), now
+    while shut(t) == s:
+        t = (t // 900 + 1) * 900
+    # الاستراحة اليومية (ساعة) ما نحسبها إغلاق
+    if not s and not shut(t + 3700):
+        u = t + 3700
+        while not shut(u) or not shut(u + 3700):
+            u = (u // 900 + 1) * 900
+        t = u
+    return not s, int(t)
+
+
+def days_left(t):
+    """كم يوم باقي للعقد الأمامي، لأن فرق سعر العقد عن الفوري ينزل بخط مستقيم للصفر."""
+    d = pd.DatetimeIndex(t).tz_localize(None)
+    ends = pd.to_datetime([f"{y}-{m:02d}-{x:02d}" for y, m, x in LAST_DAY]) + pd.Timedelta("1D")
+    i = np.searchsorted(ends, d)
+    return (ends[i] - d) / pd.Timedelta("1D")
+
+
+def to_spot(b, carry):
+    """يحول شموع العقد الآجل لسعر فوري."""
+    k = carry * np.asarray(days_left(b.index), float)
+    o = b.copy()
+    for c in ("open", "high", "low", "close"):
+        o[c] = b[c] - k
+    return o
+
+
+def gold_history(raw, carry):
+    """شموع ساعة فورية: Dukascopy لحد 3/11/2026، وبعدها العقد الآجل بعد التصحيح."""
+    m = pd.read_csv(os.path.join(HERE, "../evolution/data/XAUUSD_5m_dukascopy.csv.gz"), index_col=0, parse_dates=True)
+    m = m[m.index >= m.index[-1] - pd.Timedelta("760D")]
+    a = m.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
+    a.index += pd.Timedelta("1h")
+    a["volume"] = raw.volume.reindex(a.index)
+    return pd.concat([a, to_spot(raw[raw.index > a.index[-1]], carry)])
+
+
+def lens(title, items, note):
+    v = [x["v"] for x in items if x["v"] is not None]
+    return {"title": title, "v": round(float(np.mean(v)), 2) if v else None, "items": items, "note": note}
+
+
+def item(name, v, text):
+    v = None if v is None or pd.isna(v) else round(float(v), 2)
+    return {"name": name, "v": v, "text": text}
+
+
+def pct24(s, t):
+    s = s.dropna()
+    a = s[:t - pd.Timedelta("24h")]
+    return (float(s[:t].iloc[-1] / a.iloc[-1] - 1) * 100) if len(a) else np.nan
+
+
+def attribution(g, m, t, live):
+    """يوزّع حركة آخر 24 ساعة على اللي حركها (انحدار حركات 4 ساعات لآخر 90 يوم)."""
+    names = {"dxy": "الدولار", "us10y": "عوائد السندات", "spx": "الأسهم", "oil": "النفط"}
+    idx = g.index[g.index > t - pd.Timedelta("90D")]
+    lv = pd.DataFrame({k: F.on(np.log(m[k].close), idx, "5D") for k in names})
+    X, y = lv.diff(4), np.log(g.close[idx]).diff(4)
+    q = pd.concat([X, y.rename("y")], axis=1).dropna()
+    A = q[list(names)]
+    B = np.linalg.lstsq(np.c_[A, np.ones(len(A))], q.y, rcond=None)[0]
+    r2 = 1 - ((q.y - np.c_[A, np.ones(len(A))] @ B) ** 2).sum() / ((q.y - q.y.mean()) ** 2).sum()
+    i0 = idx[idx <= t - pd.Timedelta("24h")][-1]
+    px, tot = live, live - float(g.close[i0])
+    parts = [{"name": n, "usd": round(float(B[i] * (lv[k][t] - lv[k][i0])) * px, 1),
+              "move": round(float(np.expm1(lv[k][t] - lv[k][i0])) * 100, 2)} for i, (k, n) in enumerate(names.items())]
+    parts.append({"name": "الذهب نفسه", "usd": round(tot - sum(x["usd"] for x in parts), 1), "move": None})
+    return {"total": round(tot, 1), "parts": parts, "r2": round(float(r2) * 100)}
+
+
+def forecast(x, bt):
+    X = S.range_features(x).iloc[-1]
+    c = bt["range"]
+    r = math.exp(sum(X[k] * v for k, v in c["coef"].items()))
+    px = float(x.close.iloc[-1])
+    typ = c["typical"]
+    return {"range": round(r * px, 1), "hi": round(px * (1 + c["up"] * r), 1), "lo": round(px * (1 - c["dn"] * r), 1),
+            "ratio": round(r / typ, 2), "inside": c["inside_test"]}
+
+
+def make_plans(x, px, d):
+    """الخطط القادمة بأسعارها الحالية: شنو لازم يصير حتى تتفعل كل قاعدة."""
+    r, side, out = x.iloc[-1], DN if d < 0 else UP, []
+    hi, lo = ("hi", "lo")
+    far = {"break24": r.lo24 if d < 0 else r.hi24, "squeeze": r.lo55 if d < 0 else r.hi55}
+    zone = {"pull_h1": r.e20, "prevday": r.pdh if d < 0 else r.pdl, "pull_h4": r.e20h4}
+    ready = {"break24": r.trend_d1 * d > .1, "squeeze": r.sqz > 0, "pull_h1": r.trend_h4 * d > .3,
+             "prevday": r.trend_d1 * d > 0, "pull_h4": r.trend_d1 * d > .2 and r.trend_h4 * d > .1}
+    why = {"break24": "الاتجاه اليومي مو قوي كفاية", "squeeze": "السوق مو منضغط هسه", "pull_h1": "اتجاه الأربع ساعات ضعف",
+           "prevday": "الاتجاه اليومي ضعف", "pull_h4": "الاتجاه مو متفق بين اليومي والأربع ساعات"}
+    cndl = "حمرة تسكّر بنصها الجوّاني" if d < 0 else "خضرة تسكّر بنصها الفوگاني"
+    for k, (name, kr) in S.SETUPS.items():
+        lvl = float(far.get(k, zone.get(k)))
+        risk = kr * float(r.atr4)
+        if k in far:
+            cond = f"شمعة ساعة تسكّر {'تحت' if d < 0 else 'فوق'} {p(lvl)}"
+        elif (lvl - px) * d > 0:
+            cond = f"شمعة ساعة {cndl} تسكّر {'تحت' if d < 0 else 'فوق'} {p(lvl)}"
+        else:
+            cond = f"السعر يوصل {p(lvl)} وتطلع شمعة ساعة {cndl} {'وتحت' if d < 0 else 'وفوق'} هالمستوى"
+        out.append({"id": k, "name": name, "side": side, "d": d, "grade": S.grade(k, d), "level": round(lvl, 1), "cond": cond,
+                    "stop": round(lvl - d * risk, 1), "tp1": round(lvl + d * S.PARTIAL * risk, 1), "tp2": round(lvl + d * 3 * risk, 1),
+                    "risk": round(risk, 1), "ready": bool(ready[k]), "why": None if ready[k] else why[k], "dist": round(lvl - px, 1)})
+    # نفس المستوى لقاعدتين = خطة وحدة بتأكيدين
+    a, b = (next(q for q in out if q["id"] == k) for k in ("break24", "squeeze"))
+    if a["level"] == b["level"] and a["ready"] and b["ready"]:
+        a["name"] += " + انفجار بعد انضغاط"
+        out.remove(b)
+    return sorted(out, key=lambda q: (not q["ready"], {"strong": 0, "medium": 1, "weak": 2}[q["grade"]], abs(q["dist"])))
+
+
+GR = {"strong": "قوية", "medium": "متوسطة", "weak": "ضعيفة"}
+
+
+def main():
+    now = int(time.time())
+    try:
+        st = json.load(open(STATE))
+    except FileNotFoundError:
+        st = {"carry": .41, "samples": [], "trades": {}, "log": [], "last_bar": 0, "near": {}, "regime": 0}
+    before = json.dumps([st["trades"], st["log"], st["regime"], st["near"], st.get("news_t")], sort_keys=True)
+    is_open, nxt = market(now)
+    if not is_open and "--force" not in sys.argv:
+        print(f"CLOSED|السوق مسكّر، يفتح {day(nxt)} {clock(nxt)}")
+        return
+    say = []
+    m = sources.fetch_all("1h", "730d")
+    bad = [k for k, v in m.items() if isinstance(v, Exception)]
+    if "gold" in bad:
+        print(f"ERROR|ما وصلت بيانات الذهب: {m['gold']}")
+        sys.exit(1)
+    raw5 = sources.yahoo("GC=F", "5m", "5d")
+    raw15 = sources.yahoo("GC=F", "15m", "30d")
+    live, live_t = sources.spot()
+    # معايرة فرق العقد عن الفوري من عينات الفحوصات السابقة (بيانات العقد متأخرة 10 دقايق)
+    keep = []
+    for t, s in st["samples"]:
+        T = pd.Timestamp((t // 300 + 1) * 300, unit="s", tz="UTC")
+        if T in raw5.index and raw5.index[-1] > T:
+            st.setdefault("basis", []).append(round((float(raw5.close[T]) - s) / float(days_left([T])[0]), 4))
+        elif now - t < 7200:
+            keep.append([t, s])
+    st["samples"] = keep + [[int(live_t), round(live, 2)]]
+    st["basis"] = st.get("basis", [])[-48:]
+    if len(st["basis"]) >= 6 and days_left([pd.Timestamp(now, unit="s", tz="UTC")])[0] > 5:
+        st["carry"] = round(float(np.median(st["basis"])), 4)
+    raw = m["gold"]
+    lt = pd.Timestamp(raw.attrs["last_trade"], unit="s", tz="UTC")
+    raw = raw[raw.index <= lt]  # الشموع المسكّرة بس
+    g = gold_history(raw, st["carry"])
+    b5, b15 = to_spot(raw5, st["carry"]), to_spot(raw15, st["carry"])
+    b15 = b15[b15.index <= lt]
+    T = g.index[-1]
+    gap = live - float(b5.close.iloc[-1])
+    if abs(gap) > 25:
+        say.append(f"INFO|تنبيه بيانات: السعر الفوري يبعد {gap:+.1f}$ عن آخر شمعة (قبل ~10 دقايق)، يا حركة سريعة يا خلل بالمصدر")
+    m["gold"] = g
+    bt = json.load(open(os.path.join(HERE, "backtest.json")))
+    x, tech = S.frame(g)
+    sg = S.signals(x)
+    r = x.iloc[-1]
+    d = int(r.regime)
+    if st["regime"] and d != st["regime"]:
+        say.append(f"PUSH|⚠️ الاتجاه العام قلب {'صاعد' if d > 0 else 'نازل'}: السعر اليومي سكّر {'فوق' if d > 0 else 'تحت'} متوسط 100 يوم {p(r.e100d)}. هسه نبحث عن {UP if d > 0 else DN}")
+    st["regime"] = d
+    try:
+        cal = sources.calendar()
+    except Exception:
+        cal = None
+    try:
+        news = sources.news()
+    except Exception:
+        news = []
+    try:
+        cot = sources.cot()
+    except Exception:
+        cot = None
+    soon = [e for e in cal or [] if e["impact"] == "High" and -1800 < e["t"] - now < 5400]
+
+    # ---- متابعة الصفقات المفتوحة على شموع 5 دقايق (الأساسية، والضعيفة لوحدها حتى ما تحجز مكان الأقوى)
+    for slot, tr in list(st["trades"].items()):
+        side = UP if tr["d"] > 0 else DN
+        tag = " (الضعيفة)" if slot == "weak" else ""
+        ev = {}
+        for t, q in b5[b5.index > pd.Timestamp(tr["seen"], unit="s", tz="UTC")].iterrows():
+            tr["seen"] = int(t.timestamp())
+            ev.update(dict(S.step(tr, q.high, q.low)))
+            if not tr.get("done") and tr["seen"] - tr["t"] > S.HOLD * 3600:
+                gR = (q.close - tr["entry"]) * tr["d"] / tr["risk"]
+                tr["R"] = .5 * S.PARTIAL + .5 * gR if tr["half"] else gR
+                tr["done"], tr["stop"] = True, float(q.close)
+            if tr.get("done"):
+                break
+        if tr.get("done"):
+            usd = tr["R"] * tr["risk"]
+            say.append(f"PUSH|{'✅' if usd > 0 else '🛑'} انتهت صفقة {side}{tag} من {p(tr['entry'])}: طلعنا {p(tr['stop'])}{' بعد الهدف الأول' if tr['half'] else ''}، {'ربح' if usd > 0 else 'خسارة'} حوالي {p(abs(usd))}$ لكل 0.01 لوت")
+            st["log"].append({k: tr[k] for k in ("t", "id", "d", "grade", "entry", "risk")} | {"exit": round(tr["stop"], 1), "R": round(tr["R"], 2), "end": tr["seen"]})
+            del st["trades"][slot]
+        elif "half" in ev:
+            say.append(f"PUSH|🎯 {side} الذهب{tag} وصل الهدف الأول {p(ev['half'])}. سكّر نص الصفقة، وانقل ستوب الباقي لـ {p(tr['stop'])}")
+        elif "trail" in ev:
+            say.append(f"PUSH|🔒 {side} الذهب{tag}: حرّك الستوب لـ {p(tr['stop'])} حتى تحمي الربح")
+
+    # ---- إشارات الشموع الجديدة
+    for t in sg.index[(sg.index.as_unit("s").asi8 > st["last_bar"])][-3:]:
+        hit = [(k, int(v)) for k, v in sg.loc[t].items() if v]
+        if not hit or not st["last_bar"]:
+            continue
+        hit.sort(key=lambda h: ["strong", "medium", "weak"].index(S.grade(*h)))
+        k, dd = hit[0]
+        side, name = UP if dd > 0 else DN, S.SETUPS[k][0]
+        gr, risk = S.grade(k, dd), S.SETUPS[k][1] * float(x.atr4[t])
+        ts = int(t.timestamp())
+        slot = "weak" if gr == "weak" else "main"
+        tr = st["trades"].get("main") or (st["trades"].get("weak") if slot == "weak" else None)
+        if tr:
+            say.append(f"INFO|تأكيد إضافي {'ويه' if tr['d'] == dd else 'عكس'} الصفقة المفتوحة: {name} ({side}) شمعة {clock(ts)}")
+            continue
+        late = (live - float(x.close[t])) * dd
+        if now - ts > 7200 or late > risk or late < -.8 * risk:
+            say.append(f"INFO|إشارة {side} ({name}) من شمعة {clock(ts)} فاتت، السعر ابتعد. لا تلحقها")
+            continue
+        st["trades"][slot] = tr = dict(id=k, name=name, d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=round(risk, 1),
+                                stop=round(live - dd * risk, 1), best=0., half=False)
+        extra = f" ⚠️ خبر قوي {clock(soon[0]['t'])}" if soon else ""
+        if nxt - now < 4 * 3600:
+            extra += f" ⚠️ السوق يسكّر {clock(nxt)}"
+        say.append(f"PUSH|🔔 إشارة {side} {GR[gr]}: دخول {p(live)}، ستوب {p(tr['stop'])}، هدف أول {p(live + dd * S.PARTIAL * risk)}. مخاطرة {p(risk)}$ لكل 0.01 لوت. {name}{extra}")
+    st["last_bar"] = int(T.timestamp())
+
+    plans = make_plans(x, live, d)
+    # تنبيه القرب: مرة وحدة لكل خطة كل 12 ساعة
+    if not st["trades"].get("main"):
+        for q in plans:
+            if q["ready"] and q["grade"] != "weak" and abs(q["dist"]) < max(8, .2 * r.atr4) and now - st["near"].get(q["id"], 0) > 43200:
+                st["near"][q["id"]] = now
+                say.append(f"PUSH|👀 استعد: الذهب {p(live)} قريب من خطة {q['side']} ({q['name']}). تتفعل إذا {q['cond']}")
+                break
+    if soon and st.get("news_t") != soon[0]["t"] and soon[0]["t"] > now:
+        st["news_t"] = soon[0]["t"]
+        say.append(f"PUSH|📰 خبر أمريكي قوي {clock(soon[0]['t'])}: {soon[0]['title']}. لا تدخل صفقة جديدة قبله بنص ساعة")
+
+    # ---- وجوه السوق
+    dv = F.drivers({k: v for k, v in m.items() if not isinstance(v, Exception)}, g.index, cot) if not set(bad) - {"platinum"} else pd.DataFrame(np.nan, g.index, ["x"])
+    D = lambda k: dv[k].iloc[-1] if k in dv else None
+    chg = lambda k: pct24(m[k].close, T) if k not in bad else np.nan
+    tt = tech.iloc[-1]
+    h4, d1 = F.resample(g, "4h"), F.resample(g, "1D")
+    h4, d1 = h4[h4.index <= T], d1[d1.index <= T]
+    t15 = F.sq((F.ema(b15.close, 20) - F.ema(b15.close, 50)) / F.atr(b15)).iloc[-1]
+    word = lambda v: "صاعد" if v > .25 else "نازل" if v < -.25 else "بالنص"
+    rs4, rsd, ax = F.rsi(h4.close).iloc[-1], F.rsi(d1.close).iloc[-1], F.adx(h4)[0].iloc[-1]
+    mv = lambda k, n=2: f"{chg(k):+.{n}f}% بآخر 24 ساعة"
+    last = lambda k: float(m[k].close.iloc[-1]) if k not in bad else np.nan
+    lenses = [
+        lens("الاتجاه", [item("الاتجاه العام", d, f"السعر {'فوق' if d > 0 else 'تحت'} متوسط 100 يوم ({p(r.e100d)})"),
+                         item("يومي", tt.trend_d1, word(tt.trend_d1)), item("4 ساعات", tt.trend_h4, word(tt.trend_h4)),
+                         item("ساعة", tt.trend_h1, word(tt.trend_h1)), item("ربع ساعة", t15, word(t15))], "وين ماشي السعر على كل فريم"),
+        lens("الزخم", [item("RSI أربع ساعات", F.sq((rs4 - 50) / 15), f"{rs4:.0f}"), item("RSI يومي", F.sq((rsd - 50) / 15), f"{rsd:.0f}"),
+                       item("MACD أربع ساعات", tt.macd_h4, "يتحسن" if tt.macd_h4 > 0 else "يضعف"),
+                       item("ADX قوة الاتجاه", tt.adx_h4, f"{ax:.0f} ({'قوي' if ax > 25 else 'ضعيف'})")], "الحركة تتسارع لو تتعب"),
+        lens("الدولار والفوائد", [item("مؤشر الدولار", D("dollar"), f"{last('dxy'):.2f}، {mv('dxy')}"),
+                                  item("عائد 10 سنوات", D("yield10"), f"{last('us10y'):.2f}%"), item("عائد 5 سنوات", D("yield5"), f"{last('us5y'):.2f}%"),
+                                  item("العائد الحقيقي", D("real_yield"), "ينزل" if (D("real_yield") or 0) > 0 else "يصعد"),
+                                  item("الين", D("yen"), f"{last('usdjpy'):.1f}، {mv('usdjpy')}")], "أكبر ضغط على الذهب: دولار وفوائد أعلى يعني ذهب أضعف"),
+        lens("أسواق قريبة", [item("الفضة", D("silver"), mv("silver")), item("شركات التعدين", D("miners_lead"), "تسبق الذهب" if (D("miners_lead") or 0) > 0 else "أضعف من الذهب"),
+                             item("مؤشر الخوف VIX", D("fear"), f"{last('vix'):.1f}"), item("النفط", D("oil"), mv("oil"))], "الفضة والتعدين يأكدون حركة الذهب أو يكذبوها"),
+        lens("السيولة", [item("متوسط الأسبوع VWAP", tt.vwap_week, "السعر فوگه" if tt.vwap_week > 0 else "السعر جوّاه"),
+                         item("تدفق الحجم", tt.volume_flow, "شراء أكثر" if tt.volume_flow > 0 else "بيع أكثر")]
+             + ([item("الصناديق الكبيرة COT", F.sq(cot.net.diff(4).iloc[-1] / cot.net.diff(4).std()), f"صافي شراء {cot.net.iloc[-1] / 1000:.0f} ألف عقد")] if cot is not None else []), "منو ديدخل ومنو ديطلع"),
+    ]
+    c1 = g[-130:]
+    past = [e for e in cal or [] if e["t"] > now - 3600 and e["impact"] in ("High", "Medium", "Holiday")]
+    try:
+        notes = json.load(open(os.path.join(HERE, "notes.json")))
+    except FileNotFoundError:
+        notes = None
+    data = {
+        "now": now, "price": round(live, 1), "chg24": round(live - float(g.close[:T - pd.Timedelta("24h")].iloc[-1]), 1), "bar": int(T.timestamp()),
+        "regime": d, "e100": round(float(r.e100d), 1), "atr4": round(float(r.atr4), 1), "sqz": bool(r.sqz > 0), "bw": round(float(r.bw_pct) * 100),
+        "candles": [[int(t.timestamp())] + [round(float(v), 1) for v in q] for t, q in zip(c1.index, c1[["open", "high", "low", "close"]].to_numpy())],
+        "forecast": forecast(x, bt), "plans": plans, "trades": st["trades"], "log": st["log"][-30:], "lenses": lenses,
+        "why": attribution(g, m, T, live) if not {"dxy", "us10y", "spx", "oil"} & set(bad) else None,
+        "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt},
+        "test": {k: bt[k] for k in ("from", "to", "per_week", "all", "buy", "sell", "weak_sell", "years", "curve")}, "missing": bad,
+    }
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    clean = lambda o: {k: clean(v) for k, v in o.items()} if isinstance(o, dict) else [clean(v) for v in o] if isinstance(o, list) else None if isinstance(o, float) and not math.isfinite(o) else o
+    json.dump(clean(data), open(OUT, "w"), ensure_ascii=False, separators=(",", ":"), default=float)
+    json.dump(st, open(STATE, "w"), ensure_ascii=False, indent=1, default=float)
+    f = data["forecast"]
+    print(f"{day(now)} {clock(now)} | الذهب {p(live)} ({data['chg24']:+.1f}$ بـ24 ساعة) | الاتجاه العام {'صاعد' if d > 0 else 'نازل'} | مدى متوقع 12س {p(f['lo'])}-{p(f['hi'])} | شمعة {clock(data['bar'])}")
+    print("وجوه: " + "، ".join(f"{q['title']} {q['v']:+.2f}" for q in lenses if q["v"] is not None))
+    for q in plans[:3]:
+        print(f"خطة {q['side']} {GR[q['grade']]} [{'جاهزة' if q['ready'] else 'مو جاهزة'}] {q['cond']} (يبعد {q['dist']:+.1f}$)")
+    for tr in st["trades"].values():
+        print(f"صفقة مفتوحة {GR[tr['grade']]}: {UP if tr['d'] > 0 else DN} من {p(tr['entry'])}، ستوب {p(tr['stop'])}")
+    if news:
+        print("أخبار: " + " || ".join(n["title"][:110] for n in news[:4]))
+    if bad:
+        print("مصادر ناقصة: " + ", ".join(bad))
+    print("\n".join(say) or "ماكو حدث جديد")
+    if json.dumps([st["trades"], st["log"], st["regime"], st["near"], st.get("news_t")], sort_keys=True) != before:
+        print("STATE_CHANGED")
+
+
+if __name__ == "__main__":
+    main()

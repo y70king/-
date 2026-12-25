@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.alwan.press'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.alwan.press'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    // The signing key is never committed. Updates must be signed with the same key,
+    // or Android refuses to install them over the existing app.
+    signingConfigs {
+        release {
+            if (System.getenv('ALWAN_KEYSTORE')) {
+                storeFile file(System.getenv('ALWAN_KEYSTORE'))
+                storePassword System.getenv('ALWAN_KEY_PASS')
+                keyAlias 'alwan'
+                keyPassword System.getenv('ALWAN_KEY_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release { if (System.getenv('ALWAN_KEYSTORE')) signingConfig signingConfigs.release }
+    }
+    testOptions { unitTests.includeAndroidResources = true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}

@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مطبعة الوان</title>
+<style>
+@font-face{font-family:Alexandria;src:url(alexandria-arabic.woff2);font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Alexandria;src:url(alexandria-latin.woff2);font-weight:100 900}
+:root{--ink:#1a1820;--soft:#5f5b69;--line:#dedce3;--field:#f4f3f6;--y:#ffd60a;--m:#d6006f;--c:#00a3e0;--ok:#0b7a4b;--bad:#c22a1f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff;color:var(--ink);font:400 16px/1.55 Alexandria,"Noto Sans Arabic",sans-serif;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0 16px;min-height:48px;border-radius:12px;font-weight:600;cursor:pointer}
+button:active{opacity:.7}
+:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--y);overflow:hidden;position:relative}
+main,.in{max-width:680px;margin:auto;padding:0 16px}
+header .in{padding-block:14px;display:flex;align-items:center;gap:8px}
+h1{font-size:22px;line-height:1.25;font-weight:800;margin:0;flex:1}
+#home h1{font-size:clamp(24px,7.6vw,34px)}
+#home header .in{padding-block:22px 26px}
+#home header svg{position:absolute;inset-inline-end:-26px;top:-34px;width:190px;height:190px}
+#home header button{position:relative;background:#fff}
+.icon{padding:0;width:48px;flex:none;display:grid;place-items:center}
+main{padding-block:16px 110px}
+.tabs{display:flex;gap:8px;margin-block:12px}
+.tabs button{flex:1 1 auto;background:var(--field);padding:0 8px;white-space:nowrap;font-size:15px}
+.tabs [aria-pressed=true]{background:var(--ink);color:#fff}
+input,select,textarea{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:10px 14px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)}
+textarea{min-height:110px;resize:vertical;display:block}
+label{display:block;font-weight:600;font-size:15px}
+label>input,label>select,label>textarea{margin-top:6px;font-weight:400}
+.ltr{direction:ltr;text-align:right}
+form{display:grid;gap:16px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:12px;align-items:end}
+.err{color:var(--bad);font-size:14px;font-weight:600;margin:0}
+.due{display:flex;justify-content:space-between;background:var(--field);border-radius:12px;padding:12px 14px;font-weight:700}
+.main{background:var(--m);color:#fff;width:100%;min-height:56px;font-size:18px;font-weight:700}
+.bar{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);z-index:2}
+.bar .in{padding-block:10px}
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
+.types button{min-height:128px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:start;font-size:17px;font-weight:700;border-radius:16px}
+.types svg{width:46px;height:46px}
+.y{background:var(--y)}.m{background:var(--m);color:#fff}.c{background:var(--c)}.k{background:var(--ink);color:#fff}
+article{border:1.5px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+article .top{display:flex;gap:12px;padding:14px 14px 0}
+article .tag{width:48px;height:48px;border-radius:12px;flex:none;display:grid;place-items:center}
+article .tag svg{width:28px;height:28px}
+h2{font-size:18px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+.sub{color:var(--soft);font-size:14px;margin:2px 0 0;overflow-wrap:anywhere}
+.late{color:var(--bad);font-weight:700}
+.det{padding:0 14px;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.money{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 14px 0;margin:0;font-size:14px}
+.money b{font-size:16px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding:14px}
+.acts .go{flex:1 1 100%;background:var(--ok);color:#fff}
+.acts .undo{flex:1 1 100%;background:var(--y)}
+.acts button:not(.go,.undo){flex:1;background:var(--field);padding:0 8px;font-size:15px}
+.acts .del,.danger{color:var(--bad)}
+.done{color:var(--ok);font-weight:700}
+.empty{text-align:center;padding:48px 16px;color:var(--soft)}
+.empty h2{color:var(--ink);margin-bottom:6px}
+.sheet{position:fixed;inset:0;background:#1a1820a8;z-index:5;display:flex;align-items:flex-end}
+.sheet>div{background:#fff;border-radius:22px 22px 0 0;width:100%;max-width:680px;margin:auto auto 0;padding:22px 16px;max-height:92vh;overflow:auto;display:grid;gap:12px}
+.sheet h2{font-size:21px}
+.sheet p{margin:0}
+.msg{background:#e2f7d5;border-radius:14px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;max-height:34vh;overflow:auto}
+.sheet button{width:100%;min-height:54px}
+.wa{background:#128c4a;color:#fff}.wb{background:#075e54;color:#fff}.plain{background:var(--field)}.red{background:var(--bad);color:#fff}
+#toast{position:fixed;inset:16px 16px auto;margin:auto;width:fit-content;max-width:90%;background:var(--ink);color:#fff;border-radius:12px;padding:12px 18px;z-index:9;text-align:center}
+@media(min-width:700px){.sheet>div{border-radius:22px;margin:auto}}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <header>
+    <svg viewBox="0 0 190 190" aria-hidden="true"><circle cx="95" cy="62" r="46" fill="#fff"/><circle cx="66" cy="112" r="46" fill="#00a3e0" opacity=".9"/><circle cx="124" cy="112" r="46" fill="#e6007e" opacity=".85"/></svg>
+    <div class="in"><h1 id="shop"></h1><button id="toSettings">الإعدادات</button></div>
+  </header>
+  <main>
+    <input id="q" type="search" placeholder="ابحث باسم الزبون أو رقمه أو العمل" aria-label="بحث">
+    <div class="tabs" id="tabs"></div>
+    <div id="list"></div>
+  </main>
+  <div class="bar"><div class="in"><button class="main" id="new">عمل جديد</button></div></div>
+</section>
+
+<section id="types" hidden>
+  <header><div class="in"><button class="icon back" aria-label="رجوع"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m9 5 7 7-7 7"/></svg></button><h1>ما نوع العمل؟</h1></div></header>
+  <main><div class="types" id="typeGrid"></div></main>
+</section>
+
+<section id="edit" hidden>
+  <header><div class="in"><button class="icon back" aria-label="رجوع"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m9 5 7 7-7 7"/></svg></button><h1 id="editTitle"></h1></div></header>
+  <main>
+    <form id="form" novalidate autocomplete="off">
+      <label id="typeRow">نوع العمل<select id="fType"></select></label>
+      <label id="titleRow">عنوان العمل<input id="fTitle" maxlength="80" placeholder="مثال: طباعة أكواب"></label>
+      <label>اسم الزبون<input id="fName" maxlength="80"></label>
+      <label>رقم الزبون<input id="fPhone" class="ltr" type="tel" placeholder="0770 123 4567"></label>
+      <button type="button" class="plain" id="pick" style="background:var(--field)">اختيار من جهات الاتصال</button>
+      <div class="row">
+        <label>العرض<input id="fW" class="ltr" inputmode="decimal"></label>
+        <label>الارتفاع<input id="fH" class="ltr" inputmode="decimal"></label>
+        <label>الوحدة<select id="fUnit"><option>سم</option><option>متر</option><option>ملم</option></select></label>
+        <label>العدد<input id="fQty" class="ltr" inputmode="numeric"></label>
+      </div>
+      <label>التفاصيل<textarea id="fNotes" placeholder="النص المطلوب، الألوان، نوع الخامة..."></textarea></label>
+      <div class="row" style="grid-template-columns:1fr 1fr">
+        <label>السعر المتفق عليه<input id="fPrice" class="ltr" inputmode="numeric" placeholder="0"></label>
+        <label>العربون (إن وجد)<input id="fPaid" class="ltr" inputmode="numeric" placeholder="0"></label>
+      </div>
+      <div class="due"><span>المتبقي</span><span id="rest"></span></div>
+      <label>موعد التسليم (اختياري)<input id="fDue" type="date"></label>
+      <p class="err" id="err" role="alert" hidden></p>
+    </form>
+  </main>
+  <div class="bar"><div class="in"><button class="main" id="save">حفظ وإرسال للزبون</button></div></div>
+</section>
+
+<section id="settings" hidden>
+  <header><div class="in"><button class="icon back" aria-label="رجوع"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m9 5 7 7-7 7"/></svg></button><h1>الإعدادات</h1></div></header>
+  <main><form id="setForm" autocomplete="off">
+    <label>اسم المطبعة في الرسائل<input id="sShop" maxlength="60"></label>
+    <label>مفتاح الدولة<input id="sCc" class="ltr" inputmode="numeric" maxlength="4"></label>
+    <label>العملة<input id="sCur" maxlength="12"></label>
+    <button class="main">حفظ الإعدادات</button>
+    <h2 style="margin-top:12px">النسخة الاحتياطية</h2>
+    <p class="sub">الأعمال محفوظة في هذا الهاتف فقط. احفظ نسخة كل فترة حتى لا تضيع إذا تغيّر الهاتف أو حُذف التطبيق.</p>
+    <button type="button" id="exp" style="background:var(--field)">حفظ نسخة احتياطية</button>
+    <button type="button" id="imp" style="background:var(--field)">استرجاع نسخة</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </form></main>
+</section>
+
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" id="sheetBody"></div></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const N = window.Native, $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const KEY = 'alwan';
+
+/* ---------- work types ---------- */
+const ic = p => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p}</svg>`;
+const TYPES = [
+  ['ختم', 'm', '<path d="M19 27c2-5-3-8-3-13a8 8 0 0 1 16 0c0 5-5 8-3 13h8a3 3 0 0 1 3 3v6H8v-6a3 3 0 0 1 3-3zM9 43h30"/>', 'سم'],
+  ['بوستر', 'c', '<path d="M10 5h28v38H10zM16 34l7-9 5 6 3-3 3 6"/><circle cx="19" cy="15" r="3"/>', 'سم'],
+  ['واجهة محل', 'y', '<path d="M7 7h34l3 11H4zM8 18v24h32V18M14 25h10v17M30 25h5v8h-5z"/>', 'متر'],
+  ['فلكس / بنر', 'k', '<path d="M4 11h40v20H4zM12 31v12M36 31v12M12 18h24M12 24h14"/>', 'متر'],
+  ['كارت شخصي', 'y', '<path d="M4 11h40v26H4zM26 20h12M26 27h8"/><circle cx="15" cy="21" r="4"/><path d="M9 31c1-6 11-6 12 0"/>', 'سم'],
+  ['ستيكر', 'm', '<path d="M42 26A18 18 0 1 1 22 6zM22 6c0 14 6 20 20 20"/>', 'سم'],
+  ['لوحة ضوئية', 'c', '<path d="M4 20h40v20H4zM12 30h24M24 4v8M10 6l4 6M38 6l-4 6"/>', 'متر'],
+  ['وصولات وفواتير', 'k', '<path d="M10 4h28v40l-5-4-4 4-5-4-5 4-4-4-5 4zM17 14h14M17 22h14M17 30h8"/>', 'سم'],
+  ['بروشور', 'c', '<path d="M4 9l13-4 14 4 13-4v34l-13 4-14-4-13 4zM17 5v34M31 9v34"/>', 'سم'],
+  ['بطاقات دعوة', 'm', '<path d="M4 11h40v28H4zM4 12l20 16 20-16"/>', 'سم'],
+  ['طباعة ملابس', 'y', '<path d="M17 6 4 14l5 9 5-3v23h20V20l5 3 5-9-13-8c-2 6-12 6-14 0z"/>', 'سم'],
+  ['أخرى', 'k', '<path d="M24 8v32M8 24h32"/>', 'سم'],
+].map(([name, color, path, unit]) => ({ name, color, icon: ic(path), unit }));
+const OTHER = 'أخرى';
+const typeOf = name => TYPES.find(t => t.name === name) || TYPES[TYPES.length - 1];
+
+/* ---------- storage ---------- */
+const DEFAULTS = { shop: 'مطبعة الوان', cc: '964', cur: 'د.ع' };
+let db = { v: 1, seq: 0, jobs: [], set: { ...DEFAULTS } }, broken = false;
+
+function readDb(text) {
+  const d = JSON.parse(text);
+  if (!d || !Array.isArray(d.jobs)) throw Error('not a backup');
+  const str = (x, n = 5000) => String(x ?? '').slice(0, n);
+  const jobs = d.jobs.map(j => ({
+    id: Number(j.id) || 0, type: str(j.type, 40) || OTHER, title: str(j.title, 80), name: str(j.name, 80), phone: str(j.phone, 40),
+    w: str(j.w, 12), h: str(j.h, 12), unit: str(j.unit, 8), qty: str(j.qty, 12), notes: str(j.notes),
+    price: Number(j.price) || 0, paid: Number(j.paid) || 0, due: /^\d{4}-\d\d-\d\d$/.test(j.due) ? j.due : '',
+    at: Number(j.at) || Date.now(), done: Number(j.done) || 0,
+  })).filter(j => j.id > 0);
+  const set = {};
+  for (const k in DEFAULTS) set[k] = str(d.set?.[k], 60) || DEFAULTS[k];
+  return { v: 1, jobs, set, seq: Math.max(Number(d.seq) || 0, ...jobs.map(j => j.id), 0) };
+}
+try {
+  const t = N ? N.load() : localStorage.getItem(KEY) || '';
+  if (t === null || t === undefined) throw Error('unreadable');
+  if (t) db = readDb(t);
+} catch (e) { broken = true; }
+
+// Applies a change only if it reaches storage, so the screen never shows unsaved work.
+function commit(change) {
+  if (broken) { toast('تعذّرت قراءة البيانات المحفوظة. استرجع نسخة احتياطية من الإعدادات'); return false; }
+  const before = JSON.stringify(db);
+  change();
+  let ok = true;
+  try {
+    const t = JSON.stringify(db);
+    if (N) ok = N.save(t); else localStorage.setItem(KEY, t);
+  } catch (e) { ok = false; }
+  if (!ok) { db = JSON.parse(before); toast('لم يتم الحفظ. تأكد من مساحة الهاتف وحاول مجدداً'); }
+  render();
+  return ok;
+}
+
+/* ---------- formatting ---------- */
+const latin = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6f0);
+const digits = s => latin(s).replace(/\D/g, '');
+const num = s => Number(digits(s)) || 0;
+const dec = s => latin(s).replace(/[٫,،]/g, '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+const group = n => Number(n).toLocaleString('en-US');
+const cash = n => group(n) + ' ' + db.set.cur;
+const pad = n => String(n).padStart(2, '0');
+const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const showDay = iso => iso.split('-').reverse().join('/');
+const showTime = ms => { const d = new Date(ms), h = d.getHours(); return `${showDay(isoDay(d))} - ${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'ص' : 'م'}`; };
+const label = j => j.type === OTHER ? j.title : j.title ? `${j.type} - ${j.title}` : j.type;
+const size = j => j.w && j.h ? `${j.w} × ${j.h} ${j.unit}` : j.w ? `العرض ${j.w} ${j.unit}` : j.h ? `الارتفاع ${j.h} ${j.unit}` : '';
+
+// 0770..., 770..., +964770..., 00964770... all become 964770...
+function intl(raw) {
+  const cc = db.set.cc, plus = /^\s*\+/.test(raw);
+  let p = digits(raw);
+  if (p.startsWith('00')) p = p.slice(2);
+  else if (!plus && !(p.startsWith(cc) && p.length >= cc.length + 8)) p = cc + p.replace(/^0/, '');
+  return p.startsWith(cc + '0') ? cc + p.slice(cc.length + 1) : p;
+}
+const phoneOk = raw => { const p = intl(raw); return p.startsWith('964') ? /^9647\d{9}$/.test(p) : /^\d{9,15}$/.test(p); };
+
+/* ---------- messages ---------- */
+function orderMsg(j, updated) {
+  const rest = j.price - j.paid;
+  return [
+    `السلام عليكم ${j.name}`,
+    updated ? `تم تحديث تفاصيل طلبك في *${db.set.shop}*:` : `تم تسجيل طلبك في *${db.set.shop}*، وهذه التفاصيل:`,
+    '',
+    `رقم الطلب: ${j.id}`,
+    `نوع العمل: ${label(j)}`,
+    size(j) && `القياس: ${size(j)}`,
+    j.qty && `العدد: ${j.qty}`,
+    j.notes && `التفاصيل: ${j.notes}`,
+    j.price && `السعر المتفق عليه: ${cash(j.price)}`,
+    j.paid && `العربون: ${cash(j.paid)}`,
+    j.price && j.paid && `المتبقي: ${cash(rest)}`,
+    j.due && `موعد التسليم: ${showDay(j.due)}`,
+    '',
+    'شكراً لاختياركم لنا',
+  ].filter(x => x || x === '').join('\n');
+}
+function doneMsg(j) {
+  const rest = j.price - j.paid;
+  return [
+    `السلام عليكم ${j.name}`,
+    `تم انتهاء العمل على طلبك (${label(j)}) رقم ${j.id}.`,
+    `يمكنك استلام الطلب في *${db.set.shop}*.`,
+    rest > 0 && `المبلغ المتبقي: ${cash(rest)}`,
+  ].filter(Boolean).join('\n');
+}
+function sendWa(business, phone, text) {
+  const p = intl(phone);
+  if (N) {
+    if (N.whatsapp(business, p, text)) return true;
+    toast(business ? 'واتساب الأعمال غير مثبت على هذا الهاتف' : 'واتساب غير مثبت على هذا الهاتف');
+    return false;
+  }
+  const q = `send?phone=${p}&text=${encodeURIComponent(text)}`, ua = navigator.userAgent;
+  if (/Android/.test(ua)) location.href = `intent://${q}#Intent;scheme=whatsapp;package=com.whatsapp${business ? '.w4b' : ''};end`;
+  else if (/iPhone|iPad/.test(ua)) location.href = `whatsapp${business ? '-smb' : ''}://${q}`;
+  else window.open(`https://wa.me/${p}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  return true;
+}
+
+/* ---------- sheets and toast ---------- */
+let toastTimer;
+function toast(t) {
+  $('toast').textContent = t; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3500);
+}
+// buttons: [text, class, handler]; a handler returning false keeps the sheet open.
+function sheet(title, body, buttons) {
+  $('toast').hidden = true;
+  $('sheetBody').innerHTML = `<h2>${esc(title)}</h2>${body}` + buttons.map(b => `<button class="${b[1]}">${esc(b[0])}</button>`).join('');
+  $('sheetBody').querySelectorAll('button').forEach((el, i) => el.onclick = () => {
+    const run = buttons[i][2];
+    if (!run) return closeSheet();
+    const shown = $('sheetBody').firstChild;
+    if (run() !== false && $('sheetBody').firstChild === shown) closeSheet();
+  });
+  $('sheet').hidden = false;
+}
+const closeSheet = () => { $('sheet').hidden = true; };
+$('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
+
+function waSheet(title, j, text, extra = []) {
+  sheet(title, `<p>اختر التطبيق لإرسال هذه الرسالة إلى ${esc(j.name)}، ثم اضغط زر الإرسال داخل واتساب.</p><div class="msg">${esc(text)}</div>`, [
+    ['واتساب', 'wa', () => sendWa(false, j.phone, text)],
+    ['واتساب الأعمال', 'wb', () => sendWa(true, j.phone, text)],
+    ...extra,
+    ['بدون إرسال', 'plain'],
+  ]);
+}
+
+/* ---------- navigation ---------- */
+let screen = 'home', editing = null, initial = '';
+function show(s) {
+  for (const id of ['home', 'types', 'edit', 'settings']) $(id).hidden = id !== s;
+  screen = s; scrollTo(0, 0);
+}
+const formState = () => JSON.stringify([...$('form').elements].filter(e => e.id && e.type !== 'button').map(e => e.value));
+// Also called by the Android back button; returns false when there is nothing to go back to.
+window.goBack = () => {
+  if (!$('sheet').hidden) { closeSheet(); return true; }
+  if (screen === 'home') return false;
+  if (screen === 'edit' && formState() !== initial) {
+    sheet('الخروج بدون حفظ؟', '<p>ستضيع المعلومات التي كتبتها.</p>', [
+      ['متابعة الكتابة', 'plain'], ['خروج بدون حفظ', 'red', () => leaveEdit()]]);
+    return true;
+  }
+  if (screen === 'edit') leaveEdit(); else show('home');
+  return true;
+};
+const leaveEdit = () => { show(editing ? 'home' : 'types'); };
+document.querySelectorAll('.back').forEach(b => b.onclick = goBack);
+
+/* ---------- home ---------- */
+let tab = 'open';
+function render() {
+  $('shop').textContent = db.set.shop;
+  const n = { open: db.jobs.filter(j => !j.done).length, done: db.jobs.filter(j => j.done).length, all: db.jobs.length };
+  $('tabs').innerHTML = [['open', 'قيد العمل'], ['done', 'مكتملة'], ['all', 'الكل']]
+    .map(([k, t]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${t} ${n[k]}</button>`).join('');
+  const q = latin($('q').value).trim().toLowerCase(), qd = digits(q).replace(/^0+/, '');
+  const jobs = db.jobs.filter(j => tab === 'all' || !!j.done === (tab === 'done'))
+    .filter(j => !q || latin(`${j.name} ${label(j)} ${j.notes} ${j.id}`).toLowerCase().includes(q) || (qd.length > 2 && intl(j.phone).includes(qd)))
+    .sort((a, b) => (b.done || b.at) - (a.done || a.at));
+  const today = isoDay(new Date());
+  $('list').innerHTML = jobs.map(j => {
+    const t = typeOf(j.type), rest = j.price - j.paid;
+    return `<article data-id="${j.id}">
+      <div class="top"><span class="tag ${t.color}">${t.icon}</span><div>
+        <h2>${esc(label(j))}</h2>
+        <p class="sub">${esc(j.name)} · <bdi dir="ltr">${esc(latin(j.phone))}</bdi></p>
+        <p class="sub">طلب ${j.id} · ${showTime(j.at)}</p>
+        ${j.done ? `<p class="sub done">اكتمل ${showTime(j.done)}</p>` : j.due ? `<p class="sub ${j.due < today ? 'late' : ''}">التسليم ${showDay(j.due)}${j.due < today ? ' (متأخر)' : j.due === today ? ' (اليوم)' : ''}</p>` : ''}
+      </div></div>
+      ${size(j) || j.qty ? `<p class="det">${esc([size(j), j.qty && 'العدد ' + j.qty].filter(Boolean).join('، '))}</p>` : ''}
+      ${j.notes ? `<p class="det">${esc(j.notes)}</p>` : ''}
+      ${j.price ? `<p class="money"><span>السعر <b>${esc(cash(j.price))}</b></span>${j.paid ? `<span>العربون <b>${esc(cash(j.paid))}</b></span><span>المتبقي <b>${esc(cash(rest))}</b></span>` : ''}</p>` : ''}
+      <div class="acts">
+        ${j.done ? '<button class="undo" data-a="undo">إلغاء الإتمام</button>' : '<button class="go" data-a="done">إتمام العمل</button>'}
+        <button data-a="msg">رسالة</button><button data-a="call">اتصال</button><button data-a="edit">تعديل</button><button class="del" data-a="del">حذف</button>
+      </div></article>`;
+  }).join('') || `<div class="empty"><h2>${broken ? 'تعذّرت قراءة الأعمال المحفوظة' : q ? 'لا توجد نتائج' : tab === 'done' ? 'لا توجد أعمال مكتملة' : 'لا توجد أعمال بعد'}</h2>${broken ? 'استرجع نسخة احتياطية من الإعدادات.' : q ? 'جرّب اسماً أو رقماً آخر.' : tab === 'done' ? '' : 'اضغط «عمل جديد» لتسجيل أول طلب.'}</div>`;
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } };
+$('q').oninput = render;
+$('new').onclick = () => show('types');
+
+const undoDone = id => commit(() => { db.jobs.find(x => x.id === id).done = 0; }) && toast('أُلغي الإتمام ورجع العمل إلى قيد العمل');
+$('list').onclick = e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const id = Number(b.closest('article').dataset.id), j = db.jobs.find(x => x.id === id);
+  const act = {
+    done() {
+      if (!commit(() => { j.done = Date.now(); })) return;
+      waSheet('اكتمل العمل', j, doneMsg(j), [['ضغطت بالخطأ، إلغاء الإتمام', 'y', () => { undoDone(id); }]]);
+    },
+    undo() { undoDone(id); },
+    msg() { j.done ? waSheet('إرسال رسالة الاستلام', j, doneMsg(j)) : waSheet('إرسال تفاصيل الطلب', j, orderMsg(j)); },
+    call() { N ? N.dial('+' + intl(j.phone)) : location.href = 'tel:+' + intl(j.phone); },
+    edit() { openForm(j); },
+    del() {
+      sheet('حذف هذا العمل؟', `<p>${esc(label(j))} للزبون ${esc(j.name)}. لا يمكن استرجاعه بعد الحذف.</p>`, [
+        ['حذف', 'red', () => { if (commit(() => { db.jobs = db.jobs.filter(x => x.id !== id); })) toast('تم حذف العمل'); }],
+        ['رجوع', 'plain']]);
+    },
+  };
+  act[b.dataset.a]();
+};
+
+/* ---------- form ---------- */
+$('typeGrid').innerHTML = TYPES.map((t, i) => `<button class="${t.color}" data-i="${i}">${t.icon}<span>${t.name}</span></button>`).join('');
+$('typeGrid').onclick = e => { const b = e.target.closest('button'); if (b) openForm(null, TYPES[b.dataset.i]); };
+$('fType').innerHTML = TYPES.map(t => `<option>${t.name}</option>`).join('');
+
+function openForm(j, type) {
+  editing = j ? j.id : null;
+  $('fType').value = j ? typeOf(j.type).name : type.name;
+  $('typeRow').hidden = !j;
+  $('editTitle').textContent = j ? `تعديل طلب ${j.id}` : type.name === OTHER ? 'عمل آخر' : type.name;
+  $('save').textContent = j ? 'حفظ التعديل' : 'حفظ وإرسال للزبون';
+  const v = j || { title: '', name: '', phone: '', w: '', h: '', unit: type.unit, qty: '1', notes: '', price: 0, paid: 0, due: '' };
+  $('fTitle').value = v.title; $('fName').value = v.name; $('fPhone').value = v.phone;
+  $('fW').value = v.w; $('fH').value = v.h; $('fUnit').value = v.unit; $('fQty').value = v.qty; $('fNotes').value = v.notes;
+  $('fPrice').value = v.price ? group(v.price) : ''; $('fPaid').value = v.paid ? group(v.paid) : ''; $('fDue').value = v.due;
+  $('err').hidden = true;
+  syncForm(); show('edit'); initial = formState();
+}
+function syncForm() {
+  $('titleRow').hidden = $('fType').value !== OTHER;
+  const rest = num($('fPrice').value) - num($('fPaid').value);
+  $('rest').textContent = cash(Math.max(0, rest));
+}
+$('form').oninput = e => {
+  if (e.target === $('fPrice') || e.target === $('fPaid')) { const n = num(e.target.value); e.target.value = n ? group(n) : ''; }
+  $('err').hidden = true;
+  syncForm();
+};
+$('form').onsubmit = e => { e.preventDefault(); save(); };
+$('save').onclick = save;
+$('pick').hidden = !N;
+$('pick').onclick = () => N.pickContact();
+window.onContact = (name, phone) => { if (!$('fName').value.trim()) $('fName').value = name; $('fPhone').value = phone; };
+
+function fail(id, text) { $('err').textContent = text; $('err').hidden = false; $(id).focus(); $(id).scrollIntoView({ block: 'center' }); toast(text); }
+function save() {
+  const val = id => $(id).value.trim(), type = $('fType').value;
+  const d = {
+    type, title: type === OTHER ? val('fTitle') : '', name: val('fName'), phone: latin(val('fPhone')),
+    w: dec(val('fW')), h: dec(val('fH')), unit: $('fUnit').value, qty: digits(val('fQty')), notes: val('fNotes'),
+    price: num(val('fPrice')), paid: num(val('fPaid')), due: $('fDue').value,
+  };
+  if (type === OTHER && !d.title) return fail('fTitle', 'اكتب عنوان العمل');
+  if (!d.name) return fail('fName', 'اكتب اسم الزبون');
+  if (!phoneOk(d.phone)) return fail('fPhone', 'رقم الزبون غير صحيح، تأكد منه');
+  if (d.paid > d.price) return fail('fPaid', 'العربون أكبر من السعر المتفق عليه');
+  const id = editing;
+  let j;
+  if (!commit(() => {
+    if (id) j = Object.assign(db.jobs.find(x => x.id === id), d);
+    else { j = { id: ++db.seq, ...d, at: Date.now(), done: 0 }; db.jobs.push(j); }
+  })) return;
+  if (!id) { tab = 'open'; $('q').value = ''; render(); }
+  document.activeElement?.blur();
+  show('home');
+  if (id && j.done) toast('تم حفظ التعديل');
+  else waSheet(id ? 'تم حفظ التعديل' : 'تم حفظ العمل', j, orderMsg(j, !!id));
+}
+
+/* ---------- settings and backup ---------- */
+$('toSettings').onclick = () => { $('sShop').value = db.set.shop; $('sCc').value = db.set.cc; $('sCur').value = db.set.cur; show('settings'); };
+$('setForm').onsubmit = e => {
+  e.preventDefault();
+  const set = { shop: $('sShop').value.trim() || DEFAULTS.shop, cc: digits($('sCc').value).replace(/^0+/, '') || DEFAULTS.cc, cur: $('sCur').value.trim() || DEFAULTS.cur };
+  if (commit(() => { db.set = set; })) { show('home'); toast('تم حفظ الإعدادات'); }
+};
+$('exp').onclick = () => {
+  if (broken) return toast('لا توجد بيانات سليمة لحفظها');
+  const name = `alwan-${isoDay(new Date())}.json`, text = JSON.stringify(db);
+  if (N) return N.exportFile(name, text);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click();
+};
+$('imp').onclick = () => N ? N.importFile() : $('file').click();
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) onImport(await f.text()); };
+window.onImport = text => {
+  let d;
+  try { d = readDb(text); } catch (e) { return toast('هذا الملف ليس نسخة احتياطية صحيحة'); }
+  sheet('استرجاع النسخة؟', `<p>في النسخة ${d.jobs.length} عمل، وستحل محل الأعمال الموجودة الآن (${db.jobs.length}).</p>`, [
+    ['استرجاع', 'red', () => {
+      broken = false;
+      if (commit(() => { db = d; })) { show('home'); toast('تم استرجاع الأعمال'); }
+    }],
+    ['رجوع', 'plain']]);
+};
+
+render();
+</script>
+</body>
+</html>

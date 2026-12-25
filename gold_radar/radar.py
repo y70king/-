@@ -21,6 +21,8 @@ import numpy as np
 import pandas as pd
 
 import council as K
+import shapes
+import wave as V
 import factors as F
 import setups as S
 import sources
@@ -386,6 +388,50 @@ def council_watch(st, b15, g, b5, live, now, extra, say):
             "open": me["open"], "log": me["log"][-20:], "test": test and {k: {a: v[a] for a in ("n", "avgR", "win", "pf", "dd", "streak")} for k, v in test.items()}}
 
 
+def wave_watch(st, b15, g, b5, live, now, extra, say):
+    """صيّاد الموجات (wave.py): البوابة اليومية، والدخول بكسر مدى 100 شمعة ربع، والستوب المتحرك."""
+    me = st.setdefault("wave", {"open": None, "log": [], "last": 0, "dir": None})
+    g_ = V.gate(g)
+    d, tr = int(g_.dir.iloc[-1]), me["open"]
+    s, hi, lo = V.breaks(b15)
+    if me["dir"] is not None and d != me["dir"]:
+        say.append("PUSH|🌊 صيّاد الموجات: " + (f"البوابة انفتحت لل{UP if d > 0 else DN}، الشروط الأربعة اتفقت" if d else "البوابة تسكّرت، ماكو دخول جديد منه") + ("" if not tr else ". الصفقة المفتوحة تبقى على ستوبها"))
+    me["dir"] = d
+    if tr:
+        side, out = UP if tr["d"] > 0 else DN, None
+        for t, q in b5[b5.index > pd.Timestamp(tr["seen"], unit="s", tz="UTC")].iterrows():
+            tr["seen"] = int(t.timestamp())
+            out = V.step(tr, float(q.open), float(q.high), float(q.low), tr["seen"])
+            if out is not None:
+                break
+        lock = (tr["stop"] - tr["entry"]) * tr["d"]
+        if out is not None:
+            usd = (out - tr["entry"]) * tr["d"]
+            say.append(f"{'PUSH' if tr['fit'] else 'INFO'}|🌊 {'✅' if usd > 0 else '🛑'} خلصت موجة ال{side} من {p(tr['entry'])}: طلعت عند {p(out)}، {'ربح' if usd > 0 else 'خسارة'} حوالي {p(abs(usd))}$ بلوت 0.01")
+            me["log"].append({k: tr[k] for k in ("t", "d", "entry", "risk")} | {"exit": round(out, 1), "usd": round(usd, 1), "end": tr["seen"]})
+            me["open"] = tr = None
+        elif lock - tr["told"] >= tr["risk"] - 1e-9:
+            tr["told"] = lock
+            say.append(f"{'PUSH' if tr['fit'] else 'INFO'}|🌊 حرّك ستوب موجة ال{side} (من {p(tr['entry'])}) لـ {p(tr['stop'])}. " + (f"هسه ربح {p(lock)}$ مضمون بلوت 0.01 إذا ما صارت فجوة" if lock > 0 else f"صار أقصى خسارة {p(-lock)}$ بلوت 0.01"))
+    last, me["last"] = me["last"], int(b15.index[-1].timestamp())
+    for i in np.nonzero((s.to_numpy() == d) & (d != 0) & (b15.index.as_unit("s").asi8 > last))[0][-1:] if last and not tr else []:
+        ts, risk = int(b15.index[i].timestamp()), round(V.RULE["stop"] * float(F.atr(b15).iloc[i]), 1)
+        late, ny = (live - float(b15.close.iloc[i])) * d, pd.Timestamp(now, unit="s", tz="America/New_York").hour
+        if now - ts > 2700 or not -.8 * risk < late < .5 * risk or ny in (17, 18):
+            say.append(f"INFO|إشارة صيّاد الموجات من شمعة {clock(ts)} فاتت، يا متأخرة يا السوق توه فاتح. لا تلحقها")
+            continue
+        fit, side = S.fits(risk, live), UP if d > 0 else DN
+        me["open"] = tr = dict(t=now, seen=now, d=d, entry=round(live, 1), risk=risk, stop=round(live - d * risk, 1), best=0., told=-risk, fit=fit)
+        say.append(f"{'PUSH' if fit else 'INFO'}|🌊 إشارة {side}، صيّاد الموجات، فريم الربع: دخول {p(live)}، ستوب {p(tr['stop'])} (تخسر {p(risk)}$ بلوت 0.01). ماكو هدف، تمشي أيام ويوصلك وين تحرّك الستوب.{extra}")
+    level = float((lo if d < 0 else hi).iloc[-1])
+    try:
+        test = json.load(open(os.path.join(HERE, "wave.json")))
+    except FileNotFoundError:
+        test = None
+    return {"dir": d, "gates": [{"name": n, "v": int(g_[k].iloc[-1])} for n, k in zip(V.GATES, ("vote", "e200", "m60", "m250"))], "level": round(level, 1) if d else None,
+            "hi": round(float(hi.iloc[-1]), 1), "lo": round(float(lo.iloc[-1]), 1), "risk": round(V.RULE["stop"] * float(F.atr(b15).iloc[-1]), 1), "open": tr, "log": me["log"][-20:], "test": test}
+
+
 def cached(name, fn, age=3000):
     """مصادر بطيئة التغير (تقويم، أخبار، COT): نجيبها مرة بالساعة حتى ما نثقل على مواقعها."""
     f = os.path.join(HERE, "cache", name + ".pkl")
@@ -412,6 +458,8 @@ def signature(st):
     trades["trial"] = [sorted((k, v["t"], v["stop"]) for k, v in tl["trades"].items()), tl["log"]]
     cn = st.get("council", {"open": {}, "log": []})
     trades["council"] = [sorted((k, v["t"]) for k, v in cn["open"].items()), cn["log"]]
+    wv = st.get("wave", {"open": None, "log": []})
+    trades["wave"] = [wv["open"] and [wv["open"]["t"], round(wv["open"]["stop"], 1)], wv["log"]]
     return json.dumps([trades, st["log"], st["regime"], st["near"], st.get("news_t"), st.get("plans")], sort_keys=True)
 
 
@@ -529,6 +577,8 @@ def main():
 
     seats = council_watch(st, b15, g, b5, live, now, extra, say)
     ups = [sum(v > 0 for v in q["seats"]) for q in seats["tf"]]
+    wv = wave_watch(st, b15, g, b5, live, now, extra, say)
+    figs = [q | {"tf": "فريم الساعة"} for q in shapes.recent(g[-1200:], 24)] + [q | {"tf": "فريم الربع"} for q in shapes.recent(b15[-1200:], 32)]
 
     def mine(X, t, hit, kinds, fast, wait):
         """إشعار الإشارة: أول قاعدة ستوبها يتحمله حجم الحساب. الضعيفة تنرسل بعلامتها وما تنحسب بسجل الرصيد."""
@@ -653,7 +703,7 @@ def main():
         "now": now, "price": round(live, 1), "chg24": round(live - float(g.close[:T - pd.Timedelta("24h")].iloc[-1]), 1), "bar": int(T.timestamp()),
         "regime": d, "e100": round(float(r.e100d), 1), "atr4": round(float(r.atr4), 1), "sqz": bool(r.sqz > 0), "bw": round(float(r.bw_pct) * 100),
         "candles": [[int(t.timestamp())] + [round(float(v), 1) for v in q] for t, q in zip(c1.index, c1[["open", "high", "low", "close"]].to_numpy())],
-        "forecast": fc, "plans": plans, "zones": zn[1] + zn[-1], "periods": periods(g), "trial": st["trial"] | {"plans": trials}, "changes": st["changes"][::-1], "trades": st["trades"], "bal": S.BAL, "mine": st["mine"], "council": seats, "log": st["log"][-30:], "lenses": lenses,
+        "forecast": fc, "plans": plans, "zones": zn[1] + zn[-1], "periods": periods(g), "trial": st["trial"] | {"plans": trials}, "changes": st["changes"][::-1], "trades": st["trades"], "bal": S.BAL, "mine": st["mine"], "council": seats, "wave": wv, "shapes": figs[:14], "log": st["log"][-30:], "lenses": lenses,
         "why": attribution(g, m, T, live) if not {"dxy", "us10y", "spx", "oil"} & set(bad) else None,
         "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt}, "stale": stale, "src": src[900],
         "test": {k: bt[k] for k in ("from", "to", "per_week", "quick_week", "weak_week", "all", "buy", "sell", "weak_sell", "quick", "both", "years", "against", "zone_buy", "zone_sell", "small")}, "missing": bad,
@@ -669,6 +719,16 @@ def main():
     c15 = b15.iloc[-1]
     print(f"شمعة الربع {clock(b15.index[-1].timestamp())}: {'خضرة' if c15.close > c15.open else 'حمرة'}، فتح {p(c15.open)}، أعلى {p(c15.high)}، أوطى {p(c15.low)}، إغلاق {p(c15.close)} | أعلى وأوطى آخر 6 ساعات {p(b15.high[-24:].max())} / {p(b15.low[-24:].min())} | RSI ربع {F.rsi(b15.close).iloc[-1]:.0f}، ساعة {F.rsi(g.close).iloc[-1]:.0f}")
     print("وجوه: " + "، ".join(f"{q['title']} {q['v']:+.2f}" for q in lenses if q["v"] is not None))
+    ok = sum(q["v"] == (wv["dir"] or np.sign(sum(z["v"] for z in wv["gates"]))) for q in wv["gates"])
+    if wv["open"]:
+        q = wv["open"]
+        print(f"صيّاد الموجات: {UP if q['d'] > 0 else DN} مفتوحة من {p(q['entry'])}، ستوب {p(q['stop'])}، هسه {p((live - q['entry']) * q['d'])}$ بلوت 0.01")
+    elif wv["dir"]:
+        print(f"صيّاد الموجات: البوابة مفتوحة لل{UP if wv['dir'] > 0 else DN}. يدخل إذا شمعة ربع سكّرت {'فوق' if wv['dir'] > 0 else 'تحت'} {p(wv['level'])} (يبعد {p(abs(wv['level'] - live))}$)، ستوبه حوالي {p(wv['risk'])}$ بلوت 0.01")
+    else:
+        print(f"صيّاد الموجات: البوابة مسكّرة، {ok} من 4 شروط متفقة")
+    for q in figs[:4]:
+        print(f"شكل: {q['name']} {q['tf']}، {'صعود' if q['d'] > 0 else 'نزول'}، اكتمل {clock(q['t'])} عند {p(q['at'])}{'، ويه الاتجاه الكبير' if q['d'] == wv['dir'] else ''}")
     print("المجلس (كم من 24 يگولون صعود): " + "، ".join(f"{q['name']} {sum(v > 0 for v in q['seats'])}" for q in seats["tf"]) + f". الشراء يحتاج {seats['need']} بالربع أو الساعة و{seats['day']} باليومي")
     for q in plans[:6]:
         print(f"{'✅ تناسب' if q['fit'] else '❌ أكبر من'} رصيد {S.BAL}$ | خطة {q['side']} {GR[q['grade']]}: {q['cond']} (يبعد {q['dist']:+.1f}${'، بعيدة' if q['far'] else ''}، تخسر {p(q['risk'])}$ أو تربح {p(S.PARTIAL * q['risk'])}$)")

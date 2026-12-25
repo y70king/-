@@ -49,7 +49,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .tfs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.tfs button{padding:8px 4px;font:500 15px/1.4 "IBM Plex Sans Arabic",sans-serif;background:none;color:var(--ink);border:1px solid var(--mute);border-radius:10px;cursor:pointer}.tfs b{display:block;font:700 22px Alexandria,sans-serif}.tfs button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a00}
 .side{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px;font-size:14px}.side bdi{white-space:nowrap}.side p:first-child{font-weight:600;font-size:15px;border-top:4px solid;padding-top:8px}
 .btn{min-height:46px;padding:0 18px;font:600 16px "IBM Plex Sans Arabic",sans-serif;background:var(--gold);color:#241a00;border:0;border-radius:10px;cursor:pointer}textarea{width:100%;height:160px;margin-top:12px;background:var(--bg);color:var(--ink);border:1px solid var(--mute);border-radius:10px;padding:10px;font:13px monospace;direction:ltr}
-@media(max-width:820px){.cn{grid-template-columns:1fr}}
+.gate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:20px;border-radius:14px;overflow:hidden;background:var(--pan)}.gate>div{padding:14px 10px;text-align:center;font-size:15px;line-height:1.35;background:var(--pan)}.gate svg{display:block;margin:0 auto 6px}.gate.on>div{color:#041d20;font-weight:600}.gate.on.dn>div{background:var(--sell)}.gate.on.up>div{background:var(--buy)}.gate span{display:block;font-size:14px}
+.wv{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px 48px;margin-top:28px;align-items:start}#wave{display:block;width:100%;height:290px;margin-top:10px;direction:ltr}
+.tb td:not(:first-child),.tb th:not(:first-child){text-align:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:26px 32px;margin-top:20px}.figs svg{display:block;width:100%;height:120px;margin-bottom:8px;direction:ltr}
+@media(max-width:820px){.cn,.wv{grid-template-columns:1fr}}
 @media(max-width:640px){.hero{grid-template-columns:1fr}.row{gap:8px}.res{grid-template-columns:repeat(2,minmax(0,1fr))}.res>div{padding:14px}}
 </style></head><body>
 <div id="old" class="old" hidden><div class="w">هاي البيانات قديمة. آخر فحص جان <span id="oldt"></span>، فلا تعتمد عليها.</div></div>
@@ -74,13 +78,24 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <section style="padding-top:0"><div class="w"><h2 id="ph">خطط الدخول</h2><p class="m" id="pn"></p><div class="plans" id="plans"></div><details id="farb" hidden style="margin-top:18px"><summary></summary><div class="plans" id="far" style="margin-top:14px"></div></details><details id="bigb" hidden style="margin-top:12px"><summary></summary><div class="plans" id="bigp" style="margin-top:14px"></div></details><div id="lv"></div><div id="trial"></div><div id="chgs"></div>
 </div></section>
 
-<section class="deep" id="cs" hidden><div class="w"><h2 id="ch"></h2><p class="m" id="cp"></p>
+<section class="deep" id="ws" hidden><div class="w"><h2 id="wt"></h2><p class="m" id="wp" style="max-width:75ch"></p>
+ <div class="gate" id="gate"></div><div id="wo"></div>
+ <div class="wv"><div><h3 id="dh"></h3><svg id="wave" role="img" aria-label="مسار صفقة حقيقية ويه الستوب المتحرك"></svg><p class="m sm" id="dn"></p></div>
+ <div><h3>شنو يصير برصيدك بسنة؟</h3><p class="m sm">حساب عادي، لوت 0.01، وستوب 17 دولار. محسوبة على نص ربح الاختبار، لأن الواقع غالباً أضعف.</p><table class="tb" id="wa"></table></div></div>
+ <p class="m" id="wr" style="margin-top:18px;max-width:75ch"></p>
+ <details><summary>ركّب صيّاد الموجات على TradingView مالتك</summary><p class="m">يرسم البوابة وسعر الكسر والستوب المتحرك على الشارت. هو للمتابعة والتنبيه، وما يفتح صفقات بحسابك.</p>
+ <ol><li>افتح TradingView من المتصفح، وشارت <bdi>OANDA:XAUUSD</bdi> على فريم 15 دقيقة.</li><li>افتح <bdi>Pine Editor</bdi>، امسح الموجود، والصق الكود.</li><li>اضغط <bdi>Add to chart</bdi>.</li></ol>
+ <button type="button" class="btn" data-code="gold_wave.txt" style="margin-top:12px">انسخ الكود</button><textarea readonly hidden aria-label="كود صيّاد الموجات"></textarea></details></div></section>
+
+<section id="cs" hidden><div class="w"><h2 id="ch"></h2><p class="m" id="cp"></p>
  <div class="cn"><div><svg id="hall" viewBox="0 0 400 212" role="group" aria-label="كراسي المجلس، كل كرسي مؤشر"></svg><p id="seat" class="m sm" style="text-align:center;min-height:24px" aria-live="polite"></p></div>
  <div><div class="tfs" id="tfs" role="group" aria-label="الفريم"></div><div class="side" id="sides"></div></div></div>
  <div id="co"></div><p class="m" id="ct" style="margin-top:18px"></p>
  <details><summary>ركّب المجلس على TradingView مالتك</summary><p class="m">يرسم إشارات الشراء على الشارت ويه الستوب، ويبين الأصوات، ويطلعلك نتيجة الاختبار بتبويب Strategy Tester. هو للمتابعة والتنبيه، وما يفتح صفقات بحسابك.</p>
  <ol><li>افتح TradingView من المتصفح (تطبيق الموبايل ما بيه محرر كود)، وشارت <bdi>OANDA:XAUUSD</bdi> على فريم 15 دقيقة أو ساعة.</li><li>افتح <bdi>Pine Editor</bdi>، امسح الموجود، والصق الكود.</li><li>اضغط <bdi>Add to chart</bdi>. بعدها يبين بتطبيق الموبايل هم.</li></ol>
- <button type="button" class="btn" id="cpy" style="margin-top:12px">انسخ الكود</button><textarea id="src" readonly hidden aria-label="كود المؤشر"></textarea></details></div></section>
+ <button type="button" class="btn" id="cpy" data-code="gold_council.txt" style="margin-top:12px">انسخ الكود</button><textarea id="src" readonly hidden aria-label="كود المؤشر"></textarea></details></div></section>
+
+<section class="deep" id="ss" hidden><div class="w"><h2>أشكال الشارت هسه</h2><p class="m" style="max-width:75ch">الرادار يدوّر على 29 شكل: قمتين، رأس وكتفين، مثلثات، أوتاد، هارمونيك، وولف، إليوت وغيرها. جربناهن على 23 سنة، وولا شكل لوحده تفوّق بشكل ثابت على دخول عشوائي ويه الاتجاه. فهاي للمعرفة، وما يطلع منها إشعار.</p><div class="figs" id="figs"></div></div></section>
 
 <section><div class="w"><h2>خمس وجوه للسوق</h2><p id="stale" hidden style="color:var(--gold)"></p><p class="m">البار لليمين يعني ويه صعود الذهب، ولليسار يعني ضده. هاي تشرح وضع السوق هسه، والدخول تقرره الخطط فوگ.</p><div class="lens" id="lens"></div></div></section>
 
@@ -97,6 +112,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
  <li>الإشعار يوصلك بس للإشارة اللي ستوبها يناسب رصيدك. إذا مكتوب عليها ضعيفة، الأحسن تعبرها.</li>
  <li>حط الستوب ويه الدخول بنفس اللحظة. إذا لوتك 0.01، سكّرها كلها بالهدف الأول. إذا أكبر، سكّر نصها وانقل الستوب لسعر الدخول.</li>
  <li>إشارة المجلس ما إلها هدف ثابت: حط الستوب، وسكّرها لما يوصلك إشعار الخروج.</li>
+ <li>إشارة صيّاد الموجات هم بدون هدف: حط الستوب، وحرّكه لما يوصلك إشعار، وخليها تمشي.</li>
  <li>إذا سكّرت نصها، خلي الباقي يمشي بستوب متحرك.</li>
  <li>إذا خسرت صفقتين بنفس اليوم، أوگّف لباچر.</li></ul></div>
  <div><h2>حدود الرادار</h2><ul>
@@ -198,7 +214,7 @@ function chart(){const s=$('chart'),w=s.clientWidth,h=s.clientHeight,small=w<640
  s.onpointerleave=()=>{$('cx').setAttribute('stroke-opacity',0);$('tip').textContent=rest}}
 function head(){const m=opens().filter(fit).sort((a,b)=>weak(a)-weak(b))[0],q=near().filter(fit).sort((a,b)=>weak(a)-weak(b))[0],up=D.regime>0;
  $('head').innerHTML=m?`إشارة ${W(m.d)}${GR[m.grade]==='متوسطة'?'':` ${GR[m.grade]}`} مفتوحة من ${n(m.entry)}`:q?`انتظر. أقرب ${W(q.d)} يناسب رصيدك عند ${n(q.level)}`:'انتظر. ماكو خطة تناسب رصيدك هسه';
- $('sub').innerHTML=(m?`الستوب ${n(m.stop)}، والهدف الأول ${n(m.entry+m.d*1.5*m.risk)}. إذا ما دخلتها من قبل، لا تلحقها. `:q?`لا تدخل إلا إذا ${nm(q.cond)}. `:'')+`الاتجاه العام ${up?'صاعد':'نازل'}، فنبحث عن ${up?'شراء':'بيع'} بس. يقلب إذا سكّر اليوم ${up?'تحت':'فوق'} ${n(D.e100)}. `+(D.sqz?'السوق جان منضغط قبل شوية، وهذا غالباً يسبق حركة أقوى. ':'')+(D.market.closes-D.now<86400?`السوق يسكّر ${dy(D.market.closes)} ${tm(D.market.closes)}.`:'')}
+ $('sub').innerHTML=(m?`الستوب ${n(m.stop)}، والهدف الأول ${n(m.entry+m.d*1.5*m.risk)}. إذا ما دخلتها من قبل، لا تلحقها. `:q?`لا تدخل إلا إذا ${nm(q.cond)}. `:'')+`الاتجاه العام ${up?'صاعد':'نازل'}، فنبحث عن ${up?'شراء':'بيع'} بس. يقلب إذا سكّر اليوم ${up?'تحت':'فوق'} ${n(D.e100)}. `+(D.wave?.open?`وأكو موجة ${W(D.wave.open.d)} مفتوحة من ${n(D.wave.open.entry)}، ستوبها ${n(D.wave.open.stop)}. `:'')+(D.sqz?'السوق جان منضغط قبل شوية، وهذا غالباً يسبق حركة أقوى. ':'')+(D.market.closes-D.now<86400?`السوق يسكّر ${dy(D.market.closes)} ${tm(D.market.closes)}.`:'')}
 // شنو صار بكل إشارة ناسبت رصيد الرادار، ونتيجة نفس الطريقة بالاختبار
 function record(){const L=(D.mine?.log||[]).filter(l=>l.count),A=D.test.small?.[D.regime>0?'buy':'sell'].all;if(!A){$('rec').innerHTML='';return}
  const sum=L.reduce((a,l)=>a+l.usd,0),w=L.filter(l=>l.usd>0).length;
@@ -222,13 +238,36 @@ function council(){const C=D.council;if(!C)return;$('cs').hidden=false;const q=C
  const a=C.test?.['15min buy'],b=C.test?.['1h buy'];$('ct').innerHTML=a&&b?`بالاختبار من 2017، شراء المجلس لكل ${us(100)} مخاطرة: الربع ${sg(a.avgR*100,0,'$')} (${n(a.n,0)} صفقة)، والساعة ${sg(b.avgR*100,0,'$')} (${n(b.n,0)} صفقة). يربح ${n(a.win,0)} - ${n(b.win,0)} مرة بس من كل 100، والربح يجي من صفقات قليلة تمشي هواية. مرة خسر ${n(a.streak,0)} صفقة ورا بعض.`:''}
 $('tfs').onclick=e=>{const b=e.target.closest('button');if(b){cf=+b.dataset.i;council();$('tfs').children[cf].focus()}};
 for(const ev of['click','focusin','pointerover'])$('hall').addEventListener(ev,e=>{const g=e.target.closest('g');if(g)$('seat').innerHTML=`<bdi>${esc(g.dataset.m)}</bdi>: ${g.dataset.v}`});
-$('cpy').onclick=async()=>{const b=$('cpy'),a=$('src');try{a.value||=await(await fetch('gold_council.txt')).text()}catch{b.textContent='الكود ما فتح، حدّث الصفحة';return}
+for(const b of document.querySelectorAll('[data-code]'))b.onclick=async()=>{const a=b.nextElementSibling;try{if(!a.value){const r=await fetch(b.dataset.code);if(!r.ok)throw 0;a.value=await r.text()}}catch{b.textContent='الكود ما فتح، حدّث الصفحة';return}
  a.hidden=false;a.select();let ok=false;try{await navigator.clipboard.writeText(a.value);ok=true}catch{try{ok=document.execCommand('copy')}catch{}}b.textContent=ok?'انتسخ، الصقه بـ Pine Editor':'حدد النص تحت وانسخه'};
+// صيّاد الموجات: البوابة (4 شروط يومية)، سعر الدخول، مثال حقيقي، وشنو يصير بالرصيد
+const arrow=(v,c)=>`<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">${v?`<path d="${v>0?'M13 3 23 16H16V23H10V16H3Z':'M13 23 3 10H10V3H16V10H23Z'}" fill="${c}"/>`:`<path d="M4 13H22" stroke="${c}" stroke-width="4"/>`}</svg>`;
+function wave(){const V=D.wave;if(!V)return;$('ws').hidden=false;const t=V.open,d=V.dir,G=['24 مؤشر','متوسط 200 يوم','حركة 60 يوم','حركة سنة'],gap=d?Math.abs(V.level-D.price):0,z=size(V.risk,'medium');
+ $('wt').innerHTML='صيّاد الموجات: '+(t?`${W(t.d)} مفتوحة من ${n(t.entry)}`:d?`البوابة مفتوحة لل${W(d)}`:'البوابة مسكّرة');
+ $('wp').innerHTML=(d?(t?'':`يدخل إذا سكّرت شمعة ربع ساعة ${d>0?'فوق':'تحت'} ${n(V.level)}، ويبعد هسه ${us(gap)}. الستوب حوالي ${us(V.risk)} لكل 0.01 لوت، ${z?.ok?'ويناسب رصيدك.':'وهو أكبر من رصيدك.'} `):'يدخل بس لما الشروط الأربعة تصير بنفس الاتجاه. ')+'ماكو هدف ثابت: الستوب يمشي ورا السعر، والموجة الكبيرة تبقى مفتوحة أيام.';
+ $('gate').className='gate'+(d?` on ${d>0?'up':'dn'}`:'');$('gate').innerHTML=V.gates.map((g,i)=>`<div>${arrow(g.v,d?'#041d20':g.v>0?'#1ca38f':g.v<0?'#ee6a55':'#a3c4bf')}${G[i]}<span>${g.v>0?'صعود':g.v<0?'نزول':'مو واضح'}</span></div>`).join('');
+ const L=V.log||[];$('wo').innerHTML=(t?`<div class="plan" style="outline:2px solid var(--gold);margin-top:16px"><h3>موجة ${W(t.d)} مفتوحة، فريم الربع</h3><p>دخول ${n(t.entry)}، والستوب هسه ${n(t.stop)}. الربح أو الخسارة هسه ${sg((D.price-t.entry)*t.d,1,'$')} لكل 0.01 لوت. ${(t.stop-t.entry)*t.d>0?`إذا انضرب الستوب تطلع بربح ${us((t.stop-t.entry)*t.d)}.`:`أقصى خسارة ${us((t.entry-t.stop)*t.d)}.`} ${t.fit?'':'ستوبها الأول جان أكبر من رصيد التنبيهات.'}</p></div>`:'')
+ +(L.length?`<table><tr><th>الموجة</th><th>دخول</th><th>خروج</th><th>النتيجة لكل 0.01</th></tr>${L.slice().reverse().slice(0,8).map(l=>`<tr><td>${W(l.d)} <bdi>${dm(l.t)}</bdi></td><td>${n(l.entry)}</td><td>${n(l.exit)}</td><td>${sg(l.usd,1,'$')}</td></tr>`).join('')}</table>`:'');
+ const A=V.test;if(!A){document.querySelector('.wv').hidden=true;return}
+ const P=A.demo,e=P[0][1],x=P.at(-1)[1],k=x<e?-1:1,F=A.fresh,s=$('wave'),w=s.clientWidth,h=s.clientHeight,v=P.flatMap(q=>[q[1],q[2]]),lo=Math.min(...v),hi=Math.max(...v),X=t=>8+(t-P[0][0])/(P.at(-1)[0]-P[0][0])*(w-16),Y=q=>26+(hi-q)/(hi-lo)*(h-66),
+  ln=P.map((q,i)=>`${i?'L':'M'}${X(q[0])} ${Y(q[1])}`).join(''),st=P.map((q,i)=>i?`H${X(q[0])}V${Y(q[2])}`:`M${X(q[0])} ${Y(q[2])}`).join(''),tx=(a,b,t,m,c='#edf7f3')=>`<text x="${a}" y="${b}" fill="${c}" font-size="14" font-weight="600" text-anchor="${m}" direction="rtl" stroke="#041d20" stroke-width="4" paint-order="stroke">${t}</text>`;
+ $('dh').innerHTML=`مثال حقيقي: ${W(k)} ${n(e)} يوم <bdi>${dm(P[0][0])}</bdi>`;
+ const mid=P[Math.floor(P.length*.3)],late=P[Math.floor(P.length*.6)];s.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ s.innerHTML=`<line x1="8" x2="${w-8}" y1="${Y(e)}" y2="${Y(e)}" stroke="#a3c4bf" stroke-dasharray="3 5"/><path d="${st}" fill="none" stroke="#ee6a55" stroke-width="2.5"/><path d="${ln}" fill="none" stroke="#e8b93a" stroke-width="3" stroke-linejoin="round"/><circle cx="${X(P[0][0])}" cy="${Y(e)}" r="5" fill="#edf7f3"/><circle cx="${X(P.at(-1)[0])}" cy="${Y(x)}" r="5" fill="#edf7f3"/>`
+ +tx(16,Y(P[0][2])-8,`الستوب ${f(P[0][2])}`,'end')+tx(w-10,Y(e)+(k<0?-8:20),'الدخول','start')+tx(X(mid[0])-6,Y(mid[1])+(k<0?44:-34),'السعر','middle','#e8b93a')+tx(X(late[0])+10,Y(late[2])+(k<0?-10:20),'الستوب يلحقه','end','#ff9c8b')+tx(w-10,Y(x)-14,`طلع ${f(x)}`,'start');
+ $('dn').innerHTML=`ربحت حوالي ${us(Math.abs(x-e),0)} بلوت 0.01 خلال ${n((P.at(-1)[0]-P[0][0])/86400,0)} أيام. هاي أحسن وحدة من ${n(F.n,0)} صفقات من <bdi>4/11</bdi>: ${n(F.won,0)} ربحت و${n(F.n-F.won,0)} خسرت، والمجموع ${sg(F.usd,0,'$')}. وستوباتها جانت أكبر من رصيد ${us(25)}.`;
+ $('wa').innerHTML='<tr><th>الرصيد</th><th>يتضاعف مرة</th><th>يخلص بالآخر</th></tr>'+Object.entries(A.account_low).map(([b,q])=>`<tr><td>${us(b)}</td><td>${n(q[0],0)} من 100</td><td>${n(q[1],0)} من 100</td></tr>`).join('');
+ const ys=Object.values(A.years),bad=ys.filter(q=>q[0]<0).length;
+ $('wr').innerHTML=`بالاختبار من ${A.from} لـ ${A.to}: ${n(A.all.n,0)} صفقة، يعني حوالي صفقتين بالشهر. كل ${us(100)} مخاطرة ربحت ${us(A.all.avgR*100,0)} بالمعدل (الشراء ${us(A.buy.avgR*100,0)} والبيع ${us(A.sell.avgR*100,0)}). يربح ${n(A.all.win,0)} مرة بس من كل 100، ومرة خسر ${n(A.all.streak,0)} صفقة ورا بعض، و${n(bad,0)} سنين من ${n(ys.length,0)} طلعت خسرانة. القاعدة انختارت بعد ما شفنا هالنتائج، فتوقع أقل.`}
+// الأشكال: خط السعر الخافت من شموع الساعة، والشكل فوقه
+function figs(){const Q=(D.shapes||[]).slice(0,6);if(!Q.length)return;$('ss').hidden=false;
+ $('figs').innerHTML=Q.map(q=>{const p=q.pts,a=p[0][0],c=q.line,z=Math.max(c.at(-1)[0],a+900),v=p.concat(c).map(k=>k[1]),lo=Math.min(...v),hi=Math.max(...v),X=t=>8+(t-a)/(z-a)*284,Y=x=>10+(hi-x)/(hi-lo||1)*100,L=k=>k.map((m,i)=>`${i?'L':'M'}${X(m[0]).toFixed(1)} ${Y(m[1]).toFixed(1)}`).join('');
+  return `<div><svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><path d="${L(c)}" fill="none" stroke="#a3c4bf" stroke-opacity=".5" vector-effect="non-scaling-stroke"/><path d="${L(p)}" fill="none" stroke="${q.d>0?'#1ca38f':'#ee6a55'}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><h3>${esc(q.name)}، ${q.d>0?'صعود':'نزول'}</h3><p class="m sm">${esc(q.tf)}${q.big?'، كبير':''}. اكتمل ${dy(q.t)} ${tm(q.t)} عند ${n(q.at)}، ويخرب إذا السعر صار ${q.d>0?'تحت':'فوق'} ${n(q.stop)}.${D.wave?.dir?q.d===D.wave.dir?' ويه الاتجاه الكبير.':' ضد الاتجاه الكبير.':''}</p></div>`}).join('')}
 function draw(){const up=D.regime>0;
  $('price').textContent=f(D.price);$('chg').innerHTML=`${sg(D.chg24,1,'$')} بآخر 24 ساعة`;$('stamp').textContent=`آخر فحص ${dy(D.now)} ${tm(D.now)} بتوقيت بغداد، الذهب من ${D.src||'Yahoo'}`;
  $('ph').textContent=`خطط ال${up?'شراء':'بيع'} على رصيدك`;$('pn').innerHTML=`هنا بس الخطط اللي ستوبها يناسب الرصيد اللي كتبته فوگ. السوق ينفحص أول ما تسكّر كل شمعة ربع: الخطة اللي ينكسر شرطها تنشال، والفرصة الجديدة تنضاف. الخط الذهبي هو السعر الحالي، والأحمر خسارتك المحتملة، والأخضر ربحك.${up?'':' خطط البيع أضعف من الشراء بالاختبار، فقلل حجمك.'}`;
  $('chgs').innerHTML=D.changes?.length?`<h3 style="margin-top:26px">آخر تغييرات الخطط</h3><table>${D.changes.slice(0,6).map(c=>`<tr><td style="white-space:nowrap">${dy(c.t)} ${tm(c.t)}</td><td>${c.kind==='add'?'انضافت':'انلغت'}</td><td>${nm(c.text)}</td></tr>`).join('')}</table>`:'';
- picks();head();account();plans();record();council();
+ picks();head();account();plans();record();council();wave();figs();
  $('lens').innerHTML=D.lenses.map(l=>`<div><h3><span>${esc(l.title)}</span><span class="m">${l.v==null?'ماكو بيانات':l.v>.2?'ويه الذهب':l.v<-.2?'ضد الذهب':'متعادل'}</span></h3><p class="m sm" style="margin-bottom:6px">${esc(l.note)}</p>${l.items.map(i=>`<div class="row"><span>${esc(i.name)}</span>${bar(i.v)}<span class="m">${nm(i.text)}</span></div>`).join('')}</div>`).join('');
  if(D.stale){$('stale').hidden=false;$('stale').innerHTML=`بيانات الدولار والفوائد والفضة والنفط واگفة من ${dy(D.stale)} ${tm(D.stale)} بسبب عطل بالمصدر. شموع الذهب نفسها حديثة.`}
  const y=D.why;if(y){const M=Math.max(...y.parts.map(p=>Math.abs(p.usd)),1);$('wh').innerHTML=`ليش الذهب ${y.total>=0?'صعد':'نزل'} ${us(Math.abs(y.total))} بآخر 24 ساعة`;$('wn').textContent=`تقدير من علاقة الذهب بهالأسواق آخر 90 يوم. العلاقة تفسر حوالي ${y.r2} من كل 100 من حركته، والباقي أسباب ثانية.`;
@@ -241,10 +280,10 @@ function draw(){const up=D.regime>0;
  const Y=Object.entries(t.years),M=Math.max(...Y.map(v=>Math.abs(v[1].avgR)));$('yrs').innerHTML=Y.map(([k,v])=>`<div title="${k}: ${v.n} صفقة"><span class="a">${v.avgR>=0?`${f(v.avgR*100,0)}<i style="height:${v.avgR/M*80}%"></i>`:''}</span><span class="z">${v.avgR<0?`<i style="height:${-v.avgR/M*240}%"></i>−${f(-v.avgR*100,0)}`:''}</span><span class="m">${k}</span></div>`).join('');
  $('log').innerHTML='<h3 style="margin-top:28px">إشارات الرادار المباشرة من يوم 24/12</h3>'+(D.log.length?`<div style="overflow-x:auto"><table><tr><th>الوقت</th><th>النوع</th><th>دخول</th><th>خروج</th><th>النتيجة لكل 0.01</th></tr>${D.log.slice().reverse().map(l=>`<tr><td>${dm(l.t)}</td><td>${W(l.d)} ${TF(l.grade)}، ${GR[l.grade]}</td><td>${n(l.entry)}</td><td>${n(l.exit)}</td><td>${sg(l.R*l.risk,1,'$')}</td></tr>`).join('')}</table></div>`:'<p class="m">بعد ماكو إشارة خلصت. كل إشارة تخلص، ربح لو خسارة، تنكتب هنا. هاي متابعة على الورق، مو صفقات بحسابك.</p>');
  const age=Date.now()/1000-D.now;if(age>3600&&Date.now()/1000<D.market.closes){$('old').hidden=false;$('oldt').textContent=`${dy(D.now)} ${tm(D.now)}`}
- const ro=new ResizeObserver(chart);ro.observe($('chart'))}
+ const ro=new ResizeObserver(chart);ro.observe($('chart'));if(D.wave)new ResizeObserver(wave).observe($('wave'))}
 try{const s=JSON.parse(localStorage.getItem('radar')||'{}');for(const k of['bal','rk','ty'])if(s[k])$(k).value=s[k];mine=!!s.bal}catch{}
 $('pre').innerHTML=[1,2,5,100].map(r=>`<button type="button" data-r="${r}">${r===100?'كل الرصيد':r+'%'}</button>`).join('');
-const redo=()=>{if(D){head();account();plans();chart()}},keep=()=>{mine=true;try{localStorage.setItem('radar',JSON.stringify({bal:$('bal').value,rk:$('rk').value,ty:$('ty').value}))}catch{}redo()};
+const redo=()=>{if(D){head();account();plans();chart();wave()}},keep=()=>{mine=true;try{localStorage.setItem('radar',JSON.stringify({bal:$('bal').value,rk:$('rk').value,ty:$('ty').value}))}catch{}redo()};
 for(const k of['bal','rk','ty'])$(k).addEventListener('input',keep);for(const k of['pick','od','oe','os'])$(k).addEventListener('input',redo);
 $('pre').onclick=e=>{const r=e.target.dataset.r;if(r){$('rk').value=r;keep()}};
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;draw()}).catch(()=>{$('head').textContent='البيانات ما فتحت. حدّث الصفحة.'});

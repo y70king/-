@@ -10,3 +10,4 @@ gold_radar/.lock
 gold_radar/.watch.*
 gold_radar/state.live.json
 gold_radar/.queue*
+gold_lab/results.csv.gz

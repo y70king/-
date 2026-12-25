@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+import council as K
 import factors as F
 import setups as S
 import sources
@@ -331,6 +332,60 @@ def trial(st, frames, b5, live, now, say):
     return sorted(plans, key=lambda q: abs(q["dist"]))[:2]
 
 
+def council_watch(st, b15, g, b5, live, now, extra, say):
+    """مجلس المؤشرات (council.py): تصويت كل فريم للوحة، وإشارة شراء لما يتفقون واليومي وياهم. الخروج بالستوب، أو لما التصويت ينقلب."""
+    me = st.setdefault("council", {"open": {}, "log": [], "last": {}})
+    h4, d1 = F.resample(g, "4h"), F.resample(g, "1D")
+    votes = {"15min": K.states(b15), "1h": K.states(g), "4h": K.states(h4[h4.index <= g.index[-1]]), "1D": K.states(d1[d1.index <= g.index[-1]])}
+    up = lambda q: int((q > 0).sum())
+    for tf, b, name, wait in (("15min", b15, "فريم الربع", 2700), ("1h", g, "فريم الساعة", 7200)):
+        v, tr, last = votes[tf].mean(axis=1), me["open"].get(tf), me["last"].get(tf)
+        me["last"][tf] = int(b.index[-1].timestamp())
+        if tr:
+            since = pd.Timestamp(tr["t"], unit="s", tz="UTC")
+            flip = v.index[(v.index > since) & (v < 0)]
+            flip, end = int(flip[0].timestamp()) if len(flip) else None, tr["t"] + K.RULE["hold"][tf] * 3600
+            out = why = None
+            for t, q in b5[b5.index > pd.Timestamp(tr["seen"], unit="s", tz="UTC")].iterrows():
+                ts = int(t.timestamp())
+                if q.low <= tr["stop"]:
+                    out, why = min(float(q.open), tr["stop"]), "انضرب الستوب"
+                elif flip and ts >= flip:
+                    out, why = float(q.close), "المجلس انقلب"
+                elif ts >= end:
+                    out, why = float(q.close), "خلص وقتها"
+                tr["seen"] = ts
+                if out is not None:
+                    break
+            if out is not None:
+                usd = out - tr["entry"]
+                say.append(f"{'PUSH' if tr['fit'] else 'INFO'}|🏛️ {'✅' if usd > 0 else '🛑'} شراء المجلس من {p(tr['entry'])}، {name}: {why} عند {p(out)}، "
+                           f"{'ربح' if usd > 0 else 'خسارة'} حوالي {p(abs(usd))}$ بلوت 0.01.{'' if why == 'انضرب الستوب' else ' سكّرها إذا بعدها مفتوحة'}")
+                me["log"].append({"t": tr["t"], "tf": tf, "entry": tr["entry"], "risk": tr["risk"], "exit": round(out, 1), "usd": round(usd - K.COST * tr["entry"], 2), "why": why, "end": tr["seen"]})
+                del me["open"][tf]
+        on = K.entries(v, F.on(votes["1D"].mean(axis=1), b.index).fillna(0))
+        for i in np.nonzero(on & (b.index.as_unit("s").asi8 > last))[0][-1:] if last else []:
+            ts, risk = int(b.index[i].timestamp()), round(K.RULE["stop"] * float(F.atr(b).iloc[i]), 1)
+            late = live - float(b.close.iloc[i])
+            if tf in me["open"] or v.iloc[-1] < 0:
+                continue
+            if now - ts > wait or not -.8 * risk < late < .5 * risk:
+                say.append(f"INFO|إشارة شراء المجلس، {name}، من شمعة {clock(ts)} فاتت. لا تلحقها")
+                continue
+            fit = S.fits(risk, live)
+            me["open"][tf] = dict(t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - risk, 1), fit=fit)
+            say.append(f"{'PUSH' if fit else 'INFO'}|🏛️ إشارة شراء من المجلس، {name}: {up(votes[tf].iloc[i])} من {len(votes[tf].columns)} مؤشر متفقين. دخول {p(live)}، ستوب {p(live - risk)} "
+                       f"(تخسر {p(risk)}$ بلوت 0.01). ماكو هدف ثابت، يوصلك إشعار وقت الخروج.{extra}")
+    try:
+        test = json.load(open(os.path.join(HERE, "council.json")))
+    except FileNotFoundError:
+        test = None
+    return {"names": list(votes["1h"].columns), "tf": [{"name": n, "seats": votes[k].iloc[-1].astype(int).tolist(), "t": int(votes[k].index[-1].timestamp())}
+                                                       for k, n in (("15min", "ربع ساعة"), ("1h", "ساعة"), ("4h", "4 ساعات"), ("1D", "يومي"))],
+            "need": math.ceil(12 * (1 + K.RULE["agree"]) - 1e-9), "day": math.ceil(12 * (1 + K.RULE["daily"]) - 1e-9),
+            "open": me["open"], "log": me["log"][-20:], "test": test and {k: {a: v[a] for a in ("n", "avgR", "win", "pf", "dd", "streak")} for k, v in test.items()}}
+
+
 def cached(name, fn, age=3000):
     """مصادر بطيئة التغير (تقويم، أخبار، COT): نجيبها مرة بالساعة حتى ما نثقل على مواقعها."""
     f = os.path.join(HERE, "cache", name + ".pkl")
@@ -355,6 +410,8 @@ def signature(st):
     me = st.get("mine", {"open": [], "log": []})
     trades["mine"] = [[(q["id"], q["t"]) for q in me["open"]], me["log"]]
     trades["trial"] = [sorted((k, v["t"], v["stop"]) for k, v in tl["trades"].items()), tl["log"]]
+    cn = st.get("council", {"open": {}, "log": []})
+    trades["council"] = [sorted((k, v["t"]) for k, v in cn["open"].items()), cn["log"]]
     return json.dumps([trades, st["log"], st["regime"], st["near"], st.get("news_t"), st.get("plans")], sort_keys=True)
 
 
@@ -470,6 +527,9 @@ def main():
     if nxt - now < 4 * 3600:
         extra += f" ⚠️ السوق يسكّر {clock(nxt)}"
 
+    seats = council_watch(st, b15, g, b5, live, now, extra, say)
+    ups = [sum(v > 0 for v in q["seats"]) for q in seats["tf"]]
+
     def mine(X, t, hit, kinds, fast, wait):
         """إشعار الإشارة: أول قاعدة ستوبها يتحمله حجم الحساب. الضعيفة تنرسل بعلامتها وما تنحسب بسجل الرصيد."""
         me, ts = st["mine"], int(t.timestamp())
@@ -483,6 +543,8 @@ def main():
                       target=round(live + dd * S.PARTIAL * risk, 1), count=first and not weak)
             me["open"].append(tr)
             note = " الأحسن تعبرها." if weak else "" if first else " إذا صفقتك السابقة بعدها مفتوحة، لا تدخل."
+            if dd > 0 and not fast and ups[1] >= 22 and ups[3] >= seats["day"]:
+                note += f" المجلس موافق ({ups[1]} من 24)."
             say.append(f"PUSH|🔔 إشارة {UP if dd > 0 else DN} تناسب رصيدك، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}. "
                        f"لوت 0.01: تخسر {p(risk)}$ أو تربح {p(S.PARTIAL * risk)}$.{note}{extra}")
             return
@@ -591,7 +653,7 @@ def main():
         "now": now, "price": round(live, 1), "chg24": round(live - float(g.close[:T - pd.Timedelta("24h")].iloc[-1]), 1), "bar": int(T.timestamp()),
         "regime": d, "e100": round(float(r.e100d), 1), "atr4": round(float(r.atr4), 1), "sqz": bool(r.sqz > 0), "bw": round(float(r.bw_pct) * 100),
         "candles": [[int(t.timestamp())] + [round(float(v), 1) for v in q] for t, q in zip(c1.index, c1[["open", "high", "low", "close"]].to_numpy())],
-        "forecast": fc, "plans": plans, "zones": zn[1] + zn[-1], "periods": periods(g), "trial": st["trial"] | {"plans": trials}, "changes": st["changes"][::-1], "trades": st["trades"], "bal": S.BAL, "mine": st["mine"], "log": st["log"][-30:], "lenses": lenses,
+        "forecast": fc, "plans": plans, "zones": zn[1] + zn[-1], "periods": periods(g), "trial": st["trial"] | {"plans": trials}, "changes": st["changes"][::-1], "trades": st["trades"], "bal": S.BAL, "mine": st["mine"], "council": seats, "log": st["log"][-30:], "lenses": lenses,
         "why": attribution(g, m, T, live) if not {"dxy", "us10y", "spx", "oil"} & set(bad) else None,
         "calendar": past[:8] if cal is not None else None, "news": news[:6], "notes": notes, "market": {"closes": nxt}, "stale": stale, "src": src[900],
         "test": {k: bt[k] for k in ("from", "to", "per_week", "quick_week", "weak_week", "all", "buy", "sell", "weak_sell", "quick", "both", "years", "against", "zone_buy", "zone_sell", "small")}, "missing": bad,
@@ -607,6 +669,7 @@ def main():
     c15 = b15.iloc[-1]
     print(f"شمعة الربع {clock(b15.index[-1].timestamp())}: {'خضرة' if c15.close > c15.open else 'حمرة'}، فتح {p(c15.open)}، أعلى {p(c15.high)}، أوطى {p(c15.low)}، إغلاق {p(c15.close)} | أعلى وأوطى آخر 6 ساعات {p(b15.high[-24:].max())} / {p(b15.low[-24:].min())} | RSI ربع {F.rsi(b15.close).iloc[-1]:.0f}، ساعة {F.rsi(g.close).iloc[-1]:.0f}")
     print("وجوه: " + "، ".join(f"{q['title']} {q['v']:+.2f}" for q in lenses if q["v"] is not None))
+    print("المجلس (كم من 24 يگولون صعود): " + "، ".join(f"{q['name']} {sum(v > 0 for v in q['seats'])}" for q in seats["tf"]) + f". الشراء يحتاج {seats['need']} بالربع أو الساعة و{seats['day']} باليومي")
     for q in plans[:6]:
         print(f"{'✅ تناسب' if q['fit'] else '❌ أكبر من'} رصيد {S.BAL}$ | خطة {q['side']} {GR[q['grade']]}: {q['cond']} (يبعد {q['dist']:+.1f}${'، بعيدة' if q['far'] else ''}، تخسر {p(q['risk'])}$ أو تربح {p(S.PARTIAL * q['risk'])}$)")
     for q in trials:
@@ -614,6 +677,8 @@ def main():
     print("مناطق: " + "، ".join(f"{'قمم' if z['d'] > 0 else 'قيعان'} {p(z['lo'])}-{p(z['hi'])} ({len(z['points'])})" for z in data["zones"]) + " | " + "، ".join(f"{q['name']} {p(q['hi'])}/{p(q['lo'])}" for q in data["periods"]))
     for tr in st["mine"]["open"]:
         print(f"إشارة رصيدك مفتوحة {GR[tr['grade']]}: {UP if tr['d'] > 0 else DN} من {p(tr['entry'])}، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}، هسه {(live - tr['entry']) * tr['d']:+.1f}$")
+    for k, tr in st["council"]["open"].items():
+        print(f"شراء المجلس مفتوحة، {'فريم الربع' if k == '15min' else 'فريم الساعة'}: من {p(tr['entry'])}، ستوب {p(tr['stop'])}، هسه {live - tr['entry']:+.1f}$")
     for tr in st["trades"].values():
         print(f"سجل الرادار، مفتوحة {GR[tr['grade']]}: {UP if tr['d'] > 0 else DN} من {p(tr['entry'])}، ستوب {p(tr['stop'])}")
     if news:

@@ -1,0 +1,194 @@
+//@version=6
+// مجلس الذهب: 24 مؤشر اتجاه مشهور يصوّتون سوا. شراء لما 23 من 24 يتفقون واليومي وياهم، والخروج لما التصويت ينقلب.
+// افتحه على OANDA:XAUUSD، فريم 15 دقيقة أو ساعة. الكمية 1 = لوت 0.01. تحليل تعليمي مو توصية.
+strategy("مجلس الذهب - 24 مؤشر", shorttitle = "مجلس الذهب", overlay = true, initial_capital = 1000, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.cash_per_contract, commission_value = 0.22, process_orders_on_close = true, max_labels_count = 500)
+
+i_agree = input.int(23, "كم مؤشر لازم يتفق من 24", minval = 13, maxval = 24)
+i_daily = input.int(18, "كم مؤشر باليومي", minval = 12, maxval = 24)
+i_stop  = input.float(2.0, "الستوب (كم مرة ATR)", minval = 0.5, step = 0.5)
+i_sell  = input.bool(false, "شغّل البيع هم (نتيجته بالاختبار قريبة من الصفر)")
+i_table = input.bool(true, "اعرض جدول المجلس")
+
+// ---------- أدوات
+keep(bool up, bool dn) =>
+    var float s = 0.0
+    s := up ? 1.0 : dn ? -1.0 : s
+    s
+
+side(float x) =>
+    keep(x > 0, x < 0)
+
+utbot(float loss) =>
+    var float s = close
+    float p = s
+    s := na(loss) ? close : close > p and close[1] > p ? math.max(p, close - loss) : close < p and close[1] < p ? math.min(p, close + loss) : close > p ? close - loss : close + loss
+    na(loss) ? 0.0 : close > s ? 1.0 : -1.0
+
+halftrend() =>
+    float hh = ta.highest(high, 2)
+    float ll = ta.lowest(low, 2)
+    float hm = ta.sma(high, 2)
+    float lm = ta.sma(low, 2)
+    float h1 = high[1]
+    float l1 = low[1]
+    var bool  down   = false
+    var bool  upNext = false
+    var float mxl    = low
+    var float mnh    = high
+    if not na(hm)
+        if upNext
+            mxl := math.max(ll, mxl)
+            if hm < mxl and close < l1
+                down   := true
+                upNext := false
+                mnh    := hh
+        else
+            mnh := math.min(hh, mnh)
+            if lm > mnh and close > h1
+                down   := false
+                upNext := true
+                mxl    := ll
+    down ? -1.0 : 1.0
+
+rangeFilter(float r) =>
+    var float f = close
+    var float d = 0.0
+    float p = f
+    f := na(r) ? close : close > p ? math.max(p, close - r) : math.min(p, close + r)
+    d := na(r) ? 0.0 : f > p ? 1.0 : f < p ? -1.0 : d
+    d
+
+qqe() =>
+    float r   = ta.ema(ta.rsi(close, 6), 5)
+    float dar = 3 * ta.ema(ta.ema(math.abs(ta.change(r)), 11), 11)
+    float r1  = r[1]
+    var float lb = 0.0
+    var float sb = 0.0
+    var float d  = 0.0
+    if not na(dar) and not na(r1)
+        float nl = r - dar
+        float ns = r + dar
+        float pl = lb
+        float ps = sb
+        lb := r1 > pl and r > pl ? math.max(pl, nl) : nl
+        sb := r1 < ps and r < ps ? math.min(ps, ns) : ns
+        d  := r > ps and ps > 0 ? 1.0 : r < pl ? -1.0 : d == 0.0 ? 1.0 : d
+    d
+
+structure(int k) =>
+    float a = ta.pivothigh(high, k, k)
+    float b = ta.pivotlow(low, k, k)
+    var float ph = na
+    var float pl = na
+    ph := na(a) ? ph : a
+    pl := na(b) ? pl : b
+    keep(close > ph, close < pl)
+
+t3(float x) =>
+    float z = ta.ema(x, 8)
+    1.7 * z - 0.7 * ta.ema(z, 8)
+
+mid(int n) =>
+    math.avg(ta.highest(high, n), ta.lowest(low, n))
+
+// ---------- أصوات المجلس، بنفس ترتيب الرادار
+votes() =>
+    [_, st1] = ta.supertrend(3, 10)
+    [_, st2] = ta.supertrend(4, 14)
+    float ut  = utbot(3 * ta.atr(10))
+    float ht  = halftrend()
+    float a22 = ta.atr(22)
+    float ceU = ta.lowest(low, 22) + 3 * a22
+    float ceD = ta.highest(high, 22) - 3 * a22
+    float ce  = keep(close > ceU[1], close < ceD[1])
+    float bl  = ta.hma(close, 60)
+    float bw  = 0.2 * ta.ema(ta.tr(true), 60)
+    float ssl = keep(close > bl + bw, close < bl - bw)
+    float rf  = rangeFilter(3 * ta.ema(ta.ema(math.abs(ta.change(close)), 100), 199))
+    float g   = ta.ema(ta.ema(ta.ema(ta.ema(close, 36), 36), 36), 36)
+    float gw  = 1.4 * ta.ema(ta.tr(true), 36)
+    float gc  = keep(close > g + gw, close < g - gw)
+    float e1  = side(ta.ema(close, 20) - ta.ema(close, 50))
+    float e2  = side(ta.ema(close, 50) - ta.ema(close, 200))
+    float hu  = side(ta.change(ta.hma(close, 55)))
+    float tt  = side(ta.change(t3(t3(t3(close)))))
+    float tm  = side(close - ta.sma(close, 20))
+    float mc  = side(ta.ema(close, 12) - ta.ema(close, 26))
+    float rs  = side(ta.rsi(close, 14) - 50)
+    float qq  = qqe()
+    float ao  = side(ta.sma(hl2, 5) - ta.sma(hl2, 34))
+    float tx  = side(ta.change(ta.ema(ta.ema(ta.ema(math.log(close), 15), 15), 15)))
+    float sm  = side(ta.linreg(close - math.avg(mid(20), ta.sma(close, 20)), 20, 0))
+    float dh  = ta.highest(high, 55)
+    float dl  = ta.lowest(low, 55)
+    float dc  = keep(close > dh[1], close < dl[1])
+    float sa  = math.avg(mid(9), mid(26))
+    float sb  = mid(52)
+    float ic  = keep(close > sa[26] and close > sb[26], close < sa[26] and close < sb[26])
+    float ar  = side(ta.highestbars(high, 26) - ta.lowestbars(low, 26))
+    float vx  = side(math.sum(math.abs(high - low[1]), 14) - math.sum(math.abs(low - high[1]), 14))
+    float ms  = structure(5)
+    array.from(-st1, -st2, ut, ht, ce, ssl, rf, gc, e1, e2, hu, tt, tm, mc, rs, qq, ao, tx, sm, dc, ic, ar, vx, ms)
+
+share() =>
+    votes().avg()
+
+array<float> now = votes()
+float v  = now.avg()
+// الفريمات الأعلى من شموعها المسكّرة بس، فما يعيد الرسم
+float v1 = request.security(syminfo.tickerid, "60", share()[1], lookahead = barmerge.lookahead_on)
+float v4 = request.security(syminfo.tickerid, "240", share()[1], lookahead = barmerge.lookahead_on)
+float vd = request.security(syminfo.tickerid, "D", share()[1], lookahead = barmerge.lookahead_on)
+
+// ---------- الدخول والخروج
+float need = i_agree / 12.0 - 1 - 0.001
+float dayN = i_daily / 12.0 - 1 - 0.001
+float risk = i_stop * ta.atr(14)
+int   hold = (timeframe.in_seconds() < 3600 ? 24 : 72) * 3600000
+bool  buy  = barstate.isconfirmed and strategy.position_size == 0 and v >= need and v[1] < need and vd >= dayN
+bool  sell = barstate.isconfirmed and strategy.position_size == 0 and i_sell and -v >= need and -v[1] < need and -vd >= dayN
+
+var float stop = na
+var float entry = na
+if buy or sell
+    entry := close
+    stop  := buy ? close - risk : close + risk
+    strategy.entry(buy ? "شراء" : "بيع", buy ? strategy.long : strategy.short)
+    label.new(bar_index, buy ? low : high, (buy ? "🏛️ شراء " : "🏛️ بيع ") + str.tostring(close, "#.0") + "\nستوب " + str.tostring(stop, "#.0"), style = buy ? label.style_label_up : label.style_label_down, color = buy ? #0fa67a : #d6455d, textcolor = color.white, size = size.small)
+    alert("🏛️ مجلس الذهب: " + (buy ? "شراء" : "بيع") + "، فريم " + timeframe.period + "، دخول " + str.tostring(close, "#.0") + "، ستوب " + str.tostring(stop, "#.0") + ". خليها لحد ما المجلس ينقلب.", alert.freq_once_per_bar_close)
+strategy.exit("ستوب شراء", "شراء", stop = stop)
+strategy.exit("ستوب بيع", "بيع", stop = stop)
+
+bool inPos = strategy.position_size != 0
+bool turn  = strategy.position_size > 0 and v < 0 or strategy.position_size < 0 and v > 0
+bool late  = inPos and time_close - strategy.opentrades.entry_time(strategy.opentrades - 1) >= hold
+if barstate.isconfirmed and (turn or late)
+    strategy.close_all(comment = turn ? "المجلس انقلب" : "خلص الوقت")
+    alert("🏛️ مجلس الذهب: سكّر الصفقة عند " + str.tostring(close, "#.0") + (turn ? "، المجلس انقلب." : "، خلص وقتها."), alert.freq_once_per_bar_close)
+
+// ---------- الرسم
+plot(inPos ? stop : na, "الستوب", #d6455d, 2, plot.style_linebr)
+plot(inPos ? entry : na, "الدخول", #8a94a6, 1, plot.style_linebr)
+barcolor(v >= need ? #0fa67a : v <= -need ? #d6455d : na)
+
+ups(float x) =>
+    int(math.round((x + 1) * 12))
+
+var table t = table.new(position.top_right, 2, 7, bgcolor = #101624, border_width = 1, border_color = #263048)
+
+row(int r, string name, float x) =>
+    table.cell(t, 0, r, name, text_color = color.white, text_size = size.normal, text_halign = text.align_right)
+    table.cell(t, 1, r, na(x) ? "-" : str.tostring(ups(x)) + " من 24 صعود", text_color = na(x) ? color.gray : x > 0 ? #2fd6a3 : #ff7a8e, text_size = size.normal)
+
+if barstate.isfirst and i_table
+    table.merge_cells(t, 0, 4, 1, 4)
+    table.merge_cells(t, 0, 5, 1, 5)
+if barstate.islast and i_table
+    row(0, "هذا الفريم", v)
+    row(1, "ساعة", v1)
+    row(2, "4 ساعات", v4)
+    row(3, "يومي", vd)
+    string say = inPos ? "أكو صفقة مفتوحة" : vd >= dayN ? "اليومي صاعد: انتظر " + str.tostring(i_agree) + " من 24" : "ماكو شراء: اليومي لازم " + str.tostring(i_daily) + " صعود"
+    table.cell(t, 0, 4, say, text_color = #ffd166, text_size = size.normal)
+    if timeframe.period != "15" and timeframe.period != "60"
+        table.cell(t, 0, 5, "افتح فريم 15 دقيقة أو ساعة", text_color = #ff9f43, text_size = size.normal)

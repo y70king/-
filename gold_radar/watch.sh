@@ -5,10 +5,10 @@ cd "$(dirname "$0")"
 exec 9>.watch.lock; flock -n 9 || exit 0
 echo $$ > .watch.pid
 while :; do
-  now=$(date +%s); sleep $(( 900 - now % 900 + 3 ))
+  now=$(date +%s); sleep $(( 900 - now % 900 + 3 )) 9>&-
   for try in 1 2; do
     out=$(timeout 180 python3 -W ignore radar.py 2>&1 9>&-); code=$?
-    [ $code -eq 0 ] && break; sleep 20
+    [ $code -eq 0 ] && break; sleep 20 9>&-
   done
   [ $code -ne 0 ] && out="ERROR|$(echo "$out" | tail -4)"
   tg=$(echo "$out" | timeout 100 python3 telegram.py --push 2>/dev/null 9>&-); [ -n "$tg" ] && out="$out

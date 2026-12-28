@@ -206,17 +206,17 @@
  "mine": {
   "open": [
    {
-    "id": "pull_h1",
-    "name": "ارتداد لمتوسط الساعة",
+    "id": "q_break24",
+    "name": "كسر مدى 6 ساعات",
     "d": -1,
-    "grade": "weak",
+    "grade": "quick",
     "t": 1798416004,
     "seen": 1798416004,
     "entry": 3621.7,
-    "risk": 19.1,
-    "stop": 3640.8,
-    "target": 3593.0,
-    "count": false
+    "risk": 17.9,
+    "stop": 3639.6,
+    "target": 3594.9,
+    "count": true
    }
   ],
   "log": [

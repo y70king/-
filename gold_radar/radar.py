@@ -586,9 +586,13 @@ def main():
         for k, dd in hit:
             gr, risk = fast or S.grade(k, dd), round(kinds[k][1] * float(X.atr4[t]), 1)
             late, key = (live - float(X.close[t])) * dd, ("q_" if fast == "quick" else "") + k
-            if not S.fits(risk, live) or now - ts > wait or late > risk or late < -.8 * risk or any(q["id"] == key or q["t"] == now for q in me["open"]):
+            weak, same = gr in ("weak", "zone"), next((q for q in me["open"] if q["t"] == now), None)
+            if not S.fits(risk, live) or now - ts > wait or late > risk or late < -.8 * risk or any(q["id"] == key for q in me["open"]) or same and (weak or same["grade"] not in ("weak", "zone")):
                 continue
-            first, weak = not any(q["count"] for q in me["open"]), gr in ("weak", "zone")
+            if same:  # الأقوى بنفس الشمعة ياخذ مكان الضعيفة، حتى ما يوصل إشعارين
+                me["open"].remove(same)
+                say[:] = [v for v in say if not (v.startswith("PUSH|🔔") and f"({GR[same['grade']]})" in v)]
+            first = not any(q["count"] for q in me["open"])
             tr = dict(id=key, name=kinds[k][0], d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - dd * risk, 1),
                       target=round(live + dd * S.PARTIAL * risk, 1), count=first and not weak)
             me["open"].append(tr)

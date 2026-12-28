@@ -219,10 +219,10 @@ def plan_changes(st, plans, now, say):
         for k, q in new.items():
             if k not in old:
                 st["changes"].append({"t": now, "kind": "add", "text": f"{q['side']} {q['name']} ({TF(q['grade'])}، {GR[q['grade']]}) عند {p(q['level'])}"})
-                loud = q["fit"] and q["grade"] in ("strong", "medium") and now - st["told"].get(k, 0) > 21600
+                loud = now - st["told"].get(k, 0) > 21600  # كل خطة جديدة، حتى الأكبر من الرصيد والضعيفة
                 if loud:
                     st["told"][k] = now
-                say.append(f"{'PUSH' if loud else 'INFO'}|➕ خطة جديدة {q['side']}، {TF(q['grade'])} ({GR[q['grade']]}): {q['name']}. تتفعل إذا {q['cond']}")
+                say.append(f"{'PUSH' if loud else 'INFO'}|➕ خطة جديدة {q['side']}، {TF(q['grade'])} ({GR[q['grade']]}): {q['name']}. تتفعل إذا {q['cond']}{'' if q['fit'] else '. ' + BIG}")
     st["plans"] = {k: f"{q['side']} {q['name']} ({TF(q['grade'])})" for k, q in new.items()}
     st["changes"] = st["changes"][-12:]
 
@@ -438,8 +438,8 @@ def goals(tr):
     return [round(tr["entry"] + tr["d"] * k * S.PARTIAL * tr["risk"], 1) for k in (1, 2, 3)]
 
 
-def brief(st, plans, now, live, say):
-    """رسالة التليگرام: إشارة بأرقامها، أو "لا توجد إشارة" ويه السعر واللي ننتظره."""
+def brief(st, plans, now, live, say, bar=None):
+    """رسالة التليگرام: إشارة بأرقامها، أو "لا توجد إشارة" ويه السعر واللي ننتظره. bar = شمعة ساعة سكّرت هسه: كل الخطط، والجديدة عليها 🆕."""
     o, dot = [], lambda d: f"{'🟢' if d > 0 else '🔴'} إشارة {UP if d > 0 else DN}"
     for tr in [q for q in st["mine"]["open"] if q["t"] == now]:
         o += [f"{dot(tr['d'])} ({GR[tr['grade']]}، {TF(tr['grade'])})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}"]
@@ -452,19 +452,30 @@ def brief(st, plans, now, live, say):
         o += [f"{dot(tr['d'])} ({name})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}", "هدف: مفتوح، يوصلك وقت الخروج", f"لوت 0.01: تخسر {p(tr['risk'])}$"]
         o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + [""]
     new = bool(o)
-    note = [v[5:] for v in say if v.startswith("PUSH|") and not v.startswith(("PUSH|🔔", "PUSH|👀", "PUSH|🏛️ إشارة", "PUSH|🌊 إشارة"))]
+    note = [v[5:] for v in say if v.startswith("PUSH|") and not v.startswith(("PUSH|🔔", "PUSH|👀", "PUSH|➕", "PUSH|🏛️ إشارة", "PUSH|🌊 إشارة"))]
     o = [v for q in note for v in (q, "")] + o
+    brk = lambda q: q["id"].endswith(("break24", "squeeze"))
+    known, near = st.get("hour"), sorted(plans, key=lambda q: abs(q["dist"]))
+    fresh = {q["id"] for q in plans if known is not None and q["id"] not in known}
+
+    def row(q):
+        what = f"كسر {p(q['level'])}" if brk(q) else f"رفض عند {p(q['level'])}"
+        return (f"{'🆕' if q['id'] in fresh else '•'} {q['side']} {what} ({TF(q['grade'])}{'، ضعيفة' if q['grade'] in ('weak', 'zone') else ''}): ستوب {p(q['stop'])}، هدف {p(q['tp1'])}"
+                f"{'' if q['fit'] else f' ⚠️ أكبر من رصيدك، تخسر {p(q["risk"])}$'}")
+    gone = [f"❌ انلغت: {v}" for k, v in (known or {}).items() if k not in st["plans"]] if bar else []
     if new:
-        return o[:-1]
+        return o + [row(q) for q in near if q["id"] in fresh] + gone if fresh or gone else o[:-1]
     o += ["⚪ لا توجد إشارة", f"السعر: {p(live)}"]
-    wait, brk = [], lambda q: q["id"].endswith(("break24", "squeeze"))
+    if bar:
+        o += [f"📋 الخطط بعد إغلاق ساعة {clock(bar)}:"] + [row(q) for q in near] + gone
+    wait = []
     for f in (brk, lambda q: not brk(q)):
         q = min((q for q in plans if f(q)), key=lambda q: abs(q["dist"]), default=None)
         if q and brk(q):
             wait.append(f"• كسر {p(q['level'])} لل{q['side']} (إغلاق شمعة {TF(q['grade'])[5:]} {'تحته' if q['d'] < 0 else 'فوگه'})")
         elif q:
             wait.append(f"• شمعة رفض عند {p(q['level'])} لل{q['side']} ({TF(q['grade'])}{'، ضعيفة' if q['grade'] in ('weak', 'zone') else ''})")
-    o += ["بانتظار:"] * bool(wait) + wait
+    o += (["بانتظار:"] * bool(wait) + wait + [row(q) for q in near if q["id"] in fresh]) if not bar else []
     for tr in st["mine"]["open"]:
         g = (live - tr["entry"]) * tr["d"]
         o.append(f"📌 {UP if tr['d'] > 0 else DN} مفتوحة من {p(tr['entry'])}: {'ربح' if g >= 0 else 'خسارة'} {p(abs(g))}$، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}")
@@ -674,6 +685,7 @@ def main():
             held[slot] = tr = dict(id=k, name=name, d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=round(risk, 1),
                                    stop=round(live - dd * risk, 1), best=0., half=False)
 
+    bar = int(T.timestamp()) if st["last_bar"] and int(T.timestamp()) > st["last_bar"] else None  # شمعة ساعة سكّرت من آخر فحص
     signal(x, sg, st["last_bar"], S.SETUPS)
     signal(x15, sg15, st["last_q"], S.QUICK, "quick")
     signal(x15, S.zone_signals(x15), st["last_q"], S.ZONES, "zone")
@@ -754,6 +766,9 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     clean = lambda o: {k: clean(v) for k, v in o.items()} if isinstance(o, dict) else [clean(v) for v in o] if isinstance(o, list) else None if isinstance(o, float) and not math.isfinite(o) else o
     json.dump(clean(data), open(OUT, "w"), ensure_ascii=False, separators=(",", ":"), default=float)
+    msg = brief(st, plans, now, live, say, bar)
+    if bar or "hour" not in st:
+        st["hour"] = dict(st["plans"])  # حتى نعرف شنو الجديد والملغي بالساعة الجاية
     st["saved"], changed = now, signature(st) != before or not os.path.exists(STATE)
     for f in [live_file] + [STATE] * changed:
         json.dump(st, open(f, "w"), ensure_ascii=False, indent=1, default=float)
@@ -791,7 +806,7 @@ def main():
     if bad:
         print("مصادر ناقصة: " + ", ".join(bad))
     print("\n".join(say) or "ماكو حدث جديد")
-    print("\n".join("TG|" + v for v in brief(st, plans, now, live, say)))
+    print("\n".join("TG|" + v for v in msg))
     if changed:
         print("STATE_CHANGED")
 

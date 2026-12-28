@@ -441,18 +441,20 @@ def goals(tr):
 def brief(st, plans, now, live, say, bar=None):
     """رسالة التليگرام: إشارة بأرقامها، أو "لا توجد إشارة" ويه السعر واللي ننتظره. bar = شمعة ساعة سكّرت هسه: كل الخطط، والجديدة عليها 🆕."""
     o, dot = [], lambda d: f"{'🟢' if d > 0 else '🔴'} إشارة {UP if d > 0 else DN}"
-    for tr in [q for q in st["mine"]["open"] if q["t"] == now]:
+    rep = st["mine"].get("again")
+    fired = [q for q in st["mine"]["open"] if q["t"] == now]
+    for tr in fired or [q for q in [rep] if q and q["t"] == now]:
         o += [f"{dot(tr['d'])} ({GR[tr['grade']]}، {TF(tr['grade'])})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}"]
         o += [f"هدف {n}: {p(v)}" for n, v in zip(("أول", "ثاني", "ثالث"), goals(tr))]
         o += [f"لوت 0.01: تخسر {p(tr['risk'])}$، تربح {p(S.PARTIAL * tr['risk'])}$ بالأول"]
-        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + ["⚠️ ضعيفة، الأحسن تعبرها"] * (tr["grade"] in ("weak", "zone")) + [""]
+        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + ["⚠️ ضعيفة، الأحسن تعبرها"] * (tr["grade"] in ("weak", "zone")) + [v for v in [tr.get("again")] if v] + [""]
     big = [("المجلس، " + ("فريم الربع" if k == "15min" else "فريم الساعة"), q | {"d": 1}) for k, q in st["council"]["open"].items()]
     big += [("صيّاد الموجات، فريم الربع", st["wave"]["open"])] if st["wave"]["open"] else []
     for name, tr in [q for q in big if q[1]["t"] == now]:
         o += [f"{dot(tr['d'])} ({name})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}", "هدف: مفتوح، يوصلك وقت الخروج", f"لوت 0.01: تخسر {p(tr['risk'])}$"]
         o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + [""]
     new = bool(o)
-    note = [v[5:] for v in say if v.startswith("PUSH|") and not v.startswith(("PUSH|🔔", "PUSH|👀", "PUSH|➕", "PUSH|🏛️ إشارة", "PUSH|🌊 إشارة"))]
+    note = [v[5:] for v in say if v.startswith("PUSH|") and not v.startswith(("PUSH|🔔", "PUSH|🔁", "PUSH|👀", "PUSH|➕", "PUSH|🏛️ إشارة", "PUSH|🌊 إشارة"))]
     o = [v for q in note for v in (q, "")] + o
     brk = lambda q: q["id"].endswith(("break24", "squeeze"))
     known, near = st.get("hour"), sorted(plans, key=lambda q: abs(q["dist"]))
@@ -639,19 +641,36 @@ def main():
             gr, risk = fast or S.grade(k, dd), round(kinds[k][1] * float(X.atr4[t]), 1)
             late, key = (live - float(X.close[t])) * dd, ("q_" if fast == "quick" else "") + k
             fit, weak, same = ok((k, dd)), gr in ("weak", "zone"), next((q for q in me["open"] if q["t"] == now), None)
-            if now - ts > wait or late > risk or late < -.8 * risk or any(q["id"] == key for q in me["open"]) or same and better(gr, fit) <= better(same["grade"], same["fit"]):
+            if now - ts > wait or late > risk or late < -.8 * risk:
                 continue
+            rep = me.get("again") if me.get("again", {}).get("t") == now else None  # تكرار انرسل بنفس الفحص
+            if (same or rep) and better(gr, fit) <= better((same or rep)["grade"], (same or rep)["fit"]):
+                continue
+            olds = sorted((q for q in me["open"] if q is not same and q["d"] == dd), key=lambda q: abs(live - q["entry"]))
+            near = next((q for q in olds if abs(live - q["entry"]) <= .5 * min(risk, q["risk"])), None)
+            old = near or next((q for q in olds if q["id"] == key), None)
+            again = rep["again"] if rep else "" if not old else (f"🔁 {'نفس الإشارة القديمة' if near else 'سعر جديد، بس نفس نوع الصفقة القديمة'} "
+                                                                  f"({UP if dd > 0 else DN} من {p(old['entry'])}، بعدها مفتوحة). إذا أنت داخل، لا تدخل مرة ثانية")
             if same:  # الأقوى بنفس الشمعة ياخذ مكان الضعيفة، حتى ما يوصل إشعارين
                 me["open"].remove(same)
-                say[:] = [v for v in say if not v.startswith("PUSH|🔔")]
+                say[:] = [v for v in say if not v.startswith(("PUSH|🔔", "PUSH|🔁"))]
             first = all(q["grade"] in ("weak", "zone") for q in me["open"])
             tr = dict(id=key, name=kinds[k][0], d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - dd * risk, 1),
                       target=round(live + dd * S.PARTIAL * risk, 1), fit=fit, count=fit and not weak and not any(q["count"] for q in me["open"]))
+            goal = f"دخول {p(live)}، ستوب {p(tr['stop'])}، أهداف {' / '.join(p(v) for v in goals(tr))}"
+            if again:
+                tr["again"] = again
+                say[:] = [v for v in say if not v.startswith("PUSH|🔁")] + [f"PUSH|{again}. {TF(gr)}: {goal}.{'' if fit else ' ' + BIG + '.'}"]
+            if any(q["id"] == key for q in me["open"]):  # نفس القاعدة بعدها مفتوحة: نبلّغ بس، بلا صفقة ثانية بالسجل
+                me["again"] = tr
+                return
             me["open"].append(tr)
+            if again:
+                return
             note = " الأحسن تعبرها." if weak else "" if first else " إذا صفقتك السابقة بعدها مفتوحة، لا تدخل."
             if dd > 0 and not fast and ups[1] >= 22 and ups[3] >= seats["day"]:
                 note += f" المجلس موافق ({ups[1]} من 24)."
-            say.append(f"PUSH|🔔 إشارة {UP if dd > 0 else DN} {'تناسب رصيدك، ' if fit else ''}{TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، أهداف {' / '.join(p(v) for v in goals(tr))}. "
+            say.append(f"PUSH|🔔 إشارة {UP if dd > 0 else DN} {'تناسب رصيدك، ' if fit else ''}{TF(gr)} ({GR[gr]}): {goal}. "
                        f"لوت 0.01: تخسر {p(risk)}$ أو تربح {p(S.PARTIAL * risk)}$ بالأول.{'' if fit else ' ' + BIG + '.'}{note}{extra}")
             return
 

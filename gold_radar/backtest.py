@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 import setups as S
+import targets
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COST = .00012  # سبريد + انزلاق كنسبة من السعر (≈ 0.43$ على 3,600)
@@ -73,18 +74,19 @@ def run():
     ok = lambda k, d: S.grade(k, d) != "weak"
 
     def small():
-        """رصيد صغير: إشارات الساعة والربع سوا (بدون الضعيفة)، صفقة وحدة بكل مرة، الستوب يتحمله الرصيد، وتطلع كلها بالهدف الأول."""
+        """رصيد صغير: إشارات الساعة والربع سوا (بدون الضعيفة)، صفقة وحدة بكل مرة، الستوب يتحمله الرصيد، وتطلع كلها بالهدف الثاني من الشارت."""
+        lv = targets.build(b, b15)
         E, out, busy = [], [], 0
-        for x_, sg_, kinds, hold, use in ((x, sg, S.SETUPS, S.HOLD, ok), (x15, sg15, S.QUICK, S.QUICK_HOLD, lambda k, d: True)):
+        for x_, sg_, kinds, hold, gr, use in ((x, sg, S.SETUPS, S.HOLD, "medium", ok), (x15, sg15, S.QUICK, S.QUICK_HOLD, "quick", lambda k, d: True)):
             a = x_.atr4.to_numpy()
             for i in np.nonzero(sg_.to_numpy().any(axis=1))[0]:
-                E += [(int(sg_.index[i].timestamp()), hold, int(v), a[i] * kinds[k][1]) for k, v in sg_.iloc[i].items() if v and k in kinds and use(k, v)]
-        for t, hold, d, r in sorted(E, key=lambda q: q[0]):
+                E += [(int(sg_.index[i].timestamp()), hold, gr, int(v), a[i] * kinds[k][1]) for k, v in sg_.iloc[i].items() if v and k in kinds and use(k, v)]
+        for t, hold, gr, d, r in sorted(E, key=lambda q: q[0]):
             j = np.searchsorted(T, t + 300)
             if t < busy or j >= len(T) - 2 or T[j] - t > 7200 or not S.fits(r, O[j]):
                 continue
             e, end = O[j], min(j + hold * 12, len(T) - 1)
-            tr = dict(d=d, stop=e - d * r, target=e + d * S.PARTIAL * r)
+            tr = dict(d=d, stop=e - d * r, target=targets.goals(lv, t, e, d, r, gr)[:2][-1]["p"])
             for q in range(j, end):
                 if (z := S.full_step(tr, O[q], H[q], L[q])) is not None:
                     break

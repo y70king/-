@@ -33,7 +33,8 @@ def bot(name, **data):
 def send(text, quiet):
     c = conf()
     if not token:
-        out = call(f"{CMB}?" + urllib.parse.urlencode({"user": c["user"], "text": text[:1200]}))
+        # سيرفر CallMeBot يرفض النص اللي بيه علامة الدولار ويه أقواس (403)، فنكتبها كلمة
+        out = call(f"{CMB}?" + urllib.parse.urlencode({"user": c["user"], "text": text.replace("$", " دولار")[:1200]}))
         if "Permission denied" in out:
             return "البوت ما عنده إذن، لازم المستخدم يضغط Start"
         return "الخدمة رجعت خطأ" if "Error" in out else ""
@@ -54,12 +55,17 @@ if push:
     text = "\n\n".join(v[5:].strip() for v in text.splitlines() if v.startswith("PUSH|"))
 text = text.strip()[:4000]
 if text and (token or conf().get("user")):
-    for wait in (0, 5):
+    for wait in (0, 4, 8, 15, 25):  # CallMeBot يرفض مرات بـ503 "طلبات هواية"، فنعيد بفاصل أطول
         time.sleep(wait)
         try:
             why = send(text, not push)
         except urllib.error.HTTPError as e:
             why = f"HTTP {e.code}"
+            if e.code not in (429, 500, 502, 503, 504):
+                break
+        except TimeoutError:  # ممكن وصلت، فلا نعيد حتى ما تتكرر
+            why = "ما رد بالوقت، ممكن وصلت"
+            break
         except (OSError, ValueError, KeyError) as e:
             why = type(e).__name__
         if not why:

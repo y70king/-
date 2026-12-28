@@ -230,6 +230,7 @@ def plan_changes(st, plans, now, say):
 GR = {"strong": "قوية", "medium": "متوسطة", "weak": "ضعيفة", "quick": "سريعة", "zone": "ضعيفة"}
 TF = lambda gr: "فريم الربع" if gr in ("quick", "zone") else "فريم الساعة"  # الشمعة اللي تتفعل عليها الخطة
 RANK = ["strong", "medium", "quick", "zone", "weak"]
+BIG = "⚠️ أكبر من رصيدك"
 hold = lambda slot: S.QUICK_HOLD if slot in ("quick", "zone") else S.HOLD
 
 
@@ -287,7 +288,7 @@ def follow(tr, b5, hours):
 
 
 def follow_mine(me, b5, say):
-    """الإشارات اللي انرسلت لأنها تناسب حجم الحساب: لوت 0.01 تطلع كلها بالستوب لو بالهدف الأول."""
+    """كل إشارة انرسلت، تناسب حجم الحساب أو أكبر منه (fit): لوت 0.01 تطلع كلها بالستوب لو بالهدف الأول."""
     for tr in list(me["open"]):
         out = why = None
         for t, q in b5[b5.index > pd.Timestamp(tr["seen"], unit="s", tz="UTC")].iterrows():
@@ -303,7 +304,7 @@ def follow_mine(me, b5, say):
         why = why or ("وصلت الهدف" if out == tr["target"] else "انضرب الستوب")
         say.append(f"PUSH|{'✅' if g > 0 else '🛑'} {UP if tr['d'] > 0 else DN} الذهب من {p(tr['entry'])}، {TF(tr['grade'])}: {why} عند {p(out)}، "
                    f"{'ربح' if g > 0 else 'خسارة'} حوالي {p(abs(g))}$ بلوت 0.01.{'' if why == 'انضرب الستوب' else ' سكّرها كلها إذا بعدها مفتوحة'}")
-        me["log"].append({k: tr[k] for k in ("t", "id", "d", "grade", "entry", "risk", "count")} | {"exit": round(out, 1), "usd": round(g - .00012 * tr["entry"], 2), "end": tr["seen"]})
+        me["log"].append({k: tr[k] for k in ("t", "id", "d", "grade", "entry", "risk", "count")} | {"fit": tr.get("fit", True), "exit": round(out, 1), "usd": round(g - .00012 * tr["entry"], 2), "end": tr["seen"]})
         me["open"].remove(tr)
 
 
@@ -361,7 +362,7 @@ def council_watch(st, b15, g, b5, live, now, extra, say):
                     break
             if out is not None:
                 usd = out - tr["entry"]
-                say.append(f"{'PUSH' if tr['fit'] else 'INFO'}|🏛️ {'✅' if usd > 0 else '🛑'} شراء المجلس من {p(tr['entry'])}، {name}: {why} عند {p(out)}، "
+                say.append(f"{'PUSH' if tr.get('sent', tr['fit']) else 'INFO'}|🏛️ {'✅' if usd > 0 else '🛑'} شراء المجلس من {p(tr['entry'])}، {name}: {why} عند {p(out)}، "
                            f"{'ربح' if usd > 0 else 'خسارة'} حوالي {p(abs(usd))}$ بلوت 0.01.{'' if why == 'انضرب الستوب' else ' سكّرها إذا بعدها مفتوحة'}")
                 me["log"].append({"t": tr["t"], "tf": tf, "entry": tr["entry"], "risk": tr["risk"], "exit": round(out, 1), "usd": round(usd - K.COST * tr["entry"], 2), "why": why, "end": tr["seen"]})
                 del me["open"][tf]
@@ -375,9 +376,9 @@ def council_watch(st, b15, g, b5, live, now, extra, say):
                 say.append(f"INFO|إشارة شراء المجلس، {name}، من شمعة {clock(ts)} فاتت. لا تلحقها")
                 continue
             fit = S.fits(risk, live)
-            me["open"][tf] = dict(t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - risk, 1), fit=fit)
-            say.append(f"{'PUSH' if fit else 'INFO'}|🏛️ إشارة شراء من المجلس، {name}: {up(votes[tf].iloc[i])} من {len(votes[tf].columns)} مؤشر متفقين. دخول {p(live)}، ستوب {p(live - risk)} "
-                       f"(تخسر {p(risk)}$ بلوت 0.01). ماكو هدف ثابت، يوصلك إشعار وقت الخروج.{extra}")
+            me["open"][tf] = dict(t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - risk, 1), fit=fit, sent=True)
+            say.append(f"PUSH|🏛️ إشارة شراء من المجلس، {name}: {up(votes[tf].iloc[i])} من {len(votes[tf].columns)} مؤشر متفقين. دخول {p(live)}، ستوب {p(live - risk)} "
+                       f"(تخسر {p(risk)}$ بلوت 0.01). ماكو هدف، يوصلك وقت الخروج.{'' if fit else ' ' + BIG + '.'}{extra}")
     try:
         test = json.load(open(os.path.join(HERE, "council.json")))
     except FileNotFoundError:
@@ -407,12 +408,12 @@ def wave_watch(st, b15, g, b5, live, now, extra, say):
         lock = (tr["stop"] - tr["entry"]) * tr["d"]
         if out is not None:
             usd = (out - tr["entry"]) * tr["d"]
-            say.append(f"{'PUSH' if tr['fit'] else 'INFO'}|🌊 {'✅' if usd > 0 else '🛑'} خلصت موجة ال{side} من {p(tr['entry'])}: طلعت عند {p(out)}، {'ربح' if usd > 0 else 'خسارة'} حوالي {p(abs(usd))}$ بلوت 0.01")
+            say.append(f"{'PUSH' if tr.get('sent', tr['fit']) else 'INFO'}|🌊 {'✅' if usd > 0 else '🛑'} خلصت موجة ال{side} من {p(tr['entry'])}: طلعت عند {p(out)}، {'ربح' if usd > 0 else 'خسارة'} حوالي {p(abs(usd))}$ بلوت 0.01")
             me["log"].append({k: tr[k] for k in ("t", "d", "entry", "risk")} | {"exit": round(out, 1), "usd": round(usd, 1), "end": tr["seen"]})
             me["open"] = tr = None
         elif lock - tr["told"] >= tr["risk"] - 1e-9:
             tr["told"] = lock
-            say.append(f"{'PUSH' if tr['fit'] else 'INFO'}|🌊 حرّك ستوب موجة ال{side} (من {p(tr['entry'])}) لـ {p(tr['stop'])}. " + (f"هسه ربح {p(lock)}$ مضمون بلوت 0.01 إذا ما صارت فجوة" if lock > 0 else f"صار أقصى خسارة {p(-lock)}$ بلوت 0.01"))
+            say.append(f"{'PUSH' if tr.get('sent', tr['fit']) else 'INFO'}|🌊 حرّك ستوب موجة ال{side} (من {p(tr['entry'])}) لـ {p(tr['stop'])}. " + (f"هسه ربح {p(lock)}$ مضمون بلوت 0.01 إذا ما صارت فجوة" if lock > 0 else f"صار أقصى خسارة {p(-lock)}$ بلوت 0.01"))
     last, me["last"] = me["last"], int(b15.index[-1].timestamp())
     for i in np.nonzero((s.to_numpy() == d) & (d != 0) & (b15.index.as_unit("s").asi8 > last))[0][-1:] if last and not tr else []:
         ts, risk = int(b15.index[i].timestamp()), round(V.RULE["stop"] * float(F.atr(b15).iloc[i]), 1)
@@ -421,8 +422,8 @@ def wave_watch(st, b15, g, b5, live, now, extra, say):
             say.append(f"INFO|إشارة صيّاد الموجات من شمعة {clock(ts)} فاتت، يا متأخرة يا السوق توه فاتح. لا تلحقها")
             continue
         fit, side = S.fits(risk, live), UP if d > 0 else DN
-        me["open"] = tr = dict(t=now, seen=now, d=d, entry=round(live, 1), risk=risk, stop=round(live - d * risk, 1), best=0., told=-risk, fit=fit)
-        say.append(f"{'PUSH' if fit else 'INFO'}|🌊 إشارة {side}، صيّاد الموجات، فريم الربع: دخول {p(live)}، ستوب {p(tr['stop'])} (تخسر {p(risk)}$ بلوت 0.01). ماكو هدف، تمشي أيام ويوصلك وين تحرّك الستوب.{extra}")
+        me["open"] = tr = dict(t=now, seen=now, d=d, entry=round(live, 1), risk=risk, stop=round(live - d * risk, 1), best=0., told=-risk, fit=fit, sent=True)
+        say.append(f"PUSH|🌊 إشارة {side}، صيّاد الموجات، فريم الربع: دخول {p(live)}، ستوب {p(tr['stop'])} (تخسر {p(risk)}$ بلوت 0.01). ماكو هدف، يوصلك وين تحرّك الستوب.{'' if fit else ' ' + BIG + '.'}{extra}")
     level = float((lo if d < 0 else hi).iloc[-1])
     try:
         test = json.load(open(os.path.join(HERE, "wave.json")))
@@ -581,26 +582,28 @@ def main():
     figs = [q | {"tf": "فريم الساعة"} for q in shapes.recent(g[-1200:], 24)] + [q | {"tf": "فريم الربع"} for q in shapes.recent(b15[-1200:], 32)]
 
     def mine(X, t, hit, kinds, fast, wait):
-        """إشعار الإشارة: أول قاعدة ستوبها يتحمله حجم الحساب. الضعيفة تنرسل بعلامتها وما تنحسب بسجل الرصيد."""
+        """إشعار كل إشارة، وحدة لكل شمعة: غير الضعيفة أول، وبعدها اللي تناسب حجم الحساب. الأكبر من الحساب والضعيفة تنرسل بعلامتها وما تنحسب بسجل الرصيد."""
         me, ts = st["mine"], int(t.timestamp())
-        for k, dd in hit:
+        better = lambda gr, fit: (gr not in ("weak", "zone"), fit)
+        ok = lambda h: S.fits(round(kinds[h[0]][1] * float(X.atr4[t]), 1), live)
+        for k, dd in sorted(hit, key=lambda h: better(fast or S.grade(*h), ok(h)), reverse=True):
             gr, risk = fast or S.grade(k, dd), round(kinds[k][1] * float(X.atr4[t]), 1)
             late, key = (live - float(X.close[t])) * dd, ("q_" if fast == "quick" else "") + k
-            weak, same = gr in ("weak", "zone"), next((q for q in me["open"] if q["t"] == now), None)
-            if not S.fits(risk, live) or now - ts > wait or late > risk or late < -.8 * risk or any(q["id"] == key for q in me["open"]) or same and (weak or same["grade"] not in ("weak", "zone")):
+            fit, weak, same = ok((k, dd)), gr in ("weak", "zone"), next((q for q in me["open"] if q["t"] == now), None)
+            if now - ts > wait or late > risk or late < -.8 * risk or any(q["id"] == key for q in me["open"]) or same and better(gr, fit) <= better(same["grade"], same["fit"]):
                 continue
             if same:  # الأقوى بنفس الشمعة ياخذ مكان الضعيفة، حتى ما يوصل إشعارين
                 me["open"].remove(same)
-                say[:] = [v for v in say if not (v.startswith("PUSH|🔔") and f"({GR[same['grade']]})" in v)]
-            first = not any(q["count"] for q in me["open"])
+                say[:] = [v for v in say if not v.startswith("PUSH|🔔")]
+            first = all(q["grade"] in ("weak", "zone") for q in me["open"])
             tr = dict(id=key, name=kinds[k][0], d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - dd * risk, 1),
-                      target=round(live + dd * S.PARTIAL * risk, 1), count=first and not weak)
+                      target=round(live + dd * S.PARTIAL * risk, 1), fit=fit, count=fit and not weak and not any(q["count"] for q in me["open"]))
             me["open"].append(tr)
             note = " الأحسن تعبرها." if weak else "" if first else " إذا صفقتك السابقة بعدها مفتوحة، لا تدخل."
             if dd > 0 and not fast and ups[1] >= 22 and ups[3] >= seats["day"]:
                 note += f" المجلس موافق ({ups[1]} من 24)."
-            say.append(f"PUSH|🔔 إشارة {UP if dd > 0 else DN} تناسب رصيدك، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}. "
-                       f"لوت 0.01: تخسر {p(risk)}$ أو تربح {p(S.PARTIAL * risk)}$.{note}{extra}")
+            say.append(f"PUSH|🔔 إشارة {UP if dd > 0 else DN} {'تناسب رصيدك، ' if fit else ''}{TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}. "
+                       f"لوت 0.01: تخسر {p(risk)}$ أو تربح {p(S.PARTIAL * risk)}$.{'' if fit else ' ' + BIG + '.'}{note}{extra}")
             return
 
     def signal(X, G, last, kinds, fast=None):
@@ -632,8 +635,6 @@ def main():
                 continue
             held[slot] = tr = dict(id=k, name=name, d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=round(risk, 1),
                                    stop=round(live - dd * risk, 1), best=0., half=False)
-            if not S.fits(risk, live):
-                say.append(f"INFO|إشارة {side} أكبر من رصيدك، {TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، تخسر {p(risk)}$ بلوت 0.01. {name}")
 
     signal(x, sg, st["last_bar"], S.SETUPS)
     signal(x15, sg15, st["last_q"], S.QUICK, "quick")
@@ -647,7 +648,7 @@ def main():
     for q in plans:
         q["fit"] = S.fits(q["risk"], live)
     plan_changes(st, plans, now, say)
-    busy = {q["id"] for q in st["mine"]["open"]} | {("q_" if n == "quick" else "") + q["id"] for n, q in held.items() if not S.fits(q["risk"], live)}
+    busy = {q["id"] for q in st["mine"]["open"]}
     plans = [q for q in plans if q["ready"] and q["id"] not in busy]  # الملغية والمفتوحة تنشال من اللوحة
     for a, b in (("break24", "squeeze"), ("q_break24", "q_squeeze")):  # نفس المستوى لقاعدتين = خطة وحدة بتأكيدين
         a, b = (next((q for q in plans if q["id"] == k), None) for k in (a, b))
@@ -655,11 +656,11 @@ def main():
             a["name"] += " + انضغاط"
             plans.remove(b)
     plans.sort(key=lambda q: (not q["fit"], RANK.index(q["grade"]), abs(q["dist"])))
-    # تنبيه القرب: مرة وحدة كل 12 ساعة لكل خطة ساعة تناسب الرصيد
+    # تنبيه القرب: مرة وحدة كل 12 ساعة لكل خطة ساعة
     for q in plans:
-        if q["fit"] and q["grade"] in ("strong", "medium") and abs(q["dist"]) < max(8, .2 * r.atr4) and now - st["near"].get(q["id"], 0) > 43200:
+        if q["grade"] in ("strong", "medium") and abs(q["dist"]) < max(8, .2 * r.atr4) and now - st["near"].get(q["id"], 0) > 43200:
             st["near"][q["id"]] = now
-            say.append(f"PUSH|👀 استعد: الذهب {p(live)} قريب من خطة {q['side']}، {TF(q['grade'])} ({q['name']}). تتفعل إذا {q['cond']}")
+            say.append(f"PUSH|👀 استعد: الذهب {p(live)} قريب من خطة {q['side']}، {TF(q['grade'])} ({q['name']}). تتفعل إذا {q['cond']}{'' if q['fit'] else '. ⚠️ أكبر من رصيدك'}")
             break
     if soon and st.get("news_t") != soon[0]["t"] and soon[0]["t"] > now:
         st["news_t"] = soon[0]["t"]
@@ -740,7 +741,7 @@ def main():
         print(f"تجربة شراء مو للدخول، {TF(q['grade'])}: {q['cond']} (يبعد {q['dist']:+.1f}$)")
     print("مناطق: " + "، ".join(f"{'قمم' if z['d'] > 0 else 'قيعان'} {p(z['lo'])}-{p(z['hi'])} ({len(z['points'])})" for z in data["zones"]) + " | " + "، ".join(f"{q['name']} {p(q['hi'])}/{p(q['lo'])}" for q in data["periods"]))
     for tr in st["mine"]["open"]:
-        print(f"إشارة رصيدك مفتوحة {GR[tr['grade']]}: {UP if tr['d'] > 0 else DN} من {p(tr['entry'])}، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}، هسه {(live - tr['entry']) * tr['d']:+.1f}$")
+        print(f"إشارة{' رصيدك' if tr.get('fit', True) else ' (أكبر من رصيدك)'} مفتوحة {GR[tr['grade']]}: {UP if tr['d'] > 0 else DN} من {p(tr['entry'])}، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}، هسه {(live - tr['entry']) * tr['d']:+.1f}$")
     for k, tr in st["council"]["open"].items():
         print(f"شراء المجلس مفتوحة، {'فريم الربع' if k == '15min' else 'فريم الساعة'}: من {p(tr['entry'])}، ستوب {p(tr['stop'])}، هسه {live - tr['entry']:+.1f}$")
     for tr in st["trades"].values():

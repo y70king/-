@@ -7,6 +7,7 @@ evolution/data/*_5m.csv.gz
 gold_radar/dashboard/data.json
 gold_radar/cache/
 gold_radar/.lock
+gold_radar/.telegram
 gold_radar/.watch.*
 gold_radar/state.live.json
 gold_radar/.queue*

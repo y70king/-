@@ -1,0 +1,67 @@
+"""يرسل نص للتليگرام. النص من stdin: كامل، أو سطور PUSH بس ويه --push (من watch.sh).
+طريقتين: TELEGRAM_TOKEN بمتغيرات البيئة (بوت المستخدم)، أو سطر user=@الاسم بملف .telegram (خدمة CallMeBot، بدون رمز).
+بدون وحدة منهن ما يسوي شي. الاسم والرمز ورقم المحادثة ما ينكتبن بالمستودع ولا بالناتج."""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".telegram")
+API, CMB = os.environ.get("TELEGRAM_API", "https://api.telegram.org"), os.environ.get("CALLMEBOT_API", "https://api.callmebot.com/text.php")
+token = os.environ.get("TELEGRAM_TOKEN", "").strip()
+
+
+def conf():
+    try:
+        return dict(v.strip().split("=", 1) for v in open(CONF) if "=" in v)
+    except FileNotFoundError:
+        return {}
+
+
+def call(url, data=None):
+    with urllib.request.urlopen(url, urllib.parse.urlencode(data).encode() if data else None, timeout=40) as r:
+        return r.read().decode(errors="replace")
+
+
+def bot(name, **data):
+    return json.loads(call(f"{API}/bot{token}/{name}", data))["result"]
+
+
+def send(text, quiet):
+    c = conf()
+    if not token:
+        out = call(f"{CMB}?" + urllib.parse.urlencode({"user": c["user"], "text": text[:1200]}))
+        if "Permission denied" in out:
+            return "البوت ما عنده إذن، لازم المستخدم يضغط Start"
+        return "الخدمة رجعت خطأ" if "Error" in out else ""
+    if "chat" not in c:  # أول محادثة خاصة ضغطت Start
+        chats = [str(u["message"]["chat"]["id"]) for u in bot("getUpdates", timeout=0) if u.get("message", {}).get("chat", {}).get("type") == "private"]
+        if not chats:
+            return "لازم المستخدم يضغط Start بالبوت"
+        c["chat"] = chats[0]
+        with open(CONF, "a") as f:
+            f.write(f"chat={chats[0]}\n")
+    bot("sendMessage", chat_id=c["chat"], text=text, disable_notification=json.dumps(quiet))
+    return ""
+
+
+push = "--push" in sys.argv
+text = sys.stdin.read()
+if push:
+    text = "\n\n".join(v[5:].strip() for v in text.splitlines() if v.startswith("PUSH|"))
+text = text.strip()[:4000]
+if text and (token or conf().get("user")):
+    for wait in (0, 5):
+        time.sleep(wait)
+        try:
+            why = send(text, not push)
+        except urllib.error.HTTPError as e:
+            why = f"HTTP {e.code}"
+        except (OSError, ValueError, KeyError) as e:
+            why = type(e).__name__
+        if not why:
+            break
+    print(f"TELEGRAM_FAILED|{why}" if why else "TELEGRAM_SENT")

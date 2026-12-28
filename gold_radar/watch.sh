@@ -11,8 +11,8 @@ while :; do
     [ $code -eq 0 ] && break; sleep 20
   done
   [ $code -ne 0 ] && out="ERROR|$(echo "$out" | tail -4)"
-  wa=$(echo "$out" | timeout 90 python3 whatsapp.py 2>/dev/null 9>&-); [ -n "$wa" ] && out="$out
-$wa"
+  tg=$(echo "$out" | timeout 100 python3 telegram.py --push 2>/dev/null 9>&-); [ -n "$tg" ] && out="$out
+$tg"
   if echo "$out" | grep -q '^STATE_CHANGED'; then
     git add state.json && git commit -q -m "Update gold radar state
 

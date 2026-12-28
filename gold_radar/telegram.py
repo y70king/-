@@ -1,4 +1,4 @@
-"""يرسل نص للتليگرام. النص من stdin: كامل، أو سطور PUSH بس ويه --push (من watch.sh).
+"""يرسل نص للتليگرام. النص من stdin: كامل، أو سطور TG بس ويه --push (الرسالة المختصرة من radar.py، يرسلها watch.sh).
 طريقتين: TELEGRAM_TOKEN بمتغيرات البيئة (بوت المستخدم)، أو سطر user=@الاسم بملف .telegram (خدمة CallMeBot، بدون رمز).
 بدون وحدة منهن ما يسوي شي. الاسم والرمز ورقم المحادثة ما ينكتبن بالمستودع ولا بالناتج."""
 import json
@@ -52,13 +52,13 @@ def send(text, quiet):
 push = "--push" in sys.argv
 text = sys.stdin.read()
 if push:
-    text = "\n\n".join(v[5:].strip() for v in text.splitlines() if v.startswith("PUSH|"))
+    text = "\n".join(v[3:].strip() for v in text.splitlines() if v.startswith("TG|"))
 text = text.strip()[:4000]
 if text and (token or conf().get("user")):
     for wait in (0, 4, 8, 15, 25):  # CallMeBot يرفض مرات بـ503 "طلبات هواية"، فنعيد بفاصل أطول
         time.sleep(wait)
         try:
-            why = send(text, not push)
+            why = send(text, not push or text.startswith("⚪"))
         except urllib.error.HTTPError as e:
             why = f"HTTP {e.code}"
             if e.code not in (429, 500, 502, 503, 504):

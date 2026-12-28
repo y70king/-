@@ -433,6 +433,44 @@ def wave_watch(st, b15, g, b5, live, now, extra, say):
             "hi": round(float(hi.iloc[-1]), 1), "lo": round(float(lo.iloc[-1]), 1), "risk": round(V.RULE["stop"] * float(F.atr(b15).iloc[-1]), 1), "open": tr, "log": me["log"][-20:], "test": test}
 
 
+def goals(tr):
+    """الأهداف الثلاثة: 1.5 و3 و4.5 أضعاف المخاطرة. السجل يحسب الخروج كله بالأول."""
+    return [round(tr["entry"] + tr["d"] * k * S.PARTIAL * tr["risk"], 1) for k in (1, 2, 3)]
+
+
+def brief(st, plans, now, live, say):
+    """رسالة التليگرام: إشارة بأرقامها، أو "لا توجد إشارة" ويه السعر واللي ننتظره."""
+    o, dot = [], lambda d: f"{'🟢' if d > 0 else '🔴'} إشارة {UP if d > 0 else DN}"
+    for tr in [q for q in st["mine"]["open"] if q["t"] == now]:
+        o += [f"{dot(tr['d'])} ({GR[tr['grade']]}، {TF(tr['grade'])})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}"]
+        o += [f"هدف {n}: {p(v)}" for n, v in zip(("أول", "ثاني", "ثالث"), goals(tr))]
+        o += [f"لوت 0.01: تخسر {p(tr['risk'])}$، تربح {p(S.PARTIAL * tr['risk'])}$ بالأول"]
+        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + ["⚠️ ضعيفة، الأحسن تعبرها"] * (tr["grade"] in ("weak", "zone")) + [""]
+    big = [("المجلس، " + ("فريم الربع" if k == "15min" else "فريم الساعة"), q | {"d": 1}) for k, q in st["council"]["open"].items()]
+    big += [("صيّاد الموجات، فريم الربع", st["wave"]["open"])] if st["wave"]["open"] else []
+    for name, tr in [q for q in big if q[1]["t"] == now]:
+        o += [f"{dot(tr['d'])} ({name})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}", "هدف: مفتوح، يوصلك وقت الخروج", f"لوت 0.01: تخسر {p(tr['risk'])}$"]
+        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + [""]
+    new = bool(o)
+    note = [v[5:] for v in say if v.startswith("PUSH|") and not v.startswith(("PUSH|🔔", "PUSH|👀", "PUSH|🏛️ إشارة", "PUSH|🌊 إشارة"))]
+    o = [v for q in note for v in (q, "")] + o
+    if new:
+        return o[:-1]
+    o += ["⚪ لا توجد إشارة", f"السعر: {p(live)}"]
+    wait, brk = [], lambda q: q["id"].endswith(("break24", "squeeze"))
+    for f in (brk, lambda q: not brk(q)):
+        q = min((q for q in plans if f(q)), key=lambda q: abs(q["dist"]), default=None)
+        if q and brk(q):
+            wait.append(f"• كسر {p(q['level'])} لل{q['side']} (إغلاق شمعة {TF(q['grade'])[5:]} {'تحته' if q['d'] < 0 else 'فوگه'})")
+        elif q:
+            wait.append(f"• شمعة رفض عند {p(q['level'])} لل{q['side']} ({TF(q['grade'])}{'، ضعيفة' if q['grade'] in ('weak', 'zone') else ''})")
+    o += ["بانتظار:"] * bool(wait) + wait
+    for tr in st["mine"]["open"]:
+        g = (live - tr["entry"]) * tr["d"]
+        o.append(f"📌 {UP if tr['d'] > 0 else DN} مفتوحة من {p(tr['entry'])}: {'ربح' if g >= 0 else 'خسارة'} {p(abs(g))}$، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}")
+    return o
+
+
 def cached(name, fn, age=3000):
     """مصادر بطيئة التغير (تقويم، أخبار، COT): نجيبها مرة بالساعة حتى ما نثقل على مواقعها."""
     f = os.path.join(HERE, "cache", name + ".pkl")
@@ -602,8 +640,8 @@ def main():
             note = " الأحسن تعبرها." if weak else "" if first else " إذا صفقتك السابقة بعدها مفتوحة، لا تدخل."
             if dd > 0 and not fast and ups[1] >= 22 and ups[3] >= seats["day"]:
                 note += f" المجلس موافق ({ups[1]} من 24)."
-            say.append(f"PUSH|🔔 إشارة {UP if dd > 0 else DN} {'تناسب رصيدك، ' if fit else ''}{TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}. "
-                       f"لوت 0.01: تخسر {p(risk)}$ أو تربح {p(S.PARTIAL * risk)}$.{'' if fit else ' ' + BIG + '.'}{note}{extra}")
+            say.append(f"PUSH|🔔 إشارة {UP if dd > 0 else DN} {'تناسب رصيدك، ' if fit else ''}{TF(gr)} ({GR[gr]}): دخول {p(live)}، ستوب {p(tr['stop'])}، أهداف {' / '.join(p(v) for v in goals(tr))}. "
+                       f"لوت 0.01: تخسر {p(risk)}$ أو تربح {p(S.PARTIAL * risk)}$ بالأول.{'' if fit else ' ' + BIG + '.'}{note}{extra}")
             return
 
     def signal(X, G, last, kinds, fast=None):
@@ -753,6 +791,7 @@ def main():
     if bad:
         print("مصادر ناقصة: " + ", ".join(bad))
     print("\n".join(say) or "ماكو حدث جديد")
+    print("\n".join("TG|" + v for v in brief(st, plans, now, live, say)))
     if changed:
         print("STATE_CHANGED")
 

@@ -299,28 +299,23 @@ def follow(tr, b5, hours):
 
 
 def follow_mine(me, b5, say):
-    """كل إشارة انرسلت، تناسب حجم الحساب أو أكبر منه (fit): لوت 0.01 ما ينقسم، فتطلع كلها بالستوب لو بالهدف الثاني، ونبلّغ لما توصل الأول."""
+    """كل إشارة انرسلت، تناسب حجم الحساب أو أكبر منه (fit): تنغلق كلها وتنشال من المتابعة أول ما توصل الهدف الأول أو الستوب."""
     for tr in list(me["open"]):
         out = why = None
-        gs, first = tr.get("goals") or [], False
         for t, q in b5[b5.index > pd.Timestamp(tr["seen"], unit="s", tz="UTC")].iterrows():
             tr["seen"] = int(t.timestamp())
             out = S.full_step(tr, float(q.open), float(q.high), float(q.low))
             if out is None and tr["seen"] - tr["t"] > hold(tr["grade"]) * 3600:
                 out, why = float(q.close), "خلص وقتها"
-            if len(gs) > 1 and not tr.get("g1") and out in (None, tr["target"]) and (q.high - gs[0]["p"] if tr["d"] > 0 else gs[0]["p"] - q.low) >= 0:
-                tr["g1"] = first = True
             if out is not None:
                 break
         if out is None:
-            if first:
-                say.append(f"PUSH|🎯 {UP if tr['d'] > 0 else DN} الذهب من {p(tr['entry'])}، {TF(tr['grade'])}: وصل الهدف الأول {p(gs[0]['p'])}، ربح {p(abs(gs[0]['p'] - tr['entry']))}$ بلوت 0.01. اطلع بيه، أو انتظر الثاني {p(gs[1]['p'])}")
             continue
         g = (out - tr["entry"]) * tr["d"]
-        why = why or (f"وصلت الهدف{'' if len(gs) < 2 else ' الأول' if tr['target'] == gs[0]['p'] else ' الثاني'}" if out == tr["target"] else "انضرب الستوب")
-        say.append(f"PUSH|{'✅' if g > 0 else '🛑'} {UP if tr['d'] > 0 else DN} الذهب من {p(tr['entry'])}، {TF(tr['grade'])}: {why} عند {p(out)}، "
-                   f"{'ربح' if g > 0 else 'خسارة'} حوالي {p(abs(g))}$ بلوت 0.01.{'' if why == 'انضرب الستوب' else ' سكّرها كلها إذا بعدها مفتوحة'}")
-        me["log"].append({k: tr[k] for k in ("t", "id", "d", "grade", "entry", "risk", "count")} | {"ct": tr.get("ct", False), "fit": tr.get("fit", True), "g1": tr.get("g1", False), "exit": round(out, 1), "usd": round(g - .00012 * tr["entry"], 2), "end": tr["seen"]})
+        why = why or ("وصلت الهدف الأول" if out == tr["target"] else "انضرب الستوب")
+        say.append(f"PUSH|{'✅' if g > 0 else '🛑'} انغلقت: {UP if tr['d'] > 0 else DN} الذهب من {p(tr['entry'])}، {TF(tr['grade'])}. {why} عند {p(out)}، "
+                   f"{'ربح' if g > 0 else 'خسارة'} حوالي {p(abs(g))}$ بلوت 0.01.{'' if why == 'انضرب الستوب' else ' سكّرها إذا بعدها مفتوحة عندك'}")
+        me["log"].append({k: tr[k] for k in ("t", "id", "d", "grade", "entry", "risk", "count")} | {"ct": tr.get("ct", False), "fit": tr.get("fit", True), "exit": round(out, 1), "usd": round(g - .00012 * tr["entry"], 2), "end": tr["seen"]})
         me["open"].remove(tr)
 
 
@@ -474,7 +469,7 @@ def brief(st, plans, now, live, say, bar=None):
     o += (["بانتظار:"] * bool(wait) + wait + [row(q) for q in near if q["id"] in fresh]) if not bar else []
     for tr in st["mine"]["open"]:
         g = (live - tr["entry"]) * tr["d"]
-        o.append(f"📌 {UP if tr['d'] > 0 else DN} مفتوحة من {p(tr['entry'])}: {'ربح' if g >= 0 else 'خسارة'} {p(abs(g))}$، ستوب {p(tr['stop'])}، {'وصل الأول، الجاي' if tr.get('g1') else 'هدف'} {p(tr['target'] if tr.get('g1') or not tr.get('goals') else tr['goals'][0]['p'])}")
+        o.append(f"📌 {UP if tr['d'] > 0 else DN} مفتوحة من {p(tr['entry'])}: {'ربح' if g >= 0 else 'خسارة'} {p(abs(g))}$، ستوب {p(tr['stop'])}، هدف {p(tr['target'])}")
     return o
 
 
@@ -652,7 +647,7 @@ def main():
             first = all(q["grade"] in ("weak", "zone") for q in me["open"])
             tr = dict(id=key, name=kinds[k][0], d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - dd * risk, 1),
                       goals=targets.goals(lv, now, live, dd, risk, gr, ct), fit=fit, ct=ct, vs=vs, count=fit and not weak and not ct and not any(q["count"] for q in me["open"]))
-            tr["target"] = tr["goals"][:1 if ct else 2][-1]["p"]  # عكس الاتجاه يطلع كله بالأول
+            tr["target"] = tr["goals"][0]["p"]  # المتابعة تخلص بالهدف الأول
             goal = f"دخول {p(live)}، ستوب {p(tr['stop'])}، أهداف {goal_list(tr)}"
             me["open"].append(tr)
             if old:  # نفس الإشارة بس تأكدت أكثر

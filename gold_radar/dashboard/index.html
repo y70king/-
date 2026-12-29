@@ -146,8 +146,8 @@ const[v,mn]=TY[$('ty').value],all=r>=50,x=risk*v,sp=(D.price/1000+.5)*v*mn,k=hal
 function lot(risk,g){const z=size(risk,g);if(!z)return'اكتب رصيدك فوگ حتى يطلع اللوت.';
  return z.ok?`على رصيدك: لوت ${L2(z.lot)}${z.k<1?' (نص الحجم)':''}، والخسارة إذا انضرب الستوب ${usd(z.loss)}.`:`أكبر من رصيدك: أصغر لوت ${L2(z.min)} يخسر ${usd(z.loss)}، يعني <bdi>${f(z.loss/z.b*100,0)}%</bdi> من رصيدك.`}
 const weak=q=>+(q.grade==='weak'||q.grade==='zone')+(q.ct?2:0),fit=q=>!!size(q.risk,q.grade)?.ok;
-// الصفقات المفتوحة: اللي وصلت لرصيدك أول، وبعدها سجل الرادار إذا مو نفسها
-const opens=()=>{const M=D.mine?.open||[],s=new Set(M.map(t=>t.t+t.grade));return M.map(t=>({...t,me:1})).concat(Object.values(D.trades).filter(t=>!t.half&&!s.has(t.t+t.grade)))};
+// الصفقات المفتوحة: الإشارات اللي انرسلت وبعدها ما وصلت الهدف الأول أو الستوب
+const opens=()=>D.mine?.open||[];
 // أهداف الشارت: نفس حساب targets.py، حتى صفقتك إنت هم تطلع أهدافها من القمم والقيعان
 function goals(e,d,risk,g){const T={min:.44,max:3.04,near:.15,step:.4,pick:.5,edge:.04},cl=[];
  for(const[x,w,name]of(D.levels?.[d]||[]).map(([v,w,m])=>[(v-e)*d/risk,w,m]).sort((a,b)=>a[0]-b[0])){if(x<T.min||x>T.max)continue;const k=cl.at(-1);if(k&&x-k[0]<=T.near){k[1]+=w;if(w>k[3]){k[2]=name;k[3]=w}}else cl.push([x,w,name,w])}
@@ -175,7 +175,7 @@ function account(){const r=num($('rk').value),t=chosen();$('own').hidden=$('pick
  let h=z.ok?(z.all?`<p class="warn gd">ستوبها يناسب رصيدك، بس إذا انضرب يروح ${pc} منه ويبقى ${bal(z.b-z.loss)}.</p>`:''):z.all?`<p class="warn"><b>اعبرها، ستوبها أكبر من رصيدك.</b> أصغر لوت ${L} يخسر ${usd(z.loss)}، فالوسيط يسكّرها عليك قبل الستوب. تحتاج رصيد حوالي ${big(z.need)}.</p>`
  :`<p class="warn">${z.loss>=z.b*.5?`<b>هالصفقة ممكن تصفّر حسابك.</b>`:'هالصفقة أكبر من الحد اللي اخترته.'} أصغر لوت ${L} يخسر ${usd(z.loss)}، يعني ${pc} من رصيدك، وحدّك هنا ${usd(cap)}${z.k<1?' (نص الحجم لأنها '+GR[t.g]+')':''}. تحتاج رصيد حوالي ${big(z.need)}. الأرقام تحت لأصغر لوت.</p>`;
  h+=`<div class="res">${box('',`${W(t.d)}، لوت`,L2(z.lot),`الدخول ${n(t.e)}`)}${box('s','وقف الخسارة (ستوب)',n(t.s??at(-1)),`تخسر ${usd(z.loss)}<br>ويبقى رصيدك ${bal(z.b-z.loss)}`)}${t.goals.map((g,i)=>box('g',t.goals.length>1?`الهدف ${TH[i]}`:'الهدف',n(g.p),`${g.pct?`يوصل <b><bdi>${g.pct}%</bdi></b> من المرات<br>`:''}تربح ${usd(z.win(Math.abs(g.p-t.e)))}`)).join('')}</div>`;
- const m=[];if(t.goals.length>1)m.push(`الربح محسوب إذا سكّرت كل اللوت عند هالهدف. ${z.lot<z.min*1.5?`لوت ${L2(z.lot)} ما ينقسم، فاختار هدف واحد. السجل يحسب الخروج بالثاني.`:'تكدر تسكّر جزء بكل هدف.'}`);if(!t.goals.length)m.push('ماكو مستوى واضح قريب يصير هدف لهالصفقة.');if(t.cond)m.push(`لا تدخل إلا إذا ${nm(t.cond)}.`);if(t.open)m.push('هالصفقة انفتحت من قبل، فلا تدخلها هسه إذا السعر ابتعد عن الدخول.');
+ const m=[];if(t.goals.length>1)m.push(`الربح محسوب إذا سكّرت كل اللوت عند هالهدف. ${z.lot<z.min*1.5?`لوت ${L2(z.lot)} ما ينقسم، فاختار هدف واحد. السجل يحسب الخروج بالأول.`:'تكدر تسكّر جزء بكل هدف.'}`);if(!t.goals.length)m.push('ماكو مستوى واضح قريب يصير هدف لهالصفقة.');if(t.cond)m.push(`لا تدخل إلا إذا ${nm(t.cond)}.`);if(t.open)m.push('هالصفقة انفتحت من قبل، فلا تدخلها هسه إذا السعر ابتعد عن الدخول.');
  if(t.own)m.push((t.sug?`الستوب مقترح من حركة السوق هسه، يبعد ${us(t.risk)}. `:'')+'هاي صفقتك إنت، مو إشارة من الرادار.'+(t.d*D.regime<0?' وهي ضد الاتجاه العام.':''));
  if(z.ok&&z.k<1)m.push(`اللوت بنص الحجم لأن الخطة ${GR[t.g]}.`);
  if(!z.ok)m.push('لا تقرّب الستوب حتى تناسب رصيدك، لأنه ينضرب أسرع.');
@@ -202,7 +202,7 @@ function plans(){const opened=new Set([...document.querySelectorAll('.pl[open]')
  const P=D.plans.concat(wplan()).sort(by),O=opens(),shut=Date.now()/1000>D.market.closes,CT=D.counter?.[D.regime>0?'sell':'buy'];
  $('ph').innerHTML=P.length?`الخطط هسه (${n(P.length,0)})`:'ماكو خطط هسه';
  $('pn').innerHTML=(shut?'السوق مسكّر. هاي خطط آخر إغلاق، وتنحسب من جديد أول ما يفتح. ':'')+`لا تدخل إلا لما يتحقق الشرط والشمعة تسكّر. الأهداف من قمم وقيعان الشارت، والنسبة: كم مرة وصل هيچ هدف قبل الستوب بالاختبار من 2017 (خلال 24 ساعة للربع و3 أيام للساعة). الخسارة والربح على أصغر لوت أو اللوت اللي يناسب رصيدك.${D.regime>0?'':' خطط البيع أضعف من الشراء بالاختبار، فقلل حجمك.'}${CT&&P.some(q=>q.ct)?` خطط ${W(-D.regime)} عكس الاتجاه أهدافها قريبة: بالاختبار فازت ${n(CT.win,0)} مرة من كل 100، بس الخسارة وحدة تاكل ربح 3 تقريباً، وكل ${us(100)} مخاطرة ${CT.avgR<0?'خسرت':'ربحت'} ${us(Math.abs(CT.avgR*100),0)}.`:''}`;
- $('plans').innerHTML=P.map(q=>row(q)).join('')+(O.length?`<h3 style="margin-top:26px">إشارات مفتوحة من قبل</h3><p class="m sm">إذا ما دخلتها وقتها، لا تلحقها هسه.</p>${O.map(q=>row(q,1)).join('')}`:'');levels()}
+ $('plans').innerHTML=P.map(q=>row(q)).join('')+(O.length?`<h3 style="margin-top:26px">إشارات مفتوحة من قبل</h3><p class="m sm">إذا ما دخلتها وقتها، لا تلحقها هسه. تنغلق وتنشال من هنا أول ما توصل الهدف الأول أو الستوب.</p>${O.map(q=>row(q,1)).join('')}`:'');levels()}
 function levels(){const Z=D.zones||[],P=D.periods||[],A=D.regime>0?D.test.zone_buy:D.test.zone_sell;if(!P.length){$('lv').innerHTML='';return}
  $('lv').innerHTML=`<h3 style="margin-top:28px">قمم وقيعان الأسبوع والشهر</h3><table><tr><th>الفترة</th><th>القمة</th><th>القاع</th></tr>${P.map(q=>`<tr><td>${q.name}</td><td>${n(q.hi)}</td><td>${n(q.lo)}</td></tr>`).join('')}</table>`
  +(Z.length?`<h3 style="margin-top:22px">مناطق وقف عندها السعر 3 مرات أو أكثر</h3><table>${Z.map(z=>`<tr><td style="color:${z.d>0?'var(--sell)':'var(--buy)'};white-space:nowrap">${z.d>0?'قمم':'قيعان'}</td><td style="white-space:nowrap">${n(z.lo)} - ${n(z.hi)}</td><td class="m">${z.points.map(q=>`<bdi>${dm(q.t)}</bdi>`).join('، ')}</td></tr>`).join('')}</table>`:'')
@@ -231,7 +231,7 @@ function head(){const m=opens().filter(fit).sort((a,b)=>weak(a)-weak(b))[0],q=ne
 // شنو صار بكل إشارة ناسبت رصيد الرادار، ونتيجة نفس الطريقة بالاختبار
 function record(){const L=(D.mine?.log||[]).filter(l=>l.count),A=D.test.small?.[D.regime>0?'buy':'sell'].all;if(!A){$('rec').innerHTML='';return}
  const sum=L.reduce((a,l)=>a+l.usd,0),w=L.filter(l=>l.usd>0).length,B=(D.mine?.log||[]).filter(l=>l.fit===false&&!l.ct),K=(D.mine?.log||[]).filter(l=>l.ct);
- $('rec').innerHTML=`<h3 style="margin-top:24px">شلون تطلع هيچ صفقات؟</h3><p class="m">بالاختبار، ${D.regime>0?'الشراء':'البيع'} بصفقة وحدة بكل مرة والخروج بالهدف الثاني ربح <bdi>${A.win}</bdi> مرة من كل 100، وكل ${us(100)} مخاطرة ${A.avgR<0?'خسرت':'ربحت'} ${us(Math.abs(A.avgR*100),0)} (${n(A.n,0)} صفقة).</p>`
+ $('rec').innerHTML=`<h3 style="margin-top:24px">شلون تطلع هيچ صفقات؟</h3><p class="m">بالاختبار، ${D.regime>0?'الشراء':'البيع'} بصفقة وحدة بكل مرة والخروج بالهدف الأول ربح <bdi>${A.win}</bdi> مرة من كل 100، وكل ${us(100)} مخاطرة ${A.avgR<0?'خسرت':'ربحت'} ${us(Math.abs(A.avgR*100),0)} (${n(A.n,0)} صفقة).</p>`
  +`<p class="m">${L.length?`من 24/12 خلصت ${n(L.length,0)} إشارة تناسب رصيد ${us(D.bal)}: ${n(w,0)} ربحت، والمجموع ${sg(sum,1,'$')} بلوت 0.01.`:`من 24/12 بعد ماكو إشارة خلصت تناسب رصيد ${us(D.bal)}. أول ما تخلص وحدة، تنكتب نتيجتها هنا.`} ${B.length?`والإشارات الأكبر من هالرصيد: ${n(B.length,0)} خلصت، ${n(B.filter(l=>l.usd>0).length,0)} ربحت، والمجموع ${sg(B.reduce((a,l)=>a+l.usd,0),1,'$')}. `:''}${K.length?`وإشارات عكس الاتجاه: ${n(K.length,0)} خلصت، ${n(K.filter(l=>l.usd>0).length,0)} ربحت، والمجموع ${sg(K.reduce((a,l)=>a+l.usd,0),1,'$')}. `:''}هاي متابعة على الورق. الإشعارات توصلك لكل إشارة، والأكبر من رصيد ${us(D.bal)} عليها تحذير.</p>`}
 let cf=0;
 function council(){const C=D.council;if(!C)return;$('cs').hidden=false;const q=C.tf[cf],up=q.seats.filter(v=>v>0).length,N=C.names.length,day=C.tf[3].seats.filter(v=>v>0).length;

@@ -74,7 +74,7 @@ def run():
     ok = lambda k, d: S.grade(k, d) != "weak"
 
     def small():
-        """رصيد صغير: إشارات الساعة والربع سوا (بدون الضعيفة)، صفقة وحدة بكل مرة، الستوب يتحمله الرصيد، وتطلع كلها بالهدف الثاني من الشارت."""
+        """رصيد صغير: إشارات الساعة والربع سوا (بدون الضعيفة)، صفقة وحدة بكل مرة، الستوب يتحمله الرصيد، وتطلع كلها بالهدف الأول من الشارت (نفس متابعة الإشارات)."""
         lv = targets.build(b, b15)
         E, out, busy = [], [], 0
         for x_, sg_, kinds, hold, gr, use in ((x, sg, S.SETUPS, S.HOLD, "medium", ok), (x15, sg15, S.QUICK, S.QUICK_HOLD, "quick", lambda k, d: True)):
@@ -86,7 +86,7 @@ def run():
             if t < busy or j >= len(T) - 2 or T[j] - t > 7200 or not S.fits(r, O[j]):
                 continue
             e, end = O[j], min(j + hold * 12, len(T) - 1)
-            tr = dict(d=d, stop=e - d * r, target=targets.goals(lv, t, e, d, r, gr)[:2][-1]["p"])
+            tr = dict(d=d, stop=e - d * r, target=targets.goals(lv, t, e, d, r, gr)[0]["p"])
             for q in range(j, end):
                 if (z := S.full_step(tr, O[q], H[q], L[q])) is not None:
                     break

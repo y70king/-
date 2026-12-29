@@ -224,7 +224,7 @@ def plan_changes(st, plans, now, say, dup=()):
                 q = next((q for q in plans if q["id"] == k), None)
                 why = q["why"] if q and q["why"] and q["side"] in name else "الاتجاه العام تغيّر"
                 st["changes"].append({"t": now, "kind": "del", "text": f"{name}: {why}"})
-                was_near = now - st["near"].pop(k, 0) < 43200
+                was_near = now - st["near"].pop(k, 0) < 43200 and k not in st.get("dup", ())
                 say.append(f"{'PUSH' if was_near else 'INFO'}|❌ انلغت خطة {name}: {why}")
         for k, q in new.items():
             if k not in old:
@@ -453,7 +453,7 @@ def brief(st, plans, now, live, say, bar=None):
         what = f"كسر {p(q['level'])}" if brk(q) else f"رفض عند {p(q['level'])}"
         return (f"{'🆕' if q['id'] in fresh else '•'} {q['side']} {what} ({TF(q['grade'])}{mark(q)}): ستوب {p(q['stop'])}، أهداف {goal_list(q)}"
                 f"{'' if q['fit'] else f' ⚠️ أكبر من رصيدك، تخسر {p(q["risk"])}$'}")
-    gone = [f"❌ انلغت: {v}" for k, v in (known or {}).items() if k not in st["plans"]] if bar else []
+    gone = [f"❌ انلغت: {v}" for k, v in (known or {}).items() if k not in st["plans"] and k not in st.get("dup", ())] if bar else []
     if new:
         return o + [row(q) for q in near if q["id"] in fresh] + gone if fresh or gone else o[:-1]
     o += ["⚪ لا توجد إشارة" + " جديدة" * bool(st["mine"]["open"]), f"السعر: {p(live)}"]
@@ -711,6 +711,7 @@ def main():
     for q in plans:
         q["fit"], q["goals"] = S.fits(q["risk"], live), targets.goals(lv, now, q["level"], q["d"], q["risk"], q["grade"], q.get("ct", False))
     busy = {q["id"] for q in plans if repeats(st["mine"], q["id"], q["d"], q["level"], q["risk"], q["grade"], q.get("ct", False))[1]}  # تفعيلها يكرر صفقة مفتوحة
+    st["dup"] = sorted(busy | {t["id"] for t in st["mine"]["open"]})  # إلغاؤها مو خبر: مكررة أو صفقتها مفتوحة
     plan_changes(st, plans, now, say, busy)
     plans = [q for q in plans if q["ready"] and q["id"] not in busy]  # الملغية والمكررة تنشال من اللوحة
     for a, b in [(c + "break24", c + "squeeze") for c in ("", "q_", "c_", "c_q_")]:  # نفس المستوى لقاعدتين = خطة وحدة بتأكيدين

@@ -189,7 +189,7 @@ def make_plans(x, px, d, quick=False):
     ready = {"break24": a > .1 * k_, "squeeze": r.sqz > 0, "pull_h1": b > .3 * k_, "prevday": a > 0, "pull_h4": a > .2 * k_ and b > .1 * k_}
     why = {"break24": "الاتجاه ضعف", "squeeze": "السوق طلع من الانضغاط", "pull_h1": "اتجاه الأربع ساعات ضعف",
            "prevday": "الاتجاه اليومي ضعف", "pull_h4": "الاتجاه صار مو متفق"}
-    cndl = "حمرة" if d < 0 else "خضرة"
+    cndl, end = ("حمرة", "وبنصها الأسفل") if d < 0 else ("خضرة", "وبنصها الأعلى")  # شرط شكل الشمعة q بـ setups.signals
     fr = "ربع ساعة" if quick else "ساعة"
     for k, (name, kr) in (S.QUICK if quick else S.SETUPS).items():
         lvl = float(far.get(k, zone.get(k)))
@@ -197,9 +197,9 @@ def make_plans(x, px, d, quick=False):
         if k in far:
             cond = f"شمعة {fr} تسكّر {'تحت' if d < 0 else 'فوق'} {p(lvl)}"
         elif (lvl - px) * d > 0:
-            cond = f"شمعة {fr} {cndl} تسكّر {'تحت' if d < 0 else 'فوق'} {p(lvl)}"
+            cond = f"شمعة {fr} {cndl} تسكّر {'تحت' if d < 0 else 'فوق'} {p(lvl)} {end}"
         else:
-            cond = f"السعر يوصل {p(lvl)} وتسكّر شمعة {fr} {cndl} {'تحته' if d < 0 else 'فوگه'}"
+            cond = f"السعر يوصل {p(lvl)} وتسكّر شمعة {fr} {cndl} {'تحته' if d < 0 else 'فوگه'} {end}"
         out.append({"id": ("q_" if quick else "") + k, "name": name, "side": side, "d": d, "grade": "quick" if quick else S.grade(k, d), "level": round(lvl, 1),
                     "cond": cond, "stop": round(lvl - d * risk, 1),
                     "risk": round(risk, 1), "ready": bool(ready[k]), "why": None if ready[k] else why[k], "dist": round(lvl - px, 1)})

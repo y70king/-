@@ -206,8 +206,17 @@ def make_plans(x, px, d, quick=False):
     return out
 
 
-def plan_changes(st, plans, now, say):
-    """يقارن الخطط ويه الفحص السابق: ينطي الملغية والجديدة."""
+def repeats(me, key, d, price, risk, grade, ct, skip=None):
+    """هل هذا تكرار لإشارة انرسلت وصفقتها بعدها مفتوحة؟ يعني نفس الجهة وقريبة: أقل من مسافة ستوب لنفس العائلة (كسر أو رفض)، ونصها إذا العائلة غير.
+    يرجع (الصفقة القديمة، بلا جديد). إذا القوة أعلى (سريعة ثم متوسطة مثلاً) تنرسل كتأكيد."""
+    brk, lv = lambda k: k.endswith(("break24", "squeeze")), lambda g, c: 0 if c else {"quick": 1, "medium": 2, "strong": 3}.get(g, 0)
+    old = [q for q in me["open"] if q is not skip and q["d"] == d and abs(price - q["entry"]) < (1 if brk(q["id"]) == brk(key) else .5) * min(risk, q["risk"])]
+    top = max(old, key=lambda q: lv(q["grade"], q.get("ct")), default=None)
+    return top, bool(top) and lv(grade, ct) <= lv(top["grade"], top.get("ct"))
+
+
+def plan_changes(st, plans, now, say, dup=()):
+    """يقارن الخطط ويه الفحص السابق: ينطي الملغية والجديدة. dup = خطط تكرر صفقة مفتوحة، بلا إشعار."""
     old, new = st.get("plans"), {q["id"]: q for q in plans if q["ready"]}
     if old is not None:
         for k, name in old.items():
@@ -220,7 +229,7 @@ def plan_changes(st, plans, now, say):
         for k, q in new.items():
             if k not in old:
                 st["changes"].append({"t": now, "kind": "add", "text": f"{q['side']} {q['name']} ({TF(q['grade'])}، {kind(q)}) عند {p(q['level'])}"})
-                loud = now - st["told"].get(k, 0) > 21600  # كل خطة جديدة، حتى الأكبر من الرصيد والضعيفة
+                loud = k not in dup and now - st["told"].get(k, 0) > 21600  # كل خطة جديدة، حتى الأكبر من الرصيد والضعيفة
                 if loud:
                     st["told"][k] = now
                 say.append(f"{'PUSH' if loud else 'INFO'}|➕ خطة جديدة {q['side']}، {TF(q['grade'])} ({kind(q)}): {q['name']}. تتفعل إذا {q['cond']}{'' if q['fit'] else '. ' + BIG}")
@@ -420,15 +429,16 @@ goal_list = lambda q: " / ".join(f"{p(g['p'])} ({g['pct']}%)" for g in q["goals"
 def brief(st, plans, now, live, say, bar=None):
     """رسالة التليگرام: إشارة بأرقامها، أو "لا توجد إشارة" ويه السعر واللي ننتظره. bar = شمعة ساعة سكّرت هسه: كل الخطط، والجديدة عليها 🆕."""
     o, dot = [], lambda d: f"{'🟢' if d > 0 else '🔴'} إشارة {UP if d > 0 else DN}"
-    rep = st["mine"].get("again")
     fired = [q for q in st["mine"]["open"] if q["t"] == now]
-    for tr in fired or [q for q in [rep] if q and q["t"] == now]:
-        o += [f"{dot(tr['d'])} ({kind(tr)}، {TF(tr['grade'])})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}"]
+    for tr in fired:
+        o += [f"{'✅ تأكدت أكثر: ' + (UP if tr['d'] > 0 else DN) if tr.get('sure') else dot(tr['d'])} ({kind(tr)}، {TF(tr['grade'])})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}"]
         o += [f"هدف {n}: {p(g['p'])}، يوصل {g['pct']}% ({g['why']})" for n, g in zip(TH, tr["goals"])]
         o += [f"لوت 0.01: تخسر {p(tr['risk'])}$، تربح {' / '.join(p(abs(g['p'] - tr['entry'])) for g in tr['goals'])}$"]
-        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + ["⚠️ عكس الاتجاه، اطلع بالهدف الأول" if tr.get("ct") else "⚠️ ضعيفة، الأحسن تعبرها"] * (tr["grade"] in ("weak", "zone") or bool(tr.get("ct"))) + [v for v in [tr.get("again"), tr.get("vs")] if v]
+        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + ["⚠️ عكس الاتجاه، اطلع بالهدف الأول" if tr.get("ct") else "⚠️ ضعيفة، الأحسن تعبرها"] * (tr["grade"] in ("weak", "zone") or bool(tr.get("ct"))) + [tr["vs"]] * bool(tr.get("vs"))
         old = [q for q in st["mine"]["open"] if q["d"] == tr["d"] and q["t"] < now]
-        if old and not tr.get("again"):
+        if tr.get("sure"):
+            o += [f"🔁 نفس صفقتك المفتوحة ({tr['sure']}). إذا أنت داخل بيها، لا تدخل مرة ثانية"]
+        elif old:
             o += [f"🔁 نفس اتجاه صفقتك المفتوحة ({UP if tr['d'] > 0 else DN} من {p(old[-1]['entry'])}). إذا أنت داخل بيها، لا تدخل هاي"]
         o += [""]
     big = [("المجلس، " + ("فريم الربع" if k == "15min" else "فريم الساعة"), q | {"d": 1}) for k, q in st["council"]["open"].items()]
@@ -437,7 +447,7 @@ def brief(st, plans, now, live, say, bar=None):
         o += [f"{dot(tr['d'])} ({name})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}", "هدف: مفتوح، يوصلك وقت الخروج", f"لوت 0.01: تخسر {p(tr['risk'])}$"]
         o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + [""]
     new = bool(o)
-    note = [v[5:] for v in say if v.startswith("PUSH|") and not v.startswith(("PUSH|🔔", "PUSH|🔁", "PUSH|👀", "PUSH|➕", "PUSH|🏛️ إشارة", "PUSH|🌊 إشارة"))]
+    note = [v[5:] for v in say if v.startswith("PUSH|") and not v.startswith(("PUSH|🔔", "PUSH|👀", "PUSH|➕", "PUSH|🏛️ إشارة", "PUSH|🌊 إشارة"))]
     o = [v for q in note for v in (q, "")] + o
     mark = lambda q: "، عكس الاتجاه" if q.get("ct") else "، ضعيفة" if q["grade"] in ("weak", "zone") else ""
     brk = lambda q: q["id"].endswith(("break24", "squeeze"))
@@ -451,7 +461,7 @@ def brief(st, plans, now, live, say, bar=None):
     gone = [f"❌ انلغت: {v}" for k, v in (known or {}).items() if k not in st["plans"]] if bar else []
     if new:
         return o + [row(q) for q in near if q["id"] in fresh] + gone if fresh or gone else o[:-1]
-    o += ["⚪ لا توجد إشارة", f"السعر: {p(live)}"]
+    o += ["⚪ لا توجد إشارة" + " جديدة" * bool(st["mine"]["open"]), f"السعر: {p(live)}"]
     if bar:
         o += [f"📋 الخطط بعد إغلاق ساعة {clock(bar)}:"] + [row(q) for q in near] + gone
     wait = []
@@ -507,7 +517,7 @@ def main():
     before = signature(st)
     for k, v in (("changes", []), ("told", {}), ("last_q", 0), ("mine", {"open": [], "log": []})):
         st.setdefault(k, v)
-    st.pop("trial", None)  # عكس الاتجاه صار إشارات عادية بعلامتها من 29/12/2026
+    st.pop("trial", None), st["mine"].pop("again", None)  # عكس الاتجاه صار إشارات عادية بعلامتها من 29/12/2026
     is_open, nxt = market(now)
     if not is_open and "--force" not in sys.argv:
         print(f"CLOSED|السوق مسكّر، يفتح {day(nxt)} {clock(nxt)}")
@@ -628,32 +638,27 @@ def main():
             fit, weak, same = ok((k, dd)), gr in ("weak", "zone"), next((q for q in me["open"] if q["t"] == now), None)
             if now - ts > wait or late > risk or late < -.8 * risk:
                 continue
-            rep = me.get("again") if me.get("again", {}).get("t") == now else None  # تكرار انرسل بنفس الفحص
-            if (same or rep) and better(gr, fit, ct) <= better((same or rep)["grade"], (same or rep)["fit"], (same or rep).get("ct", False)):
+            if same and better(gr, fit, ct) <= better(same["grade"], same["fit"], same.get("ct", False)):
                 continue
-            olds = sorted((q for q in me["open"] if q is not same and q["d"] == dd), key=lambda q: abs(live - q["entry"]))
-            near = next((q for q in olds if abs(live - q["entry"]) <= .5 * min(risk, q["risk"])), None)
-            old = near or next((q for q in olds if q["id"] == key), None)
-            again = rep["again"] if rep else "" if not old else (f"🔁 {'نفس الإشارة القديمة' if near else 'سعر جديد، بس نفس نوع الصفقة القديمة'} "
-                                                                  f"({UP if dd > 0 else DN} من {p(old['entry'])}، بعدها مفتوحة). إذا أنت داخل، لا تدخل مرة ثانية")
+            old, dup = repeats(me, key, dd, live, risk, gr, ct, same)
+            if dup:  # نفس الإشارة وبلا تأكيد أقوى: ما تنرسل مرة ثانية
+                say.append(f"INFO|إشارة مكررة ما انرسلت: {UP if dd > 0 else DN} {kinds[k][0]} ({TF(gr)})، نفس المفتوحة من {p(old['entry'])}")
+                continue
             foe = next((q for q in me["open"] if q is not same and q["d"] == -dd), None)
             vs = f"🔀 عكس صفقتك المفتوحة ({DN if dd > 0 else UP} من {p(foe['entry'])}). إذا أنت داخل بيها، سكّرها أول أو لا تدخل هاي" if foe else ""
             if same:  # الأقوى بنفس الشمعة ياخذ مكان الضعيفة، حتى ما يوصل إشعارين
                 me["open"].remove(same)
-                say[:] = [v for v in say if not v.startswith(("PUSH|🔔", "PUSH|🔁"))]
+                say[:] = [v for v in say if not v.startswith("PUSH|🔔")]
             first = all(q["grade"] in ("weak", "zone") for q in me["open"])
             tr = dict(id=key, name=kinds[k][0], d=dd, grade=gr, t=now, seen=now, entry=round(live, 1), risk=risk, stop=round(live - dd * risk, 1),
                       goals=targets.goals(lv, now, live, dd, risk, gr, ct), fit=fit, ct=ct, vs=vs, count=fit and not weak and not ct and not any(q["count"] for q in me["open"]))
             tr["target"] = tr["goals"][:1 if ct else 2][-1]["p"]  # عكس الاتجاه يطلع كله بالأول
             goal = f"دخول {p(live)}، ستوب {p(tr['stop'])}، أهداف {goal_list(tr)}"
-            if again:
-                tr["again"] = again
-                say[:] = [v for v in say if not v.startswith("PUSH|🔁")] + [f"PUSH|{again}. {TF(gr)}: دخول {p(live)}، ستوب {p(tr['stop'])}، أهداف {' / '.join(p(g['p']) for g in tr['goals'])}.{'' if fit else ' ' + BIG + '.'}"]
-            if any(q["id"] == key for q in me["open"]):  # نفس القاعدة بعدها مفتوحة: نبلّغ بس، بلا صفقة ثانية بالسجل
-                me["again"] = tr
-                return
             me["open"].append(tr)
-            if again:
+            if old:  # نفس الإشارة بس تأكدت أكثر
+                tr["sure"] = f"{UP if dd > 0 else DN} من {p(old['entry'])}، {kind(old)}"
+                say.append(f"PUSH|🔔 نفس إشارة ال{UP if dd > 0 else DN} من {p(old['entry'])} تأكدت أكثر، {TF(gr)} ({kind(tr)}). إذا أنت داخل، لا تدخل مرة ثانية. "
+                           f"دخول {p(live)}، ستوب {p(tr['stop'])}، أهداف {' / '.join(p(g['p']) for g in tr['goals'])}.{'' if fit else ' ' + BIG + '.'}")
                 return
             note = f" 🔀 عكس {DN if dd > 0 else UP} مفتوحة من {p(foe['entry'])}، سكّرها أول." if foe else " اطلع بالأول." if ct else " الأحسن تعبرها." if weak else "" if first else " إذا السابقة بعدها مفتوحة، لا تدخل."
             if dd > 0 and not ct and not fast and ups[1] >= 22 and ups[3] >= seats["day"]:
@@ -710,9 +715,9 @@ def main():
     plans = every(d) + [q | {"ct": True, "id": "c_" + q["id"], "grade": q["grade"] if q["grade"] in ("quick", "zone") else "weak"} for q in every(-d)]
     for q in plans:
         q["fit"], q["goals"] = S.fits(q["risk"], live), targets.goals(lv, now, q["level"], q["d"], q["risk"], q["grade"], q.get("ct", False))
-    plan_changes(st, plans, now, say)
-    busy = {q["id"] for q in st["mine"]["open"]}
-    plans = [q for q in plans if q["ready"] and q["id"] not in busy]  # الملغية والمفتوحة تنشال من اللوحة
+    busy = {q["id"] for q in plans if repeats(st["mine"], q["id"], q["d"], q["level"], q["risk"], q["grade"], q.get("ct", False))[1]}  # تفعيلها يكرر صفقة مفتوحة
+    plan_changes(st, plans, now, say, busy)
+    plans = [q for q in plans if q["ready"] and q["id"] not in busy]  # الملغية والمكررة تنشال من اللوحة
     for a, b in [(c + "break24", c + "squeeze") for c in ("", "q_", "c_", "c_q_")]:  # نفس المستوى لقاعدتين = خطة وحدة بتأكيدين
         a, b = (next((q for q in plans if q["id"] == k), None) for k in (a, b))
         if a and b and a["level"] == b["level"]:

@@ -12,6 +12,7 @@ import urllib.request
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".telegram")
 API, CMB = os.environ.get("TELEGRAM_API", "https://api.telegram.org"), os.environ.get("CALLMEBOT_API", "https://api.callmebot.com/text.php")
 token = os.environ.get("TELEGRAM_TOKEN", "").strip()
+LIMIT = 4000 if token else 1200  # CallMeBot يقص الرسالة الأطول
 
 
 def conf():
@@ -33,8 +34,7 @@ def bot(name, **data):
 def send(text, quiet):
     c = conf()
     if not token:
-        # سيرفر CallMeBot يرفض النص اللي بيه علامة الدولار ويه أقواس (403)، فنكتبها كلمة
-        out = call(f"{CMB}?" + urllib.parse.urlencode({"user": c["user"], "text": text.replace("$", " دولار")[:1200]}))
+        out = call(f"{CMB}?" + urllib.parse.urlencode({"user": c["user"], "text": text[:LIMIT]}))
         if "Permission denied" in out:
             return "البوت ما عنده إذن، لازم المستخدم يضغط Start"
         return "الخدمة رجعت خطأ" if "Error" in out else ""
@@ -53,21 +53,32 @@ push = "--push" in sys.argv
 text = sys.stdin.read()
 if push:
     text = "\n".join(v[3:].strip() for v in text.splitlines() if v.startswith("TG|"))
-text = text.strip()[:4000]
+text = text.strip()
+if not token:  # سيرفر CallMeBot يرفض النص اللي بيه علامة الدولار ويه أقواس (403)، فنكتبها كلمة
+    text = text.replace("$", " دولار")
+parts = [""]
+for line in text.split("\n"):  # الرسالة الطويلة تنقسم على حدود السطور
+    if parts[-1] and len(parts[-1]) + len(line) + 1 > LIMIT:
+        parts.append("")
+    parts[-1] += ("\n" if parts[-1] else "") + line
 if text and (token or conf().get("user")):
-    for wait in (0, 4, 8, 15, 25):  # CallMeBot يرفض مرات بـ503 "طلبات هواية"، فنعيد بفاصل أطول
-        time.sleep(wait)
-        try:
-            why = send(text, not push or text.startswith("⚪"))
-        except urllib.error.HTTPError as e:
-            why = f"HTTP {e.code}"
-            if e.code not in (429, 500, 502, 503, 504):
+    for i, part in enumerate(parts):
+        time.sleep(5 * bool(i))
+        for wait in (0, 4, 8, 15, 25):  # CallMeBot يرفض مرات بـ503 "طلبات هواية"، فنعيد بفاصل أطول
+            time.sleep(wait)
+            try:
+                why = send(part, not push or text.startswith("⚪"))
+            except urllib.error.HTTPError as e:
+                why = f"HTTP {e.code}"
+                if e.code not in (429, 500, 502, 503, 504):
+                    break
+            except TimeoutError:  # ممكن وصلت، فلا نعيد حتى ما تتكرر
+                why = "ما رد بالوقت، ممكن وصلت"
                 break
-        except TimeoutError:  # ممكن وصلت، فلا نعيد حتى ما تتكرر
-            why = "ما رد بالوقت، ممكن وصلت"
-            break
-        except (OSError, ValueError, KeyError) as e:
-            why = type(e).__name__
-        if not why:
+            except (OSError, ValueError, KeyError) as e:
+                why = type(e).__name__
+            if not why:
+                break
+        if why:
             break
     print(f"TELEGRAM_FAILED|{why}" if why else "TELEGRAM_SENT")

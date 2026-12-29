@@ -426,7 +426,11 @@ def brief(st, plans, now, live, say, bar=None):
         o += [f"{dot(tr['d'])} ({kind(tr)}، {TF(tr['grade'])})", f"دخول: {p(tr['entry'])}", f"ستوب: {p(tr['stop'])}"]
         o += [f"هدف {n}: {p(g['p'])}، يوصل {g['pct']}% ({g['why']})" for n, g in zip(TH, tr["goals"])]
         o += [f"لوت 0.01: تخسر {p(tr['risk'])}$، تربح {' / '.join(p(abs(g['p'] - tr['entry'])) for g in tr['goals'])}$"]
-        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + ["⚠️ عكس الاتجاه، اطلع بالهدف الأول" if tr.get("ct") else "⚠️ ضعيفة، الأحسن تعبرها"] * (tr["grade"] in ("weak", "zone") or bool(tr.get("ct"))) + [v for v in [tr.get("again"), tr.get("vs")] if v] + [""]
+        o += ["⚠️ أكبر من رصيدك"] * (not tr["fit"]) + ["⚠️ عكس الاتجاه، اطلع بالهدف الأول" if tr.get("ct") else "⚠️ ضعيفة، الأحسن تعبرها"] * (tr["grade"] in ("weak", "zone") or bool(tr.get("ct"))) + [v for v in [tr.get("again"), tr.get("vs")] if v]
+        old = [q for q in st["mine"]["open"] if q["d"] == tr["d"] and q["t"] < now]
+        if old and not tr.get("again"):
+            o += [f"🔁 نفس اتجاه صفقتك المفتوحة ({UP if tr['d'] > 0 else DN} من {p(old[-1]['entry'])}). إذا أنت داخل بيها، لا تدخل هاي"]
+        o += [""]
     big = [("المجلس، " + ("فريم الربع" if k == "15min" else "فريم الساعة"), q | {"d": 1}) for k, q in st["council"]["open"].items()]
     big += [("صيّاد الموجات، فريم الربع", st["wave"]["open"])] if st["wave"]["open"] else []
     for name, tr in [q for q in big if q[1]["t"] == now]:

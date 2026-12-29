@@ -18,11 +18,12 @@ def go(a):
         fav=(H[j:e]-px)*d if d>0 else px-L[j:e]; adv=px-L[j:e] if d>0 else H[j:e]-px
         s=np.nonzero(adv>=r)[0]; st=len(s)>0; s=s[0] if st else len(adv)
         mf=fav[:s].max()/r if s else 0.; en=-1. if st else (C[e]-px)*d/r
-        tg=G.pick(B,ts,px,d,r)
+        tg=G.pick(B,ts,px,d,r,2,G.CT) if kind[0]=='c' else G.pick(B,ts,px,d,r)
         out.append((ts,kind,k,d,r/px,mf,en,[t['x'] for t in tg]))
     return out
 J=[]
-for kind,X,sg,K,hold in (('quick',y,S.signals(y),S.QUICK,S.QUICK_HOLD),('main',x,S.signals(x,**S.LOOSE),S.SETUPS,S.HOLD),('zone',y,S.zone_signals(y),S.ZONES,S.QUICK_HOLD)):
+for kind,X,sg,K,hold in (('c_quick',y,S.against(y),S.QUICK,S.QUICK_HOLD),('c_main',x,S.against(x,**S.LOOSE),S.SETUPS,S.HOLD),('c_zone',y,S.against(y,S.zone_signals),S.ZONES,S.QUICK_HOLD),
+    ('quick',y,S.signals(y),S.QUICK,S.QUICK_HOLD),('main',x,S.signals(x,**S.LOOSE),S.SETUPS,S.HOLD),('zone',y,S.zone_signals(y),S.ZONES,S.QUICK_HOLD)):
     at=X.atr4.to_numpy(); t=X.index.as_unit('s').asi8
     for k in [c for c in sg if c in K]:
         v=sg[k].to_numpy(); i=np.nonzero(v)[0]; i=i[(t[i]>=1483228800)&(at[i]>0)]
@@ -36,4 +37,8 @@ if __name__=='__main__':
     cut=pd.Timestamp('2023',tz='UTC').timestamp(); print('النسبة المتوقعة من قبل 2023، والحقيقية بعدها:')
     for g,z in A.groupby('g'):
         a,b=fit(z[z.t<cut]),z[z.t>=cut]; q=100/(1+np.exp(-(a[0]+a[1]*np.log(b.x)))); print(g,len(b),f'{q.mean():.0f}% مقابل {100*b.hit.mean():.0f}%')
-    json.dump({'from':'2017','curve':{g:fit(z).round(3).tolist() for g,z in A.groupby('g')}},open(os.path.join(R_,'targets.json'),'w'))
+    # عكس الاتجاه: الخروج كله بالهدف الأول القريب (أو نص الستوب إذا ماكو مستوى)، ويه كلفة السبريد
+    Z=pd.DataFrame([(d,rp,mf,en,tg[0] if tg else .5) for _,k,_,d,rp,mf,en,tg in R if k[0]=='c'],columns=['d','rp','mf','en','x'])
+    Z['win']=Z.mf>=Z.x; Z['R']=np.where(Z.win,Z.x,Z.en)-.00012/Z.rp
+    counter={k:{'n':len(z),'win':round(100*z.win.mean()),'avgR':round(z.R.mean(),3),'x':round(z.x.median(),2)} for k,z in (('buy',Z[Z.d>0]),('sell',Z[Z.d<0]))}; print(counter)
+    json.dump({'from':'2017','counter':counter,'curve':{g:fit(z).round(3).tolist() for g,z in A.groupby('g')}},open(os.path.join(R_,'targets.json'),'w'))

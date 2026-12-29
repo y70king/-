@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SWING = {"15": (1., 5, 4), "1h": (1.5, 20, 4), "4h": (2., 90, 3), "1d": (3., 720, 2)}
 NAMES = {"15": "على الربع", "1h": "على الساعة", "4h": "على 4 ساعات", "1d": "يومي"}
 MIN, STEP, PICK, MAX, NEAR, EDGE = .4, .4, .5, 3., .15, .04  # كلها نسبة من الستوب
+CT = (.25, .25, .2, 1.)  # MIN, STEP, PICK, MAX لإشارات عكس الاتجاه: أهداف قريبة
 
 
 def swings(b, k):
@@ -61,12 +62,13 @@ def levels(B, when, px, d):
     return out
 
 
-def pick(B, when, px, d, risk, n=3):
+def pick(B, when, px, d, risk, n=3, lim=(MIN, STEP, PICK, MAX)):
     """أقرب مستويات مهمة باتجاه الصفقة. الهدف قبل المستوى بشوية، لأن السعر هواية يرجع قبل ما يلمسه."""
+    lo_, step, near, hi_ = lim
     lv = sorted(((v - px) * d / risk, w, name) for v, w, name in levels(B, when, px, d))
     cl = []
     for x, w, name in lv:
-        if x < MIN + EDGE or x > MAX + EDGE:
+        if x < lo_ + EDGE or x > hi_ + EDGE:
             continue
         if cl and x - cl[-1][0] <= NEAR:
             cl[-1][1] += w
@@ -74,29 +76,29 @@ def pick(B, when, px, d, risk, n=3):
                 cl[-1][2], cl[-1][3] = name, w
         else:
             cl.append([x, w, name, w])
-    out, lo = [], MIN + EDGE
+    out, lo = [], lo_ + EDGE
     while len(out) < n:
         q = [c for c in cl if c[0] >= lo]
         if not q:
             break
-        q = [c for c in q if c[0] <= max(q[0][0], lo + PICK)]
+        q = [c for c in q if c[0] <= max(q[0][0], lo + near)]
         c = max(q, key=lambda c: c[1])
         out.append({"x": c[0] - EDGE, "why": c[2], "w": c[1]})
-        lo = c[0] + STEP
+        lo = c[0] + step
     return out
 
 
 with open(os.path.join(HERE, "targets.json")) as f_:
-    CURVE = json.load(f_)["curve"]
+    CURVE, COUNTER = (lambda q: (q["curve"], q.get("counter")))(json.load(f_))
 
 
-def chance(x, grade, d):
+def chance(x, grade, d, ct=False):
     """كم مرة من 100 وصلت هالمسافة (بأضعاف الستوب) قبل الستوب، بنفس نوع الإشارة: خلال 24 ساعة للربع و72 للساعة."""
-    a, b = CURVE[(grade if grade in ("quick", "zone") else "main") + ("+" if d > 0 else "-")]
+    a, b = CURVE[("c_" if ct else "") + (grade if grade in ("quick", "zone") else "main") + ("+" if d > 0 else "-")]
     return round(100 / (1 + np.exp(-(a + b * np.log(x)))))
 
 
-def goals(B, when, px, d, risk, grade):
-    """أهداف الصفقة من الأقرب: السعر، نسبة الوصول، وشنو موجود هناك."""
-    q = pick(B, when, px, d, risk) or [{"x": 1., "why": "بگد مسافة الستوب"}]
-    return [{"p": round(float(px + d * v["x"] * risk), 1), "pct": chance(v["x"], grade, d), "why": v["why"]} for v in q]
+def goals(B, when, px, d, risk, grade, ct=False):
+    """أهداف الصفقة من الأقرب: السعر، نسبة الوصول، وشنو موجود هناك. عكس الاتجاه (ct): هدفين قريبين بس."""
+    q = (pick(B, when, px, d, risk, 2, CT) or [{"x": .5, "why": "نص مسافة الستوب"}]) if ct else pick(B, when, px, d, risk) or [{"x": 1., "why": "بگد مسافة الستوب"}]
+    return [{"p": round(float(px + d * v["x"] * risk), 1), "pct": chance(v["x"], grade, d, ct), "why": v["why"]} for v in q]

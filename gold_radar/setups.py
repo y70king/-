@@ -1,6 +1,6 @@
 """قواعد الدخول. نفس الكود بالضبط يستعمله الباكتست والمراقبة المباشرة.
 
-الاتجاه العام = السعر اليومي فوق/تحت متوسط 100 يوم. ما ندخل إلا وياه (ضده كان سالب بالاختبار).
+الاتجاه العام = السعر اليومي فوق/تحت متوسط 100 يوم. الأساس ندخل وياه، وعكسه بأهداف قريبة وعلامة (against).
 """
 import numpy as np
 import pandas as pd
@@ -94,6 +94,11 @@ def zone_signals(x):
     dn = (x.high >= x.high.rolling(12).max()) & (c < x.open) & (x.high - c >= .5 * rng) & (x.zn_hi >= Z["n"]) & (x.regime < 0)
     up = (x.low <= x.low.rolling(12).min()) & (c > x.open) & (c - x.low >= .5 * rng) & (x.zn_lo >= Z["n"]) & (x.regime > 0)
     return pd.DataFrame({"zone": np.where(up, 1, np.where(dn, -1, 0))}, x.index)
+
+
+def against(x, f=signals, **k):
+    """نفس القواعد بس عكس الاتجاه العام. صافيها بالاختبار صفر أو خسارة بسيطة، فأهدافها قريبة (targets.CT) وعليها علامة."""
+    return f(x.assign(regime=-x.regime), **k)
 
 
 def frame15(b, h):

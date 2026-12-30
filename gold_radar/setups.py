@@ -15,6 +15,9 @@ SETUPS = {
     "prevday": ("رفض من قمة/قاع أمس", 1.5),
     "pull_h4": ("ارتداد لمتوسط 4 ساعات", 1.5),
 }
+# عكس الاتجاه: كسر 24 ساعة ورفض قاع/قمة أمس يشتغلن بدون شرط اتجاه (free)، وستوب الرفض أصغر
+COUNTER = SETUPS | {"prevday": (SETUPS["prevday"][0], .75)}
+FREE = ("break24", "prevday")
 # قواعد البيع اللي نتيجتها بالاختبار موجبة. الباقي (pull_h1 و prevday) بيعهم طلع صفر أو أقل، فينعرض "ضعيف".
 SELL_OK = ("break24", "squeeze", "pull_h4")
 # إشارات الربع السريعة: بس القاعدتين اللي طلعن موجبات قبل 2023 وبعدها. الستوب نسبة من ATR الساعة.
@@ -49,24 +52,24 @@ def frame(b):
     return x, t
 
 
-def signals(x, q=.6, k=1.):
-    """جدول +1 شراء / -1 بيع / 0 لكل قاعدة عند إغلاق كل شمعة. q شكل الشمعة المطلوب، k شدة شرط الاتجاه (أقل = أسهل)."""
+def signals(x, q=.6, k=1., free=False):
+    """جدول +1 شراء / -1 بيع / 0 لكل قاعدة عند إغلاق كل شمعة. q شكل الشمعة المطلوب، k شدة شرط الاتجاه (أقل = أسهل)، free = قواعد FREE بلا شرط اتجاه (لعكس الاتجاه)."""
     c, rng = x.close, x.high - x.low
     bull = (c > x.open) & (c - x.low >= q * rng)
     bear = (c < x.open) & (x.high - c >= q * rng)
     p = x.shift()
     up = {
-        "break24": (c > p.hi24) & (p.close <= x.hi24.shift(2)) & (x.trend_d1 > .1 * k),
+        "break24": (c > p.hi24) & (p.close <= x.hi24.shift(2)) & (free | (x.trend_d1 > .1 * k)),
         "squeeze": (c > p.hi55) & (p.sqz > 0),
         "pull_h1": (x.trend_h4 > .3 * k) & (x.low <= x.e20) & (c > x.e20) & bull,
-        "prevday": (x.low <= x.pdl) & (c > x.pdl) & bull & (x.trend_d1 > 0),
+        "prevday": (x.low <= x.pdl) & (c > x.pdl) & bull & (free | (x.trend_d1 > 0)),
         "pull_h4": (x.trend_d1 > .2 * k) & (x.trend_h4 > .1 * k) & (x.low <= x.e20h4 + .2 * x.atr4) & (c > x.e20h4) & bull,
     }
     dn = {
-        "break24": (c < p.lo24) & (p.close >= x.lo24.shift(2)) & (x.trend_d1 < -.1 * k),
+        "break24": (c < p.lo24) & (p.close >= x.lo24.shift(2)) & (free | (x.trend_d1 < -.1 * k)),
         "squeeze": (c < p.lo55) & (p.sqz > 0),
         "pull_h1": (x.trend_h4 < -.3 * k) & (x.high >= x.e20) & (c < x.e20) & bear,
-        "prevday": (x.high >= x.pdh) & (c < x.pdh) & bear & (x.trend_d1 < 0),
+        "prevday": (x.high >= x.pdh) & (c < x.pdh) & bear & (free | (x.trend_d1 < 0)),
         "pull_h4": (x.trend_d1 < -.2 * k) & (x.trend_h4 < -.1 * k) & (x.high >= x.e20h4 - .2 * x.atr4) & (c < x.e20h4) & bear,
     }
     return pd.DataFrame({k: np.where(up[k] & (x.regime > 0), 1, np.where(dn[k] & (x.regime < 0), -1, 0)) for k in SETUPS}, x.index)

@@ -22,7 +22,7 @@ def go(a):
         out.append((ts,kind,k,d,r/px,mf,en,[t['x'] for t in tg]))
     return out
 J=[]
-for kind,X,sg,K,hold in (('c_quick',y,S.against(y),S.QUICK,S.QUICK_HOLD),('c_main',x,S.against(x,**S.LOOSE),S.SETUPS,S.HOLD),('c_zone',y,S.against(y,S.zone_signals),S.ZONES,S.QUICK_HOLD),
+for kind,X,sg,K,hold in (('c_quick',y,S.against(y,free=True),S.QUICK,S.QUICK_HOLD),('c_main',x,S.against(x,free=True,**S.LOOSE),S.COUNTER,S.HOLD),('c_zone',y,S.against(y,S.zone_signals),S.ZONES,S.QUICK_HOLD),
     ('quick',y,S.signals(y),S.QUICK,S.QUICK_HOLD),('main',x,S.signals(x,**S.LOOSE),S.SETUPS,S.HOLD),('zone',y,S.zone_signals(y),S.ZONES,S.QUICK_HOLD)):
     at=X.atr4.to_numpy(); t=X.index.as_unit('s').asi8
     for k in [c for c in sg if c in K]:

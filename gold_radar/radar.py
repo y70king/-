@@ -186,7 +186,7 @@ def forecast(x, bt):
             "ratio": round(r / typ, 2), "inside": c["inside_test"]}
 
 
-def make_plans(x, px, d, quick=False):
+def make_plans(x, px, d, quick=False, ct=False):
     """الخطط بأسعارها الحالية: شنو لازم يصير حتى تتفعل كل قاعدة."""
     r, side, out = x.iloc[-1], DN if d < 0 else UP, []
     k_ = 1 if quick else S.LOOSE["k"]
@@ -194,11 +194,12 @@ def make_plans(x, px, d, quick=False):
     zone = {"pull_h1": r.e20, "prevday": r.pdh if d < 0 else r.pdl, "pull_h4": r.e20h4}
     a, b = r.trend_d1 * d, r.trend_h4 * d
     ready = {"break24": a > .1 * k_, "squeeze": r.sqz > 0, "pull_h1": b > .3 * k_, "prevday": a > 0, "pull_h4": a > .2 * k_ and b > .1 * k_}
+    ready |= dict.fromkeys(S.FREE, True) if ct else {}
     why = {"break24": "الاتجاه ضعف", "squeeze": "السوق طلع من الانضغاط", "pull_h1": "اتجاه الأربع ساعات ضعف",
            "prevday": "الاتجاه اليومي ضعف", "pull_h4": "الاتجاه صار مو متفق"}
     cndl, end = ("حمرة", "وبنصها الأسفل") if d < 0 else ("خضرة", "وبنصها الأعلى")  # شرط شكل الشمعة q بـ setups.signals
     fr = "ربع ساعة" if quick else "ساعة"
-    for k, (name, kr) in (S.QUICK if quick else S.SETUPS).items():
+    for k, (name, kr) in (S.QUICK if quick else S.COUNTER if ct else S.SETUPS).items():
         lvl = float(far.get(k, zone.get(k)))
         risk = kr * float(r.atr4)
         if k in far:
@@ -469,7 +470,7 @@ def brief(st, plans, now, live, say, bar=None):
     if bar:
         o += [f"📋 الخطط بعد إغلاق ساعة {clock(bar)}:"] + [row(q) for q in near] + gone
     wait = []
-    for f in (lambda q: brk(q) and not q.get("ct"), lambda q: not brk(q) and not q.get("ct"), lambda q: q.get("ct")):
+    for f in (lambda q: brk(q) and not q.get("ct"), lambda q: not brk(q) and not q.get("ct"), lambda q: brk(q) and q.get("ct"), lambda q: not brk(q) and q.get("ct")):
         q = min((q for q in plans if f(q)), key=lambda q: abs(q["dist"]), default=None)
         if q and brk(q):
             wait.append(f"• كسر {p(q['level'])} لل{q['side']} (إغلاق شمعة {TF(q['grade'])[5:]} {'تحته' if q['d'] < 0 else 'فوگه'}{mark(q)})")
@@ -708,15 +709,15 @@ def main():
     signal(x15, sg15, st["last_q"], S.QUICK, "quick")
     signal(x15, S.zone_signals(x15), st["last_q"], S.ZONES, "zone")
     # عكس الاتجاه: نفس القواعد، أهداف قريبة وعلامة واضحة
-    signal(x, S.against(x, **S.LOOSE), st["last_bar"], S.SETUPS, ct=True)
-    signal(x15, S.against(x15)[list(S.QUICK)], st["last_q"], S.QUICK, "quick", ct=True)
+    signal(x, S.against(x, free=True, **S.LOOSE), st["last_bar"], S.COUNTER, ct=True)
+    signal(x15, S.against(x15, free=True)[list(S.QUICK)], st["last_q"], S.QUICK, "quick", ct=True)
     signal(x15, S.against(x15, S.zone_signals), st["last_q"], S.ZONES, "zone", ct=True)
     st["last_bar"], st["last_q"] = int(T.timestamp()), int(b15.index[-1].timestamp())
 
     h4z = F.resample(g, "4h")
     zn = {k: zones(x15, h4z[h4z.index <= T], live, k) for k in (1, -1)}
-    every = lambda k: make_plans(x, live, k) + make_plans(x15, live, k, True) + [zone_plan(x15, zn[-k], live, k)]
-    plans = every(d) + [q | {"ct": True, "id": "c_" + q["id"], "grade": q["grade"] if q["grade"] in ("quick", "zone") else "weak"} for q in every(-d)]
+    every = lambda k, ct=False: make_plans(x, live, k, ct=ct) + make_plans(x15, live, k, True, ct) + [zone_plan(x15, zn[-k], live, k)]
+    plans = every(d) + [q | {"ct": True, "id": "c_" + q["id"], "grade": q["grade"] if q["grade"] in ("quick", "zone") else "weak"} for q in every(-d, True)]
     for q in plans:
         q["fit"], q["goals"] = S.fits(q["risk"], live), targets.goals(lv, now, q["level"], q["d"], q["risk"], q["grade"], q.get("ct", False))
     busy = {q["id"] for q in plans if repeats(st["mine"], q["id"], q["d"], q["level"], q["risk"], q["grade"], q.get("ct", False))[1]}  # تفعيلها يكرر صفقة مفتوحة

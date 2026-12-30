@@ -71,25 +71,34 @@ def overlay(q, bars, at, step):
         d = [abs(bar[0] - o), max(0, h - bar[1]), max(0, bar[2] - l)] if c + 2 * step > at else np.abs(np.array(bar) - known[c])
         return float(np.mean(d))
 
-    best = None
+    # الشموع بالترتيب، فنختار أرخص ترتيب كامل مو شمعة شمعة: شمعة وحدة مختلفة (مثل أول شمعة بعد الفتح) ما تزحّف الباقي
+    slots, u = [], at // step * step
+    while len(slots) < len(bars) * 2 + 4:
+        if not shut(u) or not slots:
+            slots.append(int(u))
+        u -= step
+    rows, best = bars[::-1], None
     for k in (0, 1):  # بأول ثواني الشمعة ممكن بعدها ما مبينة بالشارت
-        t, got, errs = at // step * step - k * step, {}, []
-        for bar in reversed(bars):
-            cand, u = [], t
-            for _ in range(3):
-                while shut(u):
-                    u -= step
-                cand.append(u)
-                u -= step
-            e = [err(bar, c) if c in known else None for c in cand]
-            j = 0
-            if e[0] is not None:
-                j = min((i for i in range(3) if e[i] is not None), key=lambda i: e[i] + .4 * i)
-                errs.append(e[j])
-            if e[j] is None or e[j] < 1.2:  # اللي ما تطابق نخليها من Dukascopy
-                got[int(cand[j]) + step] = bar
-            t = cand[j] - step
-        got = {c: v for c, v in got.items() if c <= at}
+        paths = {k: (0.0, [k])}  # آخر مكان وصلناه: (الكلفة، الأماكن)
+        for i, bar in enumerate(rows):
+            if i:
+                step_to = {}
+                for j, (cost, path) in paths.items():
+                    for skip in range(3):
+                        n = j + 1 + skip
+                        if n < len(slots) and (n not in step_to or cost + .4 * skip < step_to[n][0]):
+                            step_to[n] = (cost + .4 * skip, path + [n])
+                paths = step_to
+            paths = {n: (cost + (min(err(bar, slots[n]), 5) if slots[n] in known else 0), path) for n, (cost, path) in paths.items()}
+        path = min(paths.values(), key=lambda v: v[0])[1]
+        e = [err(bar, slots[n]) if slots[n] in known else None for bar, n in zip(rows, path)]
+        got = {}
+        for i, (bar, n) in enumerate(zip(rows, path)):
+            # أول شمعة بعد الفتح تختلف بين المصدرين، فنقبلها إذا جيرانها بمكانهم
+            sure = shut(slots[n] - step) and (i == 0 or path[i - 1] == n - 1) and (i + 1 == len(path) or path[i + 1] == n + 1)
+            if slots[n] + step <= at and (e[i] is None or e[i] < (4 if sure else 1.2)):  # اللي ما تطابق نخليها من Dukascopy
+                got[slots[n] + step] = bar
+        errs = [v for v in e if v is not None]
         score = float(np.median(errs)) if len(errs) >= 8 else math.inf
         if best is None or (round(score, 1), -len(got)) < best[0]:
             best = ((round(score, 1), -len(got)), score, got)

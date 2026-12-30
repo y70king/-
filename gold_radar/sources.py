@@ -32,9 +32,17 @@ def get(url, tries=3, timeout=30, headers=UA):
 
 
 def yahoo(sym, interval="1h", rng="730d"):
-    u = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?interval={interval}&range={rng}"
-    r = json.loads(get(u))["chart"]["result"][0]
-    q = r["indicators"]["quote"][0]
+    # ياهو أحياناً يرجع المدد القصيرة بلا أسعار (30/12/2026): نعيد الطلب بمدة 30 يوم
+    for i in range(4):
+        u = f"https://query{1 + i % 2}.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?interval={interval}&range={rng}"
+        r = json.loads(get(u))["chart"]["result"][0]
+        q = r["indicators"]["quote"][0]
+        if "open" in q and r.get("timestamp"):
+            break
+        if rng == "5d":
+            rng = "30d"
+        else:
+            time.sleep(1.5)
     df = pd.DataFrame({k: q[k] for k in ("open", "high", "low", "close", "volume")}, dtype=float)
     t = pd.Series(r["timestamp"])
     last_trade = r["meta"].get("regularMarketTime", 0)

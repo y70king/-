@@ -272,12 +272,14 @@ def zones(x15, h4, live, d):
 def zone_plan(x15, z, live, d):
     """خطة الرفض من أقرب منطقة ويه الاتجاه."""
     word, risk = "قمم" if d < 0 else "قيعان", S.ZONES["zone"][1] * float(x15.atr4.iloc[-1])
-    z = z[0] if z else None
+    # القاعدة تحتاج شمعة أوطى (أو أعلى) سعر بـ12 شمعة داخل المنطقة، فإذا السعر دخلها من الجهة الثانية ما تتفعل
+    edge = x15.high.iloc[-11:].max() if d < 0 else x15.low.iloc[-11:].min()
+    near, z = bool(z), next((q for q in z if (edge <= q["hi"] if d < 0 else edge >= q["lo"])), None)
     lvl = live if z is None else max(z["lo"], live) if d < 0 else min(z["hi"], live)
     return {"id": "zone", "name": f"رفض من منطقة {word}", "side": DN if d < 0 else UP, "d": d, "grade": "zone", "level": round(lvl, 1),
-            "cond": z and f"السعر {'يصعد' if d < 0 else 'ينزل'} لمنطقة {p(z['lo'])} - {p(z['hi'])} وتسكّر شمعة ربع ساعة {'حمرة بنصها الأسفل' if d < 0 else 'خضرة بنصها الأعلى'}",
+            "cond": z and f"السعر {'يصعد' if d < 0 else 'ينزل'} لمنطقة {p(z['lo'])} - {p(z['hi'])} ({'أعلى' if d < 0 else 'أوطى'} سعر بـ3 ساعات) وتسكّر شمعة ربع ساعة {'حمرة بنصها الأسفل' if d < 0 else 'خضرة بنصها الأعلى'}",
             "stop": round(lvl - d * risk, 1), "risk": round(risk, 1),
-            "ready": z is not None, "why": None if z else f"ماكو منطقة {word} قريبة", "dist": round(lvl - live, 1)}
+            "ready": z is not None, "why": None if z else f"السعر دخل المنطقة من {'فوگ' if d < 0 else 'جوّه'}" if near else f"ماكو منطقة {word} قريبة", "dist": round(lvl - live, 1)}
 
 
 def periods(g):

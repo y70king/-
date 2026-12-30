@@ -1,6 +1,6 @@
 """قواعد الدخول. نفس الكود بالضبط يستعمله الباكتست والمراقبة المباشرة.
 
-الاتجاه العام = السعر اليومي فوق/تحت متوسط 100 يوم. الأساس ندخل وياه، وعكسه بأهداف قريبة وعلامة (against).
+الاتجاه العام = السعر اليومي فوق/تحت متوسط 100 يوم. الأساس ندخل وياه، وعكسه بس إشارة مؤكدة وحدة بأهداف قريبة (against).
 """
 import numpy as np
 import pandas as pd
@@ -15,9 +15,6 @@ SETUPS = {
     "prevday": ("رفض من قمة/قاع أمس", 1.5),
     "pull_h4": ("ارتداد لمتوسط 4 ساعات", 1.5),
 }
-# عكس الاتجاه: كسر 24 ساعة ورفض قاع/قمة أمس يشتغلن بدون شرط اتجاه (free)، وستوب الرفض أصغر
-COUNTER = SETUPS | {"prevday": (SETUPS["prevday"][0], .75)}
-FREE = ("break24", "prevday")
 # قواعد البيع اللي نتيجتها بالاختبار موجبة. الباقي (pull_h1 و prevday) بيعهم طلع صفر أو أقل، فينعرض "ضعيف".
 SELL_OK = ("break24", "squeeze", "pull_h4")
 # إشارات الربع السريعة: بس القاعدتين اللي طلعن موجبات قبل 2023 وبعدها. الستوب نسبة من ATR الساعة.
@@ -26,6 +23,7 @@ QUICK_HOLD = 24
 # رفض من منطقة: بيع من 3 قمم (4 ساعات) أو أكثر بنفس المكان بآخر 30 يوم، أو شراء من 3 قيعان، وشمعة ربع ترفضها.
 ZONES = {"zone": ("رفض من منطقة قمم/قيعان", 1.5)}
 Z = dict(k=3, days=30, w=.5, n=3)
+SURE = dict(n=2, q=.75, near=.6)  # عكس الاتجاه: قاعين/قمتين بالمنطقة، إغلاق الشمعة بربعها القوي، والخطة تنعرض إذا المنطقة أقرب من .6 ATR أربع ساعات
 LOOSE = dict(q=.5, k=.5)  # شروط أخف حتى تطلع صفقات أكثر (المعدل بالاختبار بقى تقريباً نفسه)
 SLOTS = 2                 # صفقتين ساعة سوا كحد أقصى، بشرط تكون القاعدة مختلفة
 PARTIAL, TRAIL, HOLD = 1.5, 2.0, 72  # نسكّر نص عند 1.5 مخاطرة، والباقي ستوب متحرك بعيد 2 مخاطرة، لحد 72 ساعة
@@ -52,24 +50,24 @@ def frame(b):
     return x, t
 
 
-def signals(x, q=.6, k=1., free=False):
-    """جدول +1 شراء / -1 بيع / 0 لكل قاعدة عند إغلاق كل شمعة. q شكل الشمعة المطلوب، k شدة شرط الاتجاه (أقل = أسهل)، free = قواعد FREE بلا شرط اتجاه (لعكس الاتجاه)."""
+def signals(x, q=.6, k=1.):
+    """جدول +1 شراء / -1 بيع / 0 لكل قاعدة عند إغلاق كل شمعة. q شكل الشمعة المطلوب، k شدة شرط الاتجاه (أقل = أسهل)."""
     c, rng = x.close, x.high - x.low
     bull = (c > x.open) & (c - x.low >= q * rng)
     bear = (c < x.open) & (x.high - c >= q * rng)
     p = x.shift()
     up = {
-        "break24": (c > p.hi24) & (p.close <= x.hi24.shift(2)) & (free | (x.trend_d1 > .1 * k)),
+        "break24": (c > p.hi24) & (p.close <= x.hi24.shift(2)) & (x.trend_d1 > .1 * k),
         "squeeze": (c > p.hi55) & (p.sqz > 0),
         "pull_h1": (x.trend_h4 > .3 * k) & (x.low <= x.e20) & (c > x.e20) & bull,
-        "prevday": (x.low <= x.pdl) & (c > x.pdl) & bull & (free | (x.trend_d1 > 0)),
+        "prevday": (x.low <= x.pdl) & (c > x.pdl) & bull & (x.trend_d1 > 0),
         "pull_h4": (x.trend_d1 > .2 * k) & (x.trend_h4 > .1 * k) & (x.low <= x.e20h4 + .2 * x.atr4) & (c > x.e20h4) & bull,
     }
     dn = {
-        "break24": (c < p.lo24) & (p.close >= x.lo24.shift(2)) & (free | (x.trend_d1 < -.1 * k)),
+        "break24": (c < p.lo24) & (p.close >= x.lo24.shift(2)) & (x.trend_d1 < -.1 * k),
         "squeeze": (c < p.lo55) & (p.sqz > 0),
         "pull_h1": (x.trend_h4 < -.3 * k) & (x.high >= x.e20) & (c < x.e20) & bear,
-        "prevday": (x.high >= x.pdh) & (c < x.pdh) & bear & (free | (x.trend_d1 < 0)),
+        "prevday": (x.high >= x.pdh) & (c < x.pdh) & bear & (x.trend_d1 < 0),
         "pull_h4": (x.trend_d1 < -.2 * k) & (x.trend_h4 < -.1 * k) & (x.high >= x.e20h4 - .2 * x.atr4) & (c < x.e20h4) & bear,
     }
     return pd.DataFrame({k: np.where(up[k] & (x.regime > 0), 1, np.where(dn[k] & (x.regime < 0), -1, 0)) for k in SETUPS}, x.index)
@@ -92,16 +90,17 @@ def zone_count(pv, when, level, atr, d):
     return np.array([(np.abs(pv[i:j, 1] - v) <= Z["w"] * r).sum() for i, j, v, r in zip(a, b, level, atr)], int)
 
 
-def zone_signals(x):
+def zone_signals(x, n=Z["n"], q=.5):
     c, rng = x.close, x.high - x.low
-    dn = (x.high >= x.high.rolling(12).max()) & (c < x.open) & (x.high - c >= .5 * rng) & (x.zn_hi >= Z["n"]) & (x.regime < 0)
-    up = (x.low <= x.low.rolling(12).min()) & (c > x.open) & (c - x.low >= .5 * rng) & (x.zn_lo >= Z["n"]) & (x.regime > 0)
+    dn = (x.high >= x.high.rolling(12).max()) & (c < x.open) & (x.high - c >= q * rng) & (x.zn_hi >= n) & (x.regime < 0)
+    up = (x.low <= x.low.rolling(12).min()) & (c > x.open) & (c - x.low >= q * rng) & (x.zn_lo >= n) & (x.regime > 0)
     return pd.DataFrame({"zone": np.where(up, 1, np.where(dn, -1, 0))}, x.index)
 
 
-def against(x, f=signals, **k):
-    """نفس القواعد بس عكس الاتجاه العام. صافيها بالاختبار صفر أو خسارة بسيطة، فأهدافها قريبة (targets.CT) وعليها علامة."""
-    return f(x.assign(regime=-x.regime), **k)
+def against(x):
+    """عكس الاتجاه العام: بس رفض من منطقة، والاتجاه القصير (trend_h4) قلب، والإغلاق ورا متوسط الساعة، وشمعة قوية. الباقي خسر بالاختبار (30/12/2026)."""
+    s, d = zone_signals(x.assign(regime=-x.regime), SURE["n"], SURE["q"]), -x.regime
+    return s.where((x.trend_h4 * d > 0) & ((x.close - x.e20h4) * d > 0), 0).astype(int)
 
 
 def frame15(b, h):

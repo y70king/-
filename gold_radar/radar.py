@@ -186,7 +186,7 @@ def forecast(x, bt):
             "ratio": round(r / typ, 2), "inside": c["inside_test"]}
 
 
-def make_plans(x, px, d, quick=False, ct=False):
+def make_plans(x, px, d, quick=False):
     """الخطط بأسعارها الحالية: شنو لازم يصير حتى تتفعل كل قاعدة."""
     r, side, out = x.iloc[-1], DN if d < 0 else UP, []
     k_ = 1 if quick else S.LOOSE["k"]
@@ -194,12 +194,11 @@ def make_plans(x, px, d, quick=False, ct=False):
     zone = {"pull_h1": r.e20, "prevday": r.pdh if d < 0 else r.pdl, "pull_h4": r.e20h4}
     a, b = r.trend_d1 * d, r.trend_h4 * d
     ready = {"break24": a > .1 * k_, "squeeze": r.sqz > 0, "pull_h1": b > .3 * k_, "prevday": a > 0, "pull_h4": a > .2 * k_ and b > .1 * k_}
-    ready |= dict.fromkeys(S.FREE, True) if ct else {}
     why = {"break24": "الاتجاه ضعف", "squeeze": "السوق طلع من الانضغاط", "pull_h1": "اتجاه الأربع ساعات ضعف",
            "prevday": "الاتجاه اليومي ضعف", "pull_h4": "الاتجاه صار مو متفق"}
     cndl, end = ("حمرة", "وبنصها الأسفل") if d < 0 else ("خضرة", "وبنصها الأعلى")  # شرط شكل الشمعة q بـ setups.signals
     fr = "ربع ساعة" if quick else "ساعة"
-    for k, (name, kr) in (S.QUICK if quick else S.COUNTER if ct else S.SETUPS).items():
+    for k, (name, kr) in (S.QUICK if quick else S.SETUPS).items():
         lvl = float(far.get(k, zone.get(k)))
         risk = kr * float(r.atr4)
         if k in far:
@@ -253,12 +252,12 @@ BIG = "⚠️ أكبر من رصيدك"
 hold = lambda slot: S.QUICK_HOLD if slot in ("quick", "zone") else S.HOLD
 
 
-def zones(x15, h4, live, d):
+def zones(x15, h4, live, d, n=S.Z["n"]):
     """مناطق فيها 3 قمم (d=1) فوق السعر أو 3 قيعان (d=-1) تحته، من الأقرب. نفس حساب قاعدة الرفض."""
     now, a, pv = int(x15.index[-1].timestamp()), float(x15.atr_z.iloc[-1]), S.pivots(h4)
     lv = live + d * np.arange(-2 * a, 6 * a, .5)
     lv.sort()
-    on, out = S.zone_count(pv, np.full(len(lv), now), lv, np.full(len(lv), a), d) >= S.Z["n"], []
+    on, out = S.zone_count(pv, np.full(len(lv), now), lv, np.full(len(lv), a), d) >= n, []
     for v in lv[on]:
         if out and v - out[-1][1] <= 2:
             out[-1][1] = v
@@ -270,17 +269,23 @@ def zones(x15, h4, live, d):
     return sorted(out, key=lambda z: abs((z["lo"] if d > 0 else z["hi"]) - live))[:2]
 
 
-def zone_plan(x15, z, live, d):
+def zone_plan(x15, z, live, d, ct=False):
     """خطة الرفض من أقرب منطقة ويه الاتجاه."""
     word, risk = "قمم" if d < 0 else "قيعان", S.ZONES["zone"][1] * float(x15.atr4.iloc[-1])
     # القاعدة تحتاج شمعة أوطى (أو أعلى) سعر بـ12 شمعة داخل المنطقة، فإذا السعر دخلها من الجهة الثانية ما تتفعل
     edge = x15.high.iloc[-11:].max() if d < 0 else x15.low.iloc[-11:].min()
     near, z = bool(z), next((q for q in z if (edge <= q["hi"] if d < 0 else edge >= q["lo"])), None)
+    r, bad = x15.iloc[-1], None
+    if ct and z:  # عكس الاتجاه: ما تنعرض إلا إذا الاتجاه القصير قلب والمنطقة قريبة
+        far = abs((max(z["lo"], live) if d < 0 else min(z["hi"], live)) - live) > S.SURE["near"] * r.atr_z
+        bad = "الاتجاه القصير بعده مو وياها" if r.trend_h4 * d <= 0 or (live - r.e20h4) * d <= 0 else "المنطقة بعيدة" if far else None
+        z = None if bad else z
     lvl = live if z is None else max(z["lo"], live) if d < 0 else min(z["hi"], live)
     return {"id": "zone", "name": f"رفض من منطقة {word}", "side": DN if d < 0 else UP, "d": d, "grade": "zone", "level": round(lvl, 1),
-            "cond": z and f"السعر {'يصعد' if d < 0 else 'ينزل'} لمنطقة {p(z['lo'])} - {p(z['hi'])} ({'أعلى' if d < 0 else 'أوطى'} سعر بـ3 ساعات) وتسكّر شمعة ربع ساعة {'حمرة بنصها الأسفل' if d < 0 else 'خضرة بنصها الأعلى'}",
+            "cond": z and f"السعر {'يصعد' if d < 0 else 'ينزل'} لمنطقة {p(z['lo'])} - {p(z['hi'])} ({'أعلى' if d < 0 else 'أوطى'} سعر بـ3 ساعات) وتسكّر شمعة ربع ساعة {'حمرة' if d < 0 else 'خضرة'} {'بربعها' if ct else 'بنصها'} {'الأسفل' if d < 0 else 'الأعلى'}"
+            + (f" و{'تحت' if d < 0 else 'فوگ'} {p(float(r.e20h4))}" if ct else ""),
             "stop": round(lvl - d * risk, 1), "risk": round(risk, 1),
-            "ready": z is not None, "why": None if z else f"السعر دخل المنطقة من {'فوگ' if d < 0 else 'جوّه'}" if near else f"ماكو منطقة {word} قريبة", "dist": round(lvl - live, 1)}
+            "ready": z is not None, "why": None if z else bad or f"السعر دخل المنطقة من {'فوگ' if d < 0 else 'جوّه'}" if near else f"ماكو منطقة {word} قريبة", "dist": round(lvl - live, 1)}
 
 
 def periods(g):
@@ -470,7 +475,7 @@ def brief(st, plans, now, live, say, bar=None):
     if bar:
         o += [f"📋 الخطط بعد إغلاق ساعة {clock(bar)}:"] + [row(q) for q in near] + gone
     wait = []
-    for f in (lambda q: brk(q) and not q.get("ct"), lambda q: not brk(q) and not q.get("ct"), lambda q: brk(q) and q.get("ct"), lambda q: not brk(q) and q.get("ct")):
+    for f in (lambda q: brk(q) and not q.get("ct"), lambda q: not brk(q) and not q.get("ct"), lambda q: q.get("ct")):
         q = min((q for q in plans if f(q)), key=lambda q: abs(q["dist"]), default=None)
         if q and brk(q):
             wait.append(f"• كسر {p(q['level'])} لل{q['side']} (إغلاق شمعة {TF(q['grade'])[5:]} {'تحته' if q['d'] < 0 else 'فوگه'}{mark(q)})")
@@ -708,23 +713,20 @@ def main():
     signal(x, sg, st["last_bar"], S.SETUPS)
     signal(x15, sg15, st["last_q"], S.QUICK, "quick")
     signal(x15, S.zone_signals(x15), st["last_q"], S.ZONES, "zone")
-    # عكس الاتجاه: نفس القواعد، أهداف قريبة وعلامة واضحة
-    signal(x, S.against(x, free=True, **S.LOOSE), st["last_bar"], S.COUNTER, ct=True)
-    signal(x15, S.against(x15, free=True)[list(S.QUICK)], st["last_q"], S.QUICK, "quick", ct=True)
-    signal(x15, S.against(x15, S.zone_signals), st["last_q"], S.ZONES, "zone", ct=True)
+    signal(x15, S.against(x15), st["last_q"], S.ZONES, "zone", ct=True)  # عكس الاتجاه: المؤكدة بس
     st["last_bar"], st["last_q"] = int(T.timestamp()), int(b15.index[-1].timestamp())
 
     h4z = F.resample(g, "4h")
     zn = {k: zones(x15, h4z[h4z.index <= T], live, k) for k in (1, -1)}
-    every = lambda k, ct=False: make_plans(x, live, k, ct=ct) + make_plans(x15, live, k, True, ct) + [zone_plan(x15, zn[-k], live, k)]
-    plans = every(d) + [q | {"ct": True, "id": "c_" + q["id"], "grade": q["grade"] if q["grade"] in ("quick", "zone") else "weak"} for q in every(-d, True)]
+    plans = make_plans(x, live, d) + make_plans(x15, live, d, True) + [zone_plan(x15, zn[-d], live, d)]
+    plans.append(zone_plan(x15, zones(x15, h4z[h4z.index <= T], live, d, S.SURE["n"]), live, -d, True) | {"ct": True, "id": "c_zone"})
     for q in plans:
         q["fit"], q["goals"] = S.fits(q["risk"], live), targets.goals(lv, now, q["level"], q["d"], q["risk"], q["grade"], q.get("ct", False))
     busy = {q["id"] for q in plans if repeats(st["mine"], q["id"], q["d"], q["level"], q["risk"], q["grade"], q.get("ct", False))[1]}  # تفعيلها يكرر صفقة مفتوحة
     st["dup"] = sorted(busy | {t["id"] for t in st["mine"]["open"]})  # إلغاؤها مو خبر: مكررة أو صفقتها مفتوحة
     plan_changes(st, plans, now, say, busy)
     plans = [q for q in plans if q["ready"] and q["id"] not in busy]  # الملغية والمكررة تنشال من اللوحة
-    for a, b in [(c + "break24", c + "squeeze") for c in ("", "q_", "c_", "c_q_")]:  # نفس المستوى لقاعدتين = خطة وحدة بتأكيدين
+    for a, b in [(c + "break24", c + "squeeze") for c in ("", "q_")]:  # نفس المستوى لقاعدتين = خطة وحدة بتأكيدين
         a, b = (next((q for q in plans if q["id"] == k), None) for k in (a, b))
         if a and b and a["level"] == b["level"]:
             a["name"] += " + انضغاط"

@@ -64,6 +64,13 @@ def overlay(q, bars, at, step):
     """يحط أسعار TradingView على شموع Dukascopy: شارت TradingView ما ينطي وقت الشمعة، فنعرفه بمطابقة أسعارها.
     إذا القراءة فوّتت شمعة، تبقى من Dukascopy. يرجع (الشموع، عدد اللي من TradingView)."""
     known = {int(t.timestamp()) - step: v for t, v in zip(q.index[-300:], q[["open", "high", "low", "close"]].to_numpy()[-300:])}
+
+    def err(bar, c):
+        """فرق شمعة TradingView عن شمعة Dukascopy. آخر شمعة عند Dukascopy تتأخر ثواني (إغلاقها ومداها ناقصين)، فنقارن فتحها ومداها بس."""
+        o, h, l, _ = known[c]
+        d = [abs(bar[0] - o), max(0, h - bar[1]), max(0, bar[2] - l)] if c + 2 * step > at else np.abs(np.array(bar) - known[c])
+        return float(np.mean(d))
+
     best = None
     for k in (0, 1):  # بأول ثواني الشمعة ممكن بعدها ما مبينة بالشارت
         t, got, errs = at // step * step - k * step, {}, []
@@ -74,7 +81,7 @@ def overlay(q, bars, at, step):
                     u -= step
                 cand.append(u)
                 u -= step
-            e = [float(np.abs(np.array(bar) - known[c]).mean()) if c in known else None for c in cand]
+            e = [err(bar, c) if c in known else None for c in cand]
             j = 0
             if e[0] is not None:
                 j = min((i for i in range(3) if e[i] is not None), key=lambda i: e[i] + .4 * i)
